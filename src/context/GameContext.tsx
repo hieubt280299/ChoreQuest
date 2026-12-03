@@ -64,6 +64,7 @@ import { applyOp, replayOps, type GameOp, type OpResult } from '../utils/transac
 import { isFreshSpin, rollWheelPrize, spinOnState, spinRevealDelay, withoutSpins } from '../utils/wheel';
 import { useAuth } from './AuthContext';
 import { useHousehold } from './HouseholdContext';
+import { CHARACTER_IDS, recipientsOf, spouseOf } from '../constants/characters';
 
 const DEMO_STORAGE_KEY = 'chorequest.game.v2';
 const LEGACY_DEMO_STORAGE_KEY = 'chorequest.game.v1';
@@ -207,15 +208,15 @@ const GameContext = createContext<GameContextValue | null>(null);
 
 /** Each recipient's spouse's current streak on `taskId` as of `date` (Tag Team). */
 function partnerStreaks(index: StreakIndex, taskId: string, completer: Completer, date: string) {
-  const recipients: CharacterId[] = completer === 'both' ? ['husband', 'wife'] : [completer];
+  const recipients = recipientsOf(completer);
   const days: Partial<Record<CharacterId, number>> = {};
-  for (const id of recipients) days[id] = currentStreak(index, taskId, id === 'husband' ? 'wife' : 'husband', date).days;
+  for (const id of recipients) days[id] = currentStreak(index, taskId, spouseOf(id), date).days;
   return days;
 }
 
 /** Streak day each recipient would reach by completing `taskId` on `date`. */
 function recipientStreaks(index: StreakIndex, taskId: string, completer: Completer, date: string) {
-  const recipients: CharacterId[] = completer === 'both' ? ['husband', 'wife'] : [completer];
+  const recipients = recipientsOf(completer);
   const days: Partial<Record<CharacterId, number>> = {};
   for (const id of recipients) days[id] = streakIfCompletedOn(index, taskId, id, date);
   return days;
@@ -225,7 +226,7 @@ function recipientStreaks(index: StreakIndex, taskId: string, completer: Complet
 function streakFields(breakdown: Record<CharacterId, RewardBreakdown | null>) {
   const streakDays: Partial<Record<CharacterId, number>> = {};
   const streakGold: Partial<Record<CharacterId, number>> = {};
-  for (const id of ['husband', 'wife'] as CharacterId[]) {
+  for (const id of CHARACTER_IDS) {
     const part = breakdown[id];
     if (part) {
       streakDays[id] = part.streakDays;
@@ -754,7 +755,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [state.logs, state.freezes, state.chronicle, state.prizeHistory],
   );
   const breakToday = onBreak(state, today);
-  const levelResetUnlocked = (['husband', 'wife'] as CharacterId[]).some(
+  const levelResetUnlocked = CHARACTER_IDS.some(
     (id) => getLevelFromXp(state.characters[id].xp) >= MAX_LEVEL,
   );
 
@@ -801,7 +802,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       levelResetUnlocked,
       resetLevels: () =>
         withSettings((current) =>
-          (['husband', 'wife'] as CharacterId[]).some((id) => getLevelFromXp(current.characters[id].xp) >= MAX_LEVEL)
+          CHARACTER_IDS.some((id) => getLevelFromXp(current.characters[id].xp) >= MAX_LEVEL)
             ? resetLevelsAndSkills(current)
             : fail('settings.newLegendLocked'),
         ),

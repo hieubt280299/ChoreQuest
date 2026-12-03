@@ -3,9 +3,9 @@ import { useGame } from '../../context/GameContext';
 import { useWheelBusy } from '../../hooks/useWheelBusy';
 import { useHousehold } from '../../context/HouseholdContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { CharacterId } from '../../types';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
+import { CHARACTER_IDS } from '../../constants/characters';
 
 /**
  * Your character in the header; tapping it opens the wardrobe (themes and avatars). In the demo both characters share
@@ -39,7 +39,7 @@ export function ProfileSwitcher({ onOpenWardrobe }: { onOpenWardrobe: () => void
 
   return (
     <div className="px-slot-dark flex shrink-0 items-center gap-1 p-1" role="group" aria-label={t('profile.playingAs')}>
-      {(['husband', 'wife'] as CharacterId[]).map((id) => {
+      {CHARACTER_IDS.map((id) => {
         const active = activeCharacter === id;
         return (
           <button

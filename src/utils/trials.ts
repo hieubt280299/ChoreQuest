@@ -1,7 +1,6 @@
 import { COSMETIC_TRIALS, DEFAULT_AVATAR, DEFAULT_THEME, type CosmeticTrial } from '../constants/cosmetics';
 import type { AvatarId, CharacterId, Cosmetics, GameState, ThemeId } from '../types';
-
-const IDS: CharacterId[] = ['husband', 'wife'];
+import { CHARACTER_IDS } from '../constants/characters';
 
 /** The trial running on `today` (local date key), if any. */
 export function activeTrial(today: string, trials: CosmeticTrial[] = COSMETIC_TRIALS): CosmeticTrial | null {
@@ -48,7 +47,7 @@ export function applyCosmeticTrials(state: GameState, today: string): GameState 
     activeAvatar = { ...activeAvatar, ...trial.avatars };
     trialsEquipped = [...(trialsEquipped ?? []), trial.id];
   }
-  for (const id of IDS) {
+  for (const id of CHARACTER_IDS) {
     if (!avatarAvailable(cosmetics, id, activeAvatar[id], today)) activeAvatar = { ...activeAvatar, [id]: DEFAULT_AVATAR[id] };
   }
   if (activeAvatar === cosmetics.activeAvatar && trialsEquipped === cosmetics.trialsEquipped) return state;

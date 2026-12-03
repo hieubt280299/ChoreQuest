@@ -56,6 +56,7 @@ import {
 import { buildStreakIndex, involves, streakWouldBreak } from './streaks';
 import { breakFreezes, pickedNextStart } from './chronicleBreak';
 import { applyCosmeticTrials, avatarAvailable } from './trials';
+import { CHARACTER_IDS } from '../constants/characters';
 
 // Firestore documents are capped at 1 MiB, so keep only recent logs (the UI reads the current chronicle).
 const LOG_RETENTION_DAYS = 120;
@@ -154,7 +155,7 @@ export function createInitialState(today = localDateKey()): GameState {
 function parseCosmetics(raw: unknown, today: string): Cosmetics {
   const data = (raw ?? {}) as Partial<Cosmetics>;
   const base = defaultCosmetics();
-  const ids: CharacterId[] = ['husband', 'wife'];
+  const ids = CHARACTER_IDS;
   const avatars = Object.fromEntries(
     ids.map((id) => [
       id,
@@ -205,7 +206,7 @@ function parseNextStart(raw: unknown): NextChronicleStart | undefined {
 function parseSockMatch(raw: unknown): GameState['sockMatch'] {
   if (!raw || typeof raw !== 'object') return undefined;
   const best: Partial<Record<CharacterId, SockMatchBest>> = {};
-  for (const id of ['husband', 'wife'] as CharacterId[]) {
+  for (const id of CHARACTER_IDS) {
     const entry = (raw as Record<string, Partial<SockMatchBest> | undefined>)[id];
     if (entry && isCount(entry.bestMs) && entry.bestMs! > 0 && isCount(entry.moves) && isCount(entry.at)) {
       best[id] = { bestMs: entry.bestMs!, moves: entry.moves!, at: entry.at! };
@@ -243,14 +244,14 @@ const withWins = (wins: number) => (wins > 0 ? { chronicleWins: wins } : {});
 function parseStats(raw: unknown): ChronicleStatsSnapshot | undefined {
   const data = raw as Partial<ChronicleStatsSnapshot> | undefined;
   if (!data || typeof data !== 'object' || !Array.isArray(data.awards)) return undefined;
-  const ok = (['husband', 'wife'] as CharacterId[]).every((id) => {
+  const ok = CHARACTER_IDS.every((id) => {
     const player = data.players?.[id];
     return !!player && isCount(player.quests) && isCount(player.bestStreak) && isCount(player.mvpDays);
   });
   if (!ok) return undefined;
   // A gold race that isn't two lists of numbers is dropped (the rest of the stats are kept).
   const race = data.goldByDay;
-  const raceOk = !race || (['husband', 'wife'] as CharacterId[]).every((id) => Array.isArray(race[id]) && race[id].every((value) => typeof value === 'number'));
+  const raceOk = !race || CHARACTER_IDS.every((id) => Array.isArray(race[id]) && race[id].every((value) => typeof value === 'number'));
   if (raceOk) return data as ChronicleStatsSnapshot;
   const { goldByDay: _goldByDay, ...rest } = data as ChronicleStatsSnapshot;
   return rest;
@@ -401,7 +402,7 @@ export function applyDailyInterest(state: GameState, upTo: string): GameState {
     if (log.completedBy !== 'wife') activeDays.husband.add(log.date);
     if (log.completedBy !== 'husband') activeDays.wife.add(log.date);
   }
-  for (const id of ['husband', 'wife'] as CharacterId[]) {
+  for (const id of CHARACTER_IDS) {
     const character = characters[id];
     const level = skillLevel(character, GOLD_INTEREST.id);
     if (level === 0) continue;
@@ -461,7 +462,7 @@ export function rescaleXp(state: GameState, now = Date.now()): GameState {
   const at = times.length > 0 ? Math.min(now, Math.max(...times) + 1) : now;
   const delta: Record<CharacterId, number> = { husband: 0, wife: 0 };
   const characters = { ...state.characters };
-  for (const id of ['husband', 'wife'] as CharacterId[]) {
+  for (const id of CHARACTER_IDS) {
     const character = characters[id];
     const xp = convertXp(character.xp, XP_CURVE_V18, XP_CURVE);
     delta[id] = xp - character.xp;
@@ -512,7 +513,7 @@ export function settleStreakFreezes(state: GameState, upTo: string): GameState {
   const breaks = breakFreezes(state);
   for (let day = addDays(state.freezesSettledOn, 1); day <= upTo; day = addDays(day, 1)) {
     if (day < startDate || day > endDate) continue;
-    for (const id of ['husband', 'wife'] as CharacterId[]) {
+    for (const id of CHARACTER_IDS) {
       if (state.logs.some((log) => log.date === day && !log.late && involves(log, id))) continue;
       if (freezesUsed({ freezes, chronicle: state.chronicle }, id) >= STREAK_FREEZES_PER_CHRONICLE) continue;
       if (!streakWouldBreak(buildStreakIndex(state.logs, undefined, [...freezes, ...breaks]), id, day)) continue;

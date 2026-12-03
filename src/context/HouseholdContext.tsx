@@ -25,6 +25,7 @@ import { nameFromProfile } from '../utils/characterName';
 import { createInitialState, parseGameState, seedCharacterName, toHouseholdSections } from '../utils/gameState';
 import type { TranslationKey } from '../utils/i18n';
 import { useAuth } from './AuthContext';
+import { errorCode } from '../utils/errorCode';
 
 /**
  * - demo: offline demo, no household needed
@@ -69,10 +70,6 @@ interface HouseholdContextValue {
 
 const HouseholdContext = createContext<HouseholdContextValue | null>(null);
 
-function firestoreCode(err: unknown): string {
-  return err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
-}
-
 /**
  * Removes `uid` from a household inside a transaction, working from the latest household document (not the
  * last snapshot this device saw): the last member deletes the household and its code. A leaving creator passes
@@ -101,7 +98,7 @@ async function leaveInTransaction(tx: Transaction, db: Firestore, householdId: s
 }
 
 function reauthErrorKey(err: unknown): TranslationKey {
-  switch (firestoreCode(err)) {
+  switch (errorCode(err)) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/missing-password':
@@ -247,9 +244,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           return { ok: true };
         } catch (err) {
           // A code taken between our check and the commit is rejected by the rules; try another.
-          if (firestoreCode(err) === 'permission-denied') continue;
+          if (errorCode(err) === 'permission-denied') continue;
           console.error('ChoreQuest: failed to create household', err);
-          return { ok: false, error: firestoreCode(err) === 'unavailable' ? 'auth.error.network' : 'onboarding.error.generic' };
+          return { ok: false, error: errorCode(err) === 'unavailable' ? 'auth.error.network' : 'onboarding.error.generic' };
         }
       }
       return { ok: false, error: 'onboarding.error.generic' };
@@ -303,9 +300,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (err instanceof JoinError) return { ok: false, error: err.key };
         // Full households are no longer readable by non-members.
-        if (firestoreCode(err) === 'permission-denied') return { ok: false, error: 'onboarding.error.full' };
+        if (errorCode(err) === 'permission-denied') return { ok: false, error: 'onboarding.error.full' };
         console.error('ChoreQuest: failed to join household', err);
-        return { ok: false, error: firestoreCode(err) === 'unavailable' ? 'auth.error.network' : 'onboarding.error.generic' };
+        return { ok: false, error: errorCode(err) === 'unavailable' ? 'auth.error.network' : 'onboarding.error.generic' };
       }
     },
     [displayName, email, uid],
@@ -376,7 +373,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         return { ok: true };
       } catch (err) {
         console.error('ChoreQuest: failed to delete account', err);
-        return { ok: false, error: firestoreCode(err) === 'auth/network-request-failed' ? 'auth.error.network' : 'onboarding.error.generic' };
+        return { ok: false, error: errorCode(err) === 'auth/network-request-failed' ? 'auth.error.network' : 'onboarding.error.generic' };
       }
     },
     [household, uid],

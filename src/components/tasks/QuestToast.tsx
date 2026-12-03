@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { COIN } from '../../assets/sprites';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { CharacterId, TaskLog } from '../../types';
+import type { TaskLog } from '../../types';
 import { taskName } from '../../utils/taskNames';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { GoldCounter } from '../ui/GoldCounter';
@@ -12,6 +12,7 @@ import { Icon } from '../ui/Icon';
 import { pixelEase } from '../ui/Modal';
 import { PixelSprite } from '../ui/pixel/PixelSprite';
 import { TEXT_ACTION } from '../ui/textAction';
+import { CHARACTER_IDS } from '../../constants/characters';
 
 const SHOW_MS = 6000;
 
@@ -38,7 +39,7 @@ export function QuestToast({ onChange }: { onChange: (log: TaskLog) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rewardId, log]);
 
-  const recipients = reward && log ? (['husband', 'wife'] as CharacterId[]).filter((id) => reward.xp[id] > 0 || reward.gold[id] > 0) : [];
+  const recipients = reward && log ? CHARACTER_IDS.filter((id) => reward.xp[id] > 0 || reward.gold[id] > 0) : [];
   const fixable = !!log && canManageLog(log);
 
   return (

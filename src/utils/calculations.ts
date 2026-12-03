@@ -19,6 +19,7 @@ import type {
   Task,
 } from '../types';
 import { streakBonusGold } from './streaks';
+import { CHARACTER_IDS, recipientsOf, spouseOf } from '../constants/characters';
 
 /** A level from total XP, on the current curve (or another one, e.g. the curve before v1.9). */
 export function getLevelFromXp(xp: number, curve: readonly number[] = XP_CURVE): number {
@@ -281,8 +282,6 @@ export function normalizeHouseholdCode(input: string): string {
 export type RewardSplit = Record<CharacterId, { xp: number; gold: number }>;
 export type QuestBase = Pick<Task, 'xp' | 'gold' | 'category' | 'group'>;
 
-const spouseOf = (id: CharacterId): CharacterId => (id === 'husband' ? 'wife' : 'husband');
-
 /** Whether the character has learned a skill of this kind. */
 function hasSkillKind(character: Character, skillPool: SkillDefinition[], kind: SkillDefinition['effect']['kind']): boolean {
   return character.skills.some((owned) => owned.level > 0 && skillPool.find((skill) => skill.id === owned.skillId)?.effect.kind === kind);
@@ -307,7 +306,7 @@ export function computeRewardBreakdown(
 ): Record<CharacterId, RewardBreakdown | null> {
   const share = completer === 'both' ? 0.5 : 1;
   const result: Record<CharacterId, RewardBreakdown | null> = { husband: null, wife: null };
-  const recipients: CharacterId[] = completer === 'both' ? ['husband', 'wife'] : [completer];
+  const recipients = recipientsOf(completer);
   for (const id of recipients) {
     const baseXp = base.xp * share;
     const baseGold = base.gold * share;
@@ -361,16 +360,6 @@ export function splitFromBreakdown(breakdown: Record<CharacterId, RewardBreakdow
   };
 }
 
-/** XP/gold each character earns for a quest (without streaks); see computeRewardBreakdown for details. */
-export function computeRewardSplit(
-  base: QuestBase,
-  completer: Completer,
-  characters: Record<CharacterId, Character>,
-  skillPool: SkillDefinition[],
-): RewardSplit {
-  return splitFromBreakdown(computeRewardBreakdown(base, completer, characters, skillPool));
-}
-
 /**
  * Adds rewards, including level-up bonus gold, one Golden Ticket per newly reached level and Fortune's Favor's
  * Normal Tickets for each of those levels. Tickets are paid once per level (tracked by `ticketLevel`), so undoing
@@ -382,7 +371,7 @@ export function grantRewards(
 ): { characters: Record<CharacterId, Character>; levelUps: LevelUpReward[] } {
   const next = { ...characters };
   const levelUps: LevelUpReward[] = [];
-  (['husband', 'wife'] as CharacterId[]).forEach((id) => {
+  CHARACTER_IDS.forEach((id) => {
     const gained = split[id];
     if (gained.xp <= 0 && gained.gold <= 0) return;
     const prev = next[id];
@@ -451,7 +440,7 @@ export function revokeRewards(
   goldAwarded: Record<CharacterId, number>,
 ): Record<CharacterId, Character> {
   const next = { ...characters };
-  for (const id of ['husband', 'wife'] as CharacterId[]) {
+  for (const id of CHARACTER_IDS) {
     const { xpDebt = 0, ...prev } = next[id];
     // The XP the character really has, which can be below the start of the level it keeps.
     const remaining = prev.xp - xpDebt - (xpAwarded[id] ?? 0);

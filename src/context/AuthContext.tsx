@@ -12,7 +12,6 @@ import {
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { firebaseConfigured, getFirebase, getMissingFirebaseKeys } from '../config/firebase';
 import {
-  authErrorCode,
   authErrorKey,
   completeGoogleLink,
   connectGoogle,
@@ -30,6 +29,7 @@ import type { HouseholdUser, LanguageCode } from '../types';
 import type { TranslationKey } from '../utils/i18n';
 import { newPasswordProblem } from '../utils/password';
 import { forgetPushDevice } from '../utils/push';
+import { errorCode } from '../utils/errorCode';
 
 interface AuthContextValue {
   user: HouseholdUser | null;
@@ -252,7 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             await send(true);
           } catch (err) {
-            const code = authErrorCode(err);
+            const code = errorCode(err);
             // This domain isn't in Firebase's authorized domains: send the plain reset email instead.
             if (code !== 'auth/unauthorized-continue-uri' && code !== 'auth/invalid-continue-uri') throw err;
             await send(false);
@@ -260,7 +260,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { ok: true };
         } catch (err) {
           // Same answer for unknown emails (older projects without email enumeration protection report them).
-          if (authErrorCode(err) === 'auth/user-not-found') return { ok: true };
+          if (errorCode(err) === 'auth/user-not-found') return { ok: true };
           return { ok: false, error: authErrorKey(err) };
         }
       },

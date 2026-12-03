@@ -3,8 +3,7 @@ import { grantBonusXp } from './bonusXp';
 import { onBreak } from './chronicleBreak';
 import type { CharacterId, GameState } from '../types';
 import type { TranslationKey } from './i18n';
-
-const spouseOf = (id: CharacterId): CharacterId => (id === 'husband' ? 'wife' : 'husband');
+import { spouseOf } from '../constants/characters';
 
 /** Whether a player has sent their heart on this local day (one a day). */
 export function heartSentOn(state: Pick<GameState, 'hearts'>, from: CharacterId, date: string): boolean {

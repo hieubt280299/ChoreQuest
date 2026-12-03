@@ -99,7 +99,7 @@ An option to start the next Chronicle later than the day after this one ends, fo
     * If the app wasn't opened for a while, the empty-period skipping only starts after the break.
 * **During a break,** moderators can still move the start date in the Chronicle card: from tomorrow, up to 31 days after the last end date. The end date moves with it, keeping one month.
     * The "Start the next Chronicle later" option is hidden during a break, and refused if sent anyway (`chronicle.error.duringBreak`): a start date is only ever set one Chronicle ahead, so never for the one after the upcoming Chronicle. It comes back once that Chronicle starts.
-* **Break days** are worked out, never stored: the days after the newest result's `endDate` and before `chronicle.startDate` (`isBreakDay(state, date)`). Older breaks come from `prizeHistory` the same way.
+* **Break days** are worked out, never stored: the days after the newest result's `endDate` and before `chronicle.startDate` (`breakRanges(state)`). Older breaks come from `prizeHistory` the same way.
 
 #### During a break
 

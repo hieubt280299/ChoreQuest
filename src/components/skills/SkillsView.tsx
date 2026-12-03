@@ -18,6 +18,7 @@ import { SkillIcon } from '../ui/SkillIcon';
 import { Tooltip } from '../ui/Tooltip';
 import { SkillConfirm, type SkillChoice } from './SkillConfirm';
 import { SkillDescription, skillLevelTable, skillLevelValues } from './SkillDescription';
+import { spouseOf } from '../../constants/characters';
 
 /**
  * Four chunky tier pips. Given the skill, hovering or tapping them shows its values at all 4 levels, the current
@@ -311,7 +312,7 @@ function PartnerLoadout({ characterId }: { characterId: CharacterId }) {
 export function SkillsView() {
   const { t } = useLanguage();
   const { activeCharacter } = useGame();
-  const partner: CharacterId = activeCharacter === 'husband' ? 'wife' : 'husband';
+  const partner: CharacterId = spouseOf(activeCharacter);
 
   return (
     <section className="space-y-6">

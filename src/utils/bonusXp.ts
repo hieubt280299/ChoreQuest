@@ -3,6 +3,7 @@ import type { BonusXpEvent, CharacterId, GameState } from '../types';
 import { grantRewards } from './calculations';
 import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
+import { spouseOf } from '../constants/characters';
 
 /**
  * XP for a daily action that isn't a quest (claiming the daily ticket, sending a heart), given like quest XP: owed XP
@@ -17,7 +18,7 @@ export function grantBonusXp(
   date: string,
   now: number,
 ): GameState {
-  const other: CharacterId = characterId === 'husband' ? 'wife' : 'husband';
+  const other: CharacterId = spouseOf(characterId);
   const { characters } = grantRewards(state.characters, {
     [characterId]: { xp, gold: 0 },
     [other]: { xp: 0, gold: 0 },

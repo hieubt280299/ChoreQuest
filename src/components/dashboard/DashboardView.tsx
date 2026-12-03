@@ -11,6 +11,7 @@ import { CharacterCard } from './CharacterCard';
 import { ChronicleHeader } from './ChronicleHeader';
 import { TodayCard } from './TodayCard';
 import { WheelOfFortune } from './WheelOfFortune';
+import { CHARACTER_IDS } from '../../constants/characters';
 
 export function DashboardView({ onNavigate, onOpenRewards }: { onNavigate: (view: AppView) => void; onOpenRewards: () => void }) {
   const { t } = useLanguage();
@@ -44,7 +45,7 @@ export function DashboardView({ onNavigate, onOpenRewards }: { onNavigate: (view
       {/* During a break the Break card counts down instead (the new chronicle's gold is all zero). */}
       {!onBreak && <ChronicleHeader />}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {(['husband', 'wife'] as CharacterId[]).map((id) => (
+        {CHARACTER_IDS.map((id) => (
           // On phones your own card comes first.
           <div key={id} className={activeCharacter === id ? 'order-first md:order-none' : ''}>
             <CharacterCard character={state.characters[id]} active={activeCharacter === id} />

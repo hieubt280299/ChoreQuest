@@ -1,7 +1,7 @@
 import { Crown, Heart, Star, Sword, Trophy } from 'pixelarticons/react';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { CharacterId, ChronicleResult } from '../../types';
+import type { ChronicleResult } from '../../types';
 import { formatDateRange, formatGold, formatVnd } from '../../utils/calculations';
 import { chronicleSummary } from '../../utils/chronicleRewards';
 import { Button } from '../ui/Button';
@@ -13,8 +13,7 @@ import { Modal } from '../ui/Modal';
 import { Vnd } from '../ui/Vnd';
 import { ChronicleAwards } from './ChronicleAwards';
 import { GoldRaceChart } from './GoldRaceChart';
-
-const IDS: CharacterId[] = ['husband', 'wife'];
+import { CHARACTER_IDS } from '../../constants/characters';
 
 /** "+12%" / "−8%" for a gold change against the chronicle before. */
 const percent = (change: number) => `${change >= 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%`;
@@ -65,7 +64,7 @@ export function ChronicleSummaryModal({
 
           {/* One column per player. */}
           <div className="grid grid-cols-2 gap-3">
-            {IDS.map((id) => {
+            {CHARACTER_IDS.map((id) => {
               const player = summary.players[id];
               const won = summary.winner === id;
               return (

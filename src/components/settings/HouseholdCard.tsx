@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useHousehold } from '../../context/HouseholdContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCharacterName } from '../../hooks/useCharacterName';
-import type { CharacterId, HouseholdMember } from '../../types';
+import type { HouseholdMember } from '../../types';
 import type { TranslationKey } from '../../utils/i18n';
 import { CharacterName } from '../ui/CharacterName';
 import { Button } from '../ui/Button';
@@ -14,6 +14,7 @@ import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
 import { TEXT_ACTION } from '../ui/textAction';
+import { CHARACTER_IDS } from '../../constants/characters';
 
 /** Join code, members and roles, and leaving. Only shown for online households. */
 export function HouseholdCard() {
@@ -29,7 +30,7 @@ export function HouseholdCard() {
     .map((id) => household.data.members[id])
     .filter((member): member is HouseholdMember => !!member);
   const isLast = members.length <= 1;
-  const missing = (['husband', 'wife'] as CharacterId[]).filter((id) => !members.some((member) => member.characterId === id));
+  const missing = CHARACTER_IDS.filter((id) => !members.some((member) => member.characterId === id));
 
   const run = async (action: () => Promise<{ ok: boolean; error?: TranslationKey }>) => {
     setBusy(true);

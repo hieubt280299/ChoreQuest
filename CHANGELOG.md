@@ -31,6 +31,13 @@ Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md)
 - "Yesterday's quests" opens only when yesterday belongs to the running Chronicle (not on its first day, nor during or right after a break).
 - History shows nothing for a Chronicle that hasn't started yet.
 - **Phone top bar** fits on every phone: the "ChoreQuest" wordmark shows only from 480px wide, the demo's two characters share one compact switch (`ProfileSwitcher`), and the Download button left the phone top bar (still in the More drawer, the desktop side menu, Settings and on the sign-in screen; the `icon` variant of `InstallButton` is gone).
+- **Maintenance** (repo audit, `.tmp/repo-audit-v1.10.0.md`):
+  - One home for the character helpers: `CHARACTER_IDS`, `spouseOf` and `recipientsOf` (`constants/characters.ts`) replace 38 copies of the husband/wife list, 8 of "the other player" and 3 of the reward recipients rule.
+  - One Firebase error-code reader (`utils/errorCode.ts`) replaces `firestoreCode` and `authErrorCode`.
+  - Removed code only the tests used: `computeRewardSplit` (its tests now build the split themselves, without an argument it ignored) and `isBreakDay`.
+  - `@types/node` is a declared devDependency (the API's type-check needed it but only got it through other packages).
+  - `npm audit fix`: `websocket-driver` 0.8.3 (the only critical advisory; it never reached the browser), plus `fast-xml-parser` and `gaxios` within range. 19 advisories remain that need major Firebase upgrades.
+  - Security headers on every response (`vercel.json`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` (Firebase sign-in uses an iframe on our own domain) and a `Permissions-Policy` turning off camera, microphone, location and payment.
 
 ## [1.9.0] - 2026-11-25
 

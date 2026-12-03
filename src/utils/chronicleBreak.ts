@@ -1,6 +1,7 @@
-import type { CharacterId, GameState, StreakFreeze } from '../types';
+import type { GameState, StreakFreeze } from '../types';
 import { addDays, defaultChronicle, isDateKey } from './calculations';
 import type { TranslationKey } from './i18n';
+import { CHARACTER_IDS } from '../constants/characters';
 
 /**
  * Breaks between chronicles (v1.10): a moderator may start the next chronicle later than the day after this one
@@ -47,11 +48,6 @@ export function breakRanges(state: Pick<GameState, 'chronicle' | 'prizeHistory'>
   return ranges;
 }
 
-/** Whether `date` is a break day (in no chronicle, between two that follow each other). */
-export function isBreakDay(state: Pick<GameState, 'chronicle' | 'prizeHistory'>, date: string): boolean {
-  return breakRanges(state).some((range) => date >= range.from && date <= range.to);
-}
-
 /**
  * Break days as Streak Freezes for both players, for building streaks only (they bridge every streak without
  * spending any of the 3 per chronicle). Never stored with the real freezes.
@@ -60,7 +56,7 @@ export function breakFreezes(state: Pick<GameState, 'chronicle' | 'prizeHistory'
   const freezes: StreakFreeze[] = [];
   for (const { from, to } of breakRanges(state)) {
     for (let date = from; date <= to; date = addDays(date, 1)) {
-      for (const characterId of ['husband', 'wife'] as CharacterId[]) freezes.push({ characterId, date });
+      for (const characterId of CHARACTER_IDS) freezes.push({ characterId, date });
     }
   }
   return freezes;

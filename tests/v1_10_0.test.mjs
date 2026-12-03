@@ -204,8 +204,6 @@ check('rollover starts the next chronicle on the picked date; the days between a
   assert.equal(m.onBreak(rolled, '2026-12-26'), true);
   assert.equal(m.onBreak(rolled, '2026-12-29'), false);
   assert.deepEqual(m.breakRanges(rolled), [{ from: '2026-12-26', to: '2026-12-28' }]);
-  assert.equal(m.isBreakDay(rolled, '2026-12-28'), true);
-  assert.equal(m.isBreakDay(rolled, '2026-12-29'), false);
   // The option stays on; a date for an older chronicle is ignored next time.
   assert.equal(rolled.chooseNextStart, true);
   assert.equal(m.pickedNextStart(rolled), null);

@@ -2,7 +2,7 @@ import { Crown, Flag, Gift, Trophy } from 'pixelarticons/react';
 import { useMemo, useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { CharacterId, GameEvent, TaskLog } from '../../types';
+import type { GameEvent, TaskLog } from '../../types';
 import {
   addDays,
   calculatePayout,
@@ -22,6 +22,7 @@ import { LevelRing } from '../ui/LevelRing';
 import { PageHeader } from '../ui/PageHeader';
 import { Vnd } from '../ui/Vnd';
 import { DayLog } from './DayLog';
+import { CHARACTER_IDS } from '../../constants/characters';
 
 export function CalendarView() {
   const { t, locale, language } = useLanguage();
@@ -92,7 +93,7 @@ export function CalendarView() {
             const isToday = date === today;
             const isSelected = date === selectedDay;
             // A pip per character who did something that day: knight red, mage plum.
-            const pips = (['husband', 'wife'] as CharacterId[]).filter((id) =>
+            const pips = CHARACTER_IDS.filter((id) =>
               dayLogs.some((log) => log.completedBy === id || log.completedBy === 'both'),
             );
             // Label the month on the first cell and wherever a new month starts.
@@ -137,7 +138,7 @@ export function CalendarView() {
         </div>
         {/* What the marks on a day mean. */}
         <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm font-bold text-wood-700">
-          {(['husband', 'wife'] as CharacterId[]).map((id) => (
+          {CHARACTER_IDS.map((id) => (
             <li key={id} className="flex items-center gap-1.5">
               <span className={`h-2 w-2 ${id === 'husband' ? 'bg-brick-500' : 'bg-plum-500'} shadow-[0_0_0_1px_#2b1a12]`} />
               <CharacterName id={id} />
@@ -179,7 +180,7 @@ export function CalendarView() {
           <p className="mb-3 text-base text-wood-600">{t('calendar.noGold')}</p>
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {(['husband', 'wife'] as CharacterId[]).map((id) => {
+          {CHARACTER_IDS.map((id) => {
             const character = state.characters[id];
             const progress = characterXpProgress(character);
             return (

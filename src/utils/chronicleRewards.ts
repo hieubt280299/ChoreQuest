@@ -3,8 +3,7 @@ import { WINNER_GOLDEN_TICKETS } from '../constants/gameRules';
 import type { AvatarId, CharacterId, ChronicleAward, ChronicleResult, GameState, ThemeId } from '../types';
 import { chronicleStats, chronicleWinners } from './chronicleStats';
 import type { TranslationKey } from './i18n';
-
-const IDS: CharacterId[] = ['husband', 'wife'];
+import { CHARACTER_IDS } from '../constants/characters';
 
 /** Chronicle rewards a character can still claim: which kinds are left, and whether they won. */
 export interface RewardOffer {
@@ -141,7 +140,7 @@ export function chronicleSummary(
   const total = result.payout.husband + result.payout.wife;
   const previous = (state.prizeHistory ?? []).find((entry) => entry.chronicleId === result.chronicleId - 1) ?? null;
   const players = Object.fromEntries(
-    IDS.map((id) => {
+    CHARACTER_IDS.map((id) => {
       const before = previous?.goldSnapshot[id] ?? 0;
       return [
         id,

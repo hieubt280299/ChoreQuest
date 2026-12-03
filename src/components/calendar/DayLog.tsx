@@ -15,8 +15,7 @@ import { Icon } from '../ui/Icon';
 import { Snowflake } from '../ui/pixel/SnowflakeIcon';
 import { Ticket } from '../ui/pixel/TicketIcon';
 import { Tooltip } from '../ui/Tooltip';
-
-const IDS: CharacterId[] = ['husband', 'wife'];
+import { CHARACTER_IDS } from '../../constants/characters';
 
 type Entry = { kind: 'quest'; log: TaskLog } | { kind: 'spin'; spin: WheelSpinEvent } | { kind: 'heart'; heart: Heart };
 const entryTime = (entry: Entry) =>
@@ -44,14 +43,14 @@ export function DayLog({
   const isFinal = date === state.chronicle.endDate;
   const spins = events.filter((event): event is WheelSpinEvent => event.type === 'spin');
   const hearts = state.hearts.filter((heart) => heart.date === date);
-  const frozen = IDS.filter((id) => state.freezes.some((freeze) => freeze.characterId === id && freeze.date === date));
+  const frozen = CHARACTER_IDS.filter((id) => state.freezes.some((freeze) => freeze.characterId === id && freeze.date === date));
   const entries: Entry[] = [
     ...logs.map((log): Entry => ({ kind: 'quest', log })),
     ...spins.map((spin): Entry => ({ kind: 'spin', spin })),
     ...hearts.map((heart): Entry => ({ kind: 'heart', heart })),
   ].sort((a, b) => entryTime(a) - entryTime(b));
   const totals = Object.fromEntries(
-    IDS.map((id) => [
+    CHARACTER_IDS.map((id) => [
       id,
       {
         // Quest gold decides the day's MVP; wheel and interest gold count for the payout but not here.
@@ -111,7 +110,7 @@ export function DayLog({
       {/* Summary when anything paid out that day (a day with only interest still shows it). */}
       {(entries.length > 0 || bonus('husband') + bonus('wife') > 0) && (
         <div className="mb-4 grid grid-cols-2 gap-3">
-          {IDS.map((id) => (
+          {CHARACTER_IDS.map((id) => (
             <div key={id} className={`px-slot relative flex items-center gap-2 p-2 ${mvp === id ? 'shadow-[0_0_0_3px_#ffd166]' : ''}`}>
               <CharacterAvatar id={id} scale={2} className="shrink-0" />
               <div className="min-w-0 space-y-1">

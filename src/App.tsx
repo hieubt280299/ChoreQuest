@@ -34,6 +34,7 @@ import { isWheelBusy } from './hooks/useWheelBusy';
 import type { AppView, CharacterId } from './types';
 import { getLevelFromXp, skillPointsAvailable } from './utils/calculations';
 import { clearInvite } from './utils/invite';
+import { CHARACTER_IDS } from './constants/characters';
 
 export default function App() {
   const { user, demoMode, loading: authLoading } = useAuth();
@@ -106,7 +107,7 @@ export default function App() {
       <BottomNav view={view} onChange={setView} onOpenWardrobe={() => setWardrobeOpen(true)} />
       <RewardModal
         onAssignSkills={() => {
-          const leveled = (['husband', 'wife'] as CharacterId[]).find((id) => {
+          const leveled = CHARACTER_IDS.find((id) => {
             const character = state.characters[id];
             return canActAs(id) && skillPointsAvailable(getLevelFromXp(character.xp), character.skills) > 0;
           });

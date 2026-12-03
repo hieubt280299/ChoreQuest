@@ -4,7 +4,6 @@ import { SOCK_LETTERS, SOCKS } from '../../assets/sockSprites';
 import { useSfx } from '../../context/AudioContext';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { CharacterId } from '../../types';
 import { beatsBest, formatMatchTime, SOCK_MISMATCH_MS, SOCK_PAIRS, sockDeck } from '../../utils/sockMatch';
 import { Button } from '../ui/Button';
 import { CharacterName } from '../ui/CharacterName';
@@ -12,8 +11,7 @@ import { Icon } from '../ui/Icon';
 import { CARD_FLIP_MS, MatchCard } from '../ui/MatchCard';
 import { Modal } from '../ui/Modal';
 import { PixelSprite } from '../ui/pixel/PixelSprite';
-
-const IDS: CharacterId[] = ['husband', 'wife'];
+import { CHARACTER_IDS } from '../../constants/characters';
 
 /** Each player's best Sock Match, for the Break card and the game's own header. */
 export function SockMatchBests({ className = '' }: { className?: string }) {
@@ -23,7 +21,7 @@ export function SockMatchBests({ className = '' }: { className?: string }) {
     <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-base font-bold ${className}`}>
       <Icon as={Trophy} size={24} className="text-brick-600" />
       <span className="uppercase">{t('sock.best')}:</span>
-      {IDS.map((id) => {
+      {CHARACTER_IDS.map((id) => {
         const best = state.sockMatch?.[id];
         return (
           <span key={id} className="flex items-baseline gap-1">
