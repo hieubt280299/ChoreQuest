@@ -2,10 +2,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, CircleInfo, Close, Crown, Sparkles } from 'pixelarticons/react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { COIN } from '../../assets/sprites';
-import { JACKPOT_BASE_GOLD, JACKPOT_MISS_BONUS, WHEEL_PRIZES, WHEEL_SEGMENTS } from '../../constants/gameRules';
+import { JACKPOT_BASE_GOLD, JACKPOT_MISS_BONUS, WHEEL_PRIZES } from '../../constants/gameRules';
 import { useSfx } from '../../context/AudioContext';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { formatDay } from '../../utils/calculations';
 import { useCharacterName } from '../../hooks/useCharacterName';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import type { CharacterId, WheelPrize, WheelSpinEvent } from '../../types';
@@ -13,6 +14,8 @@ import type { TranslationKey } from '../../utils/i18n';
 import { nextTicket, secureRandom } from '../../utils/wheel';
 import { prefersReducedMotion, useQuality } from '../../hooks/useQuality';
 import { setWheelBusy } from '../../hooks/useWheelBusy';
+import { useTheme } from '../../hooks/useTheme';
+import { FACE_SIZE, paintWheelFace, SLICES, sliceAt, WHEEL_SKINS, wheelSkinFor, type WheelSkinId } from '../../utils/wheelFace';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
@@ -25,77 +28,24 @@ import { Ticket } from '../ui/pixel/TicketIcon';
 import { TEXT_ACTION } from '../ui/textAction';
 import { Tooltip } from '../ui/Tooltip';
 
-// Slice angles (degrees, clockwise from the top) from the relative sizes.
-const TOTAL_SIZE = WHEEL_SEGMENTS.reduce((sum, segment) => sum + segment.size, 0);
-const SLICES = WHEEL_SEGMENTS.reduce<{ prize: WheelPrize; start: number; end: number }[]>((list, segment) => {
-  const start = list.length ? list[list.length - 1].end : 0;
-  return [...list, { prize: segment.prize, start, end: start + (segment.size / TOTAL_SIZE) * 360 }];
-}, []);
-/** Index of the slice under an angle of the face. */
-const sliceAt = (angle: number) => {
-  const a = ((angle % 360) + 360) % 360;
-  return Math.max(0, SLICES.findIndex((slice) => a < slice.end));
-};
 // At rest the pointer sits on the middle of the jackpot slice.
 const JACKPOT_SLICE = SLICES.find((slice) => slice.prize === 'jackpot')!;
 const REST_ROTATION = -(JACKPOT_SLICE.start + JACKPOT_SLICE.end) / 2;
 // Each spin lasts a random 5-10 seconds.
 const SPIN_MIN_SECONDS = 5;
 const SPIN_MAX_SECONDS = 10;
-const FACE_SIZE = 72;
-
-const SLICE_STYLE: Record<WheelPrize, { fill: string; shade: string; text: string }> = {
-  small: { fill: '#ecd6a4', shade: '#dcbc80', text: 'text-ink' },
-  normal: { fill: '#86b049', shade: '#638c3c', text: 'text-ink' },
-  big: { fill: '#f39a3d', shade: '#c85f1f', text: 'text-ink' },
-  jackpot: { fill: '#b04a34', shade: '#8f3a2c', text: 'text-flame-300' },
-  none: { fill: '#5a3621', shade: '#3d2518', text: 'text-parchment-300' },
-};
-
-const rgb = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
 
 /**
- * The wheel face, drawn pixel by pixel on a 72x72 canvas and scaled up with crisp pixels: rim with gold
- * studs at the slice borders, dithered shading towards the edge, and a gold hub. Static, so it's memoized:
- * state changes (tickets, jackpot, spin progress) never redraw it.
+ * The wheel face, painted on a 72x72 canvas (`paintWheelFace`) and scaled up with crisp pixels, in the skin that goes
+ * with the player's theme. Memoized: state changes (tickets, jackpot, spin progress) never redraw it.
  */
-const WheelFace = memo(function WheelFace() {
+const WheelFace = memo(function WheelFace({ skin }: { skin: WheelSkinId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
-    const image = ctx.createImageData(FACE_SIZE, FACE_SIZE);
-    const center = FACE_SIZE / 2;
-    for (let y = 0; y < FACE_SIZE; y += 1) {
-      for (let x = 0; x < FACE_SIZE; x += 1) {
-        const dx = x + 0.5 - center;
-        const dy = y + 0.5 - center;
-        const r = Math.hypot(dx, dy);
-        if (r > 35.5) continue;
-        const angle = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
-        const slice = SLICES[sliceAt(angle)];
-        const fromBorder = Math.min(angle - slice.start, slice.end - angle) * (Math.PI / 180) * r;
-        let color: string;
-        if (r > 34.5 || (r > 31 && r <= 32)) color = '#2b1a12';
-        else if (r > 32) color = fromBorder < 1.3 ? '#ffd166' : r > 33.5 ? '#9c6337' : '#7a4a2a';
-        else if (r < 3.5) color = '#ffd166';
-        else if (r < 5) color = '#2b1a12';
-        else if (fromBorder < 0.6) color = '#2b1a12';
-        else {
-          const style = SLICE_STYLE[slice.prize];
-          // Solid shade near the rim, a one-pixel dither band, then the flat slice colour.
-          color = r > 28 || (r > 26.5 && (x + y) % 2 === 0) ? style.shade : style.fill;
-        }
-        const [red, green, blue] = rgb(color);
-        const index = (y * FACE_SIZE + x) * 4;
-        image.data[index] = red;
-        image.data[index + 1] = green;
-        image.data[index + 2] = blue;
-        image.data[index + 3] = 255;
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-  }, []);
+    ctx.putImageData(new ImageData(paintWheelFace(skin), FACE_SIZE, FACE_SIZE), 0, 0);
+  }, [skin]);
   return <canvas ref={ref} width={FACE_SIZE} height={FACE_SIZE} className="absolute inset-0 h-full w-full [image-rendering:pixelated]" aria-hidden />;
 });
 
@@ -171,7 +121,7 @@ function GoldenBadge() {
 }
 
 /** The prize labels around the wheel (static, memoized like the face). */
-const SliceLabels = memo(function SliceLabels() {
+const SliceLabels = memo(function SliceLabels({ skin }: { skin: WheelSkinId }) {
   return (
     <>
       {SLICES.map((slice, index) => (
@@ -183,7 +133,7 @@ const SliceLabels = memo(function SliceLabels() {
           style={{ transform: `rotate(${(slice.start + slice.end) / 2}deg)`, transformOrigin: '50% 50%' }}
           aria-hidden
         >
-          <span className={`absolute left-1/2 -translate-x-1/2 top-[15%] ${SLICE_STYLE[slice.prize].text}`}>
+          <span className={`absolute left-1/2 -translate-x-1/2 top-[15%] ${WHEEL_SKINS[skin].slices[slice.prize].text}`}>
             <SliceLabel prize={slice.prize} />
           </span>
         </div>
@@ -263,8 +213,11 @@ function SpinResultCard({ spin, onClose }: { spin: WheelSpinEvent; onClose: () =
 
 /** Wheel of Fortune: spend a ticket to spin for gold; misses grow a shared jackpot. */
 export function WheelOfFortune() {
-  const { t } = useLanguage();
-  const { state, activeCharacter, canActAs, spinWheel } = useGame();
+  const { t, locale } = useLanguage();
+  const { state, activeCharacter, canActAs, spinWheel, onBreak } = useGame();
+  // The wheel dresses up with the player's theme (the Christmas wheel with Christmas Eve).
+  const { theme } = useTheme();
+  const skin = wheelSkinFor(theme);
   const { playWheelTickSFX, playWheelWinSFX, playWheelMissSFX, playJackpotSFX } = useSfx();
   const [rotation, setRotation] = useState(REST_ROTATION);
   const [duration, setDuration] = useState(SPIN_MIN_SECONDS);
@@ -291,7 +244,9 @@ export function WheelOfFortune() {
   // Navigation is locked while the spin is saved and the wheel turns, so the result card always shows.
   useEffect(() => setWheelBusy(requesting || spinning), [requesting, spinning]);
   useEffect(() => () => setWheelBusy(false), []);
-  const canSpin = canActAs(characterId) && queued !== null && !spinning && !requesting;
+  // Closed during a break between chronicles: tickets wait for the new one.
+  const canSpin = canActAs(characterId) && queued !== null && !spinning && !requesting && !onBreak;
+  const idleHint = onBreak ? t('break.wheelClosed', { date: formatDay(state.chronicle.startDate, locale, false) }) : t('wheel.noTicketsHint');
   // With nothing to spin, the wheel folds away (it can still be opened to look at).
   const [expanded, setExpanded] = useState(false);
   const folded = !canSpin && !spinning && !requesting && !result && !celebrate && !expanded;
@@ -421,7 +376,7 @@ export function WheelOfFortune() {
       </div>
 
       {folded ? (
-        <p className="mt-2 text-center text-base font-bold text-wood-600">{t('wheel.noTicketsHint')}</p>
+        <p className="mt-2 text-center text-base font-bold text-wood-600">{idleHint}</p>
       ) : (
         <>
       {/* Which ticket the next spin uses. Hidden while the wheel turns (it keeps its space, so the wheel doesn't jump). */}
@@ -476,8 +431,8 @@ export function WheelOfFortune() {
             lastSlice.current = slice;
           }}
         >
-          <WheelFace />
-          <SliceLabels />
+          <WheelFace skin={skin} />
+          <SliceLabels skin={skin} />
         </motion.div>
         </div>
         {/* Idle hint on the hub: press to spin. */}
@@ -495,7 +450,7 @@ export function WheelOfFortune() {
         {spinning ? (
           <p className="text-center text-xl font-extrabold uppercase text-wood-600">{t('wheel.spinning')}</p>
         ) : (
-          <p className="text-center text-base font-bold text-wood-600">{canSpin ? t('wheel.tapHint') : t('wheel.noTicketsHint')}</p>
+          <p className="text-center text-base font-bold text-wood-600">{canSpin ? t('wheel.tapHint') : idleHint}</p>
         )}
       </div>
         </>

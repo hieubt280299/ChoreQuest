@@ -2,7 +2,9 @@
 // so the results (pop-up, gold race, awards, crown, wins and rewards) can be tried without waiting a month.
 
 import type { CharacterId, Completer, GameState, TaskLog } from '../types';
-import { addDays, computeRewardBreakdown, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
+import { addDays, computeRewardBreakdown, defaultChronicle, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
+import { onBreak } from './chronicleBreak';
+import type { TranslationKey } from './i18n';
 import { SKILL_POOL } from '../constants/gameRules';
 import { advanceDays } from './gameState';
 import { luckyBase, luckyQuestId } from './lucky';
@@ -83,4 +85,27 @@ export function finishDemoChronicle(state: GameState, today: string): GameState 
     characters,
   };
   return advanceDays(moved, today);
+}
+
+/** Days of the break "Try a break" starts in the demo. */
+export const DEMO_BREAK_DAYS = 3;
+
+/**
+ * Demo only ("Try a break"): ends the chronicle like `finishDemoChronicle`, with the next one starting in
+ * `DEMO_BREAK_DAYS` days, so the break (countdown, Sock Match, closed quests and wheel) can be tried right away.
+ */
+export function breakDemoChronicle(state: GameState, today: string): GameState {
+  return finishDemoChronicle(
+    { ...state, chooseNextStart: true, nextChronicleStart: { after: state.chronicle.id, date: addDays(today, DEMO_BREAK_DAYS) } },
+    today,
+  );
+}
+
+/**
+ * Demo only ("End the break now"): the upcoming chronicle starts today instead, one month long, to check the end of a
+ * break (quests and the wheel open again, the Today card is back). Returns the reason when there's no break.
+ */
+export function endDemoBreak(state: GameState, today: string): GameState | TranslationKey {
+  if (!onBreak(state, today)) return 'chronicle.error.noBreak';
+  return { ...state, chronicle: defaultChronicle(state.chronicle.id, today) };
 }

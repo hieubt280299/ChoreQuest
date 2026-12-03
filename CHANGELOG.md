@@ -2,6 +2,36 @@
 
 All notable changes to ChoreQuest are listed here, newest first. Each version matches an `UPDATE_vX.Y.Z.md` spec in the repository root.
 
+## [1.10.0] - 2026-12-10
+
+Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md)
+
+### Added
+
+- **Christmas Eve theme** (`christmas`, `src/themes/christmas`): a snowed-in log cabin with glowing windows, a wreath and string lights, a snowman, a decorated pine with a gold star and presents, stars and a moon at night, and falling snow (`.snowfall`, off with reduced motion or low graphics). Pine-green boards with gold stars on a starry winter night. Added to the locked themes the Chronicle winner picks from.
+  - Gold race colours: husband #B8323F (berry red), wife #7A5CB8 (plum), checked with the data-viz palette validator against parchment-50 #FFFCF7 (CVD ΔE 19.3, normal ΔE 20.9, both ≥ 3:1). The pine green stays out of the chart: red against green is the classic colour-blind clash.
+- **Christmas wheel** (`utils/wheelFace.ts`): with the Christmas Eve theme the Wheel of Fortune has snow, pine, gold and berry slices, snowy night-sky miss slices and a candy-cane rim (`WHEEL_SKINS`, `wheelSkinFor`). The face is painted by a pure `paintWheelFace(skin)`; other themes keep the classic wooden wheel.
+- **Christmas avatars**, dressed like Santa in red and white: Toymaker (`toymaker`, _Thợ làm đồ chơi_: beard, belt with a gold buckle, gift sack) and Snow Fairy (`snowfairy`, _Tiên tuyết_: hooded cape with fur trim, mittens, candy-cane wand). Appended to the locked avatars.
+- **Cosmetic trials** (`COSMETIC_TRIALS`, `utils/trials.ts`): the Christmas Eve theme and both Christmas avatars are free for both players from 2026-12-16 to 2026-12-25.
+  - **Put on once:** the first daily upkeep of the trial puts both trial avatars on (`applyCosmeticTrials`, recorded in `cosmetics.trialsEquipped`); each device switches to the trial theme the first time it opens during the trial (`useTrialTheme`, a per-household flag on the device). Players can change at any time.
+  - **Afterwards:** an unowned trial avatar goes back to the default (upkeep, and on load); the theme falls back to Cozy Hearth (`useTheme`), with the choice kept for a later unlock. Owned items stay. The trial never counts as an unlock in the reward pick.
+  - **Music:** every day of the trial, the background music is "Jingle Bells" (James Lord Pierpont, 1857) and "We Wish You a Merry Christmas" (traditional), both public domain, in a random order: a random one first, then a random pick each time a song ends (`pickSong`). Our own chiptune arrangements in C at the usual loop's 190 BPM with sleigh-bell hats: `JINGLE_BELLS` (32 bars of 4/4, oom-pah bass) and `MERRY_CHRISTMAS` (24 bars of 3/4, oom-pah-pah bass). A trial names its songs (`CosmeticTrial.music`); `AudioProvider` checks the date each minute and calls `ChiptuneEngine.setPlaylist`. The demo can preview them from Settings → Sound ("Preview Christmas music", `songPreview`, not saved). `compileSong` now takes the song to compile; compiled songs are cached.
+  - **Shown:** a Home banner (`TrialBanner`, hideable per device), "Trial · until 25/12" badges in the Wardrobe (`Tile` `badge`), and a one-time notice after the trial for devices that saw it (`StartupNotices`).
+- **Breaks between Chronicles** (`utils/chronicleBreak.ts`): a moderator option, off by default, to start the next Chronicle on a later day (Settings → Chronicle).
+  - Saved as `settings.chooseNextStart` and `settings.nextChronicleStart: { after, date }`, keyed by the Chronicle it follows instead of cleared after use: only moderators may change settings, and either player may save the rollover. The date must be 1 to 31 days after the end (`nextStartRange`); otherwise the next Chronicle starts the day after.
+  - Rollover (`applyChronicleRollover`) starts the next Chronicle on the picked date; periods nobody played in are skipped after it. During the break a moderator can move the start (from tomorrow, `moveBreakStartOnState`); the option itself is hidden and refused then (`chronicle.error.duringBreak`), so a start is only ever set one Chronicle ahead.
+  - Break days are worked out from the Chronicle and its history (`breakRanges`, consecutive ids only), never stored.
+  - **During a break:** quests (Quests tab greyed, `QuestsClosed`), spins and late entries are refused (`break.error.closed`); streaks are kept as if frozen without spending a Streak Freeze (`streakFreezes` adds break days when building streaks); no Gold Interest, MVP days or Freezes; the daily ticket and hearts still give tickets but no XP. Home shows a Break card (`BreakCard`) with a live countdown, Sock Match ("Play") and "See previous Chronicle results"; the Chronicle banner is hidden and the wheel says when it opens.
+  - Notifications: no 9 PM quest reminder on break days, and the new-Chronicle morning reminder comes on the picked start (`nextChronicleStart`, `onBreakOn` in `api/_lib/reminders.ts`).
+  - Demo: Settings → "Try a break" (`breakDemoChronicle`, a 3-day break), then "End the break now" (`endDemoBreak`, the new Chronicle starts today).
+- **Sock Match** (`SockMatchModal`, `utils/sockMatch.ts`): a memory game during a break, 16 cards hiding 8 pairs of pixel socks (`assets/sockSprites.ts`), against the clock. Each player's best (fastest, then fewest moves) is saved in `game.sockMatch` and shown on the Break card. No rewards. Cards use a reusable `MatchCard` (no flip animation with reduced motion). A new game turns every card face down before the socks change (`CARD_FLIP_MS`), so the next game's socks never show.
+
+### Changed
+
+- "Yesterday's quests" opens only when yesterday belongs to the running Chronicle (not on its first day, nor during or right after a break).
+- History shows nothing for a Chronicle that hasn't started yet.
+- **Phone top bar** fits on every phone: the "ChoreQuest" wordmark shows only from 480px wide, the demo's two characters share one compact switch (`ProfileSwitcher`), and the Download button left the phone top bar (still in the More drawer, the desktop side menu, Settings and on the sign-in screen; the `icon` variant of `InstallButton` is gone).
+
 ## [1.9.0] - 2026-11-25
 
 Spec: [UPDATE_v1.9.0.md](UPDATE_v1.9.0.md)

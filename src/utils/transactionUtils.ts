@@ -69,6 +69,8 @@ export function householdPatch(prev: GameState, next: GameState): Record<string,
   const fields: Record<string, [unknown, unknown]> = {
     'settings.tasks': [before.settings.tasks, after.settings.tasks],
     'settings.prizePool': [before.settings.prizePool, after.settings.prizePool],
+    'settings.chooseNextStart': [before.settings.chooseNextStart, after.settings.chooseNextStart],
+    'settings.nextChronicleStart': [before.settings.nextChronicleStart, after.settings.nextChronicleStart],
     chronicle: [before.chronicle, after.chronicle],
     'game.characters.husband': [before.game.characters.husband, after.game.characters.husband],
     'game.characters.wife': [before.game.characters.wife, after.game.characters.wife],
@@ -85,6 +87,7 @@ export function householdPatch(prev: GameState, next: GameState): Record<string,
     'game.freezesSettledOn': [before.game.freezesSettledOn, after.game.freezesSettledOn],
     'game.skillsRefundedIn': [before.game.skillsRefundedIn, after.game.skillsRefundedIn],
     'game.xpRescale': [before.game.xpRescale, after.game.xpRescale],
+    'game.sockMatch': [before.game.sockMatch, after.game.sockMatch],
   };
   const patch: Record<string, unknown> = {};
   for (const [path, [a, b]] of Object.entries(fields)) {

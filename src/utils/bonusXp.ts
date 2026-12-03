@@ -1,6 +1,7 @@
 import { DAILY_TICKET_XP } from '../constants/gameRules';
 import type { BonusXpEvent, CharacterId, GameState } from '../types';
 import { grantRewards } from './calculations';
+import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
 
 /**
@@ -25,7 +26,7 @@ export function grantBonusXp(
   return { ...state, characters, events: [event, ...state.events] };
 }
 
-/** The free daily Normal Ticket, once a local day, with `DAILY_TICKET_XP`. */
+/** The free daily Normal Ticket, once a local day, with `DAILY_TICKET_XP` (none during a break: XP stands still then). */
 export function claimDailyTicketOnState(state: GameState, characterId: CharacterId, date: string, now: number): GameState | TranslationKey {
   const character = state.characters[characterId];
   if (character.ticketClaimedOn === date) return 'wheel.error.claimed';
@@ -33,5 +34,6 @@ export function claimDailyTicketOnState(state: GameState, characterId: Character
     ...state,
     characters: { ...state.characters, [characterId]: { ...character, tickets: character.tickets + 1, ticketClaimedOn: date } },
   };
+  if (onBreak(state, date)) return claimed;
   return grantBonusXp(claimed, characterId, 'ticket', DAILY_TICKET_XP, date, now);
 }

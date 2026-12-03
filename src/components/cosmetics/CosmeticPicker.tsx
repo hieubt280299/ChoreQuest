@@ -1,12 +1,14 @@
 import { Trophy } from 'pixelarticons/react';
 import { useState } from 'react';
-import { AVATARS, DEFAULT_AVATAR, DEFAULT_THEME, THEMES } from '../../constants/cosmetics';
+import { AVATARS, THEMES } from '../../constants/cosmetics';
 import { WINNER_GOLDEN_TICKETS } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../hooks/useTheme';
 import type { AvatarId, CharacterId, ThemeId } from '../../types';
 import type { TranslationKey } from '../../utils/i18n';
+import { formatDay } from '../../utils/calculations';
+import { activeTrial, avatarAvailable, avatarOwned, themeAvailable, themeOwned } from '../../utils/trials';
 import { Button } from '../ui/Button';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
@@ -17,12 +19,12 @@ import { Tile } from './Tile';
 
 /**
  * Wardrobe: pick your theme (this device only) and your character's avatar (seen by your spouse too), from what is
- * unlocked. Chronicle rewards are picked in their own dialog (RewardPickerModal); a reward still to pick shows a
+ * unlocked or free in a running trial (badged). Chronicle rewards are picked in their own dialog (RewardPickerModal); a reward still to pick shows a
  * shortcut to it here.
  */
 export function CosmeticPicker({ open, onClose, onOpenRewards }: { open: boolean; onClose: () => void; onOpenRewards: () => void }) {
-  const { t } = useLanguage();
-  const { state, activeCharacter, canRename, pendingReward, setAvatar } = useGame();
+  const { t, locale } = useLanguage();
+  const { state, today, activeCharacter, canRename, pendingReward, setAvatar } = useGame();
   const { theme, setTheme } = useTheme();
   const [error, setError] = useState<TranslationKey | null>(null);
   const me: CharacterId = activeCharacter;
@@ -31,8 +33,12 @@ export function CosmeticPicker({ open, onClose, onOpenRewards }: { open: boolean
   // Two tabs keep the dialog short.
   const [tab, setTab] = useState<'themes' | 'avatars'>('themes');
 
-  const themeOwned = (item: ThemeId) => item === DEFAULT_THEME || cosmetics.themes.includes(item);
-  const avatarOwned = (item: AvatarId) => item === DEFAULT_AVATAR[me] || cosmetics.avatars[me].includes(item);
+  const trial = activeTrial(today);
+  const trialBadge = trial ? t('trial.badge', { date: formatDay(trial.to, locale, false) }) : undefined;
+  // Wearable for free only because of the running trial: badged instead of locked.
+  const themeBadge = (item: ThemeId) => (!themeOwned(cosmetics, item) && themeAvailable(cosmetics, item, today) ? trialBadge : undefined);
+  const avatarBadge = (item: AvatarId) =>
+    !avatarOwned(cosmetics, me, item) && avatarAvailable(cosmetics, me, item, today) ? trialBadge : undefined;
 
   return (
     <Modal open={open} onClose={onClose} title={t('cosmetics.title')}>
@@ -76,12 +82,13 @@ export function CosmeticPicker({ open, onClose, onOpenRewards }: { open: boolean
             <p className="mb-3 text-sm text-wood-600">{t('cosmetics.themesHint')}</p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {THEMES.map((item) => {
-                const owned = themeOwned(item);
+                const available = themeAvailable(cosmetics, item, today);
                 return (
                   <Tile
                     key={item}
                     label={t(`theme.${item}` as TranslationKey)}
-                    state={item === theme ? 'active' : owned ? 'owned' : 'locked'}
+                    state={item === theme ? 'active' : available ? 'owned' : 'locked'}
+                    badge={themeBadge(item)}
                     onClick={() => setTheme(item)}
                   >
                     <ThemePreview theme={item} />
@@ -97,12 +104,13 @@ export function CosmeticPicker({ open, onClose, onOpenRewards }: { open: boolean
             <p className="mb-3 text-sm text-wood-600">{t('cosmetics.avatarsHint')}</p>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
               {AVATARS[me].map((item) => {
-                const owned = avatarOwned(item);
+                const available = avatarAvailable(cosmetics, me, item, today);
                 return (
                   <Tile
                     key={item}
                     label={t(`avatar.${item}` as TranslationKey)}
-                    state={item === cosmetics.activeAvatar[me] ? 'active' : owned ? 'owned' : 'locked'}
+                    state={item === cosmetics.activeAvatar[me] ? 'active' : available ? 'owned' : 'locked'}
+                    badge={avatarBadge(item)}
                     onClick={() => {
                       const result = setAvatar(me, item);
                       setError(result.ok ? null : result.error);

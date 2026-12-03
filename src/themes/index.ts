@@ -9,6 +9,7 @@ const LOADERS: Record<Exclude<ThemeId, 'hearth'>, () => Promise<ThemeModule>> = 
   mushroom: () => import('./mushroom'),
   cottage: () => import('./cottage'),
   forest: () => import('./forest'),
+  christmas: () => import('./christmas'),
 };
 
 const cache = new Map<ThemeId, ThemeModule>([['hearth', hearth]]);

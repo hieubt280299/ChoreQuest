@@ -33,6 +33,8 @@ import type {
   GameState,
   Heart,
   HouseholdDoc,
+  NextChronicleStart,
+  SockMatchBest,
   StreakFreeze,
   Task,
   TaskLog,
@@ -52,6 +54,8 @@ import {
   parseDateKey,
 } from './calculations';
 import { buildStreakIndex, involves, streakWouldBreak } from './streaks';
+import { breakFreezes, pickedNextStart } from './chronicleBreak';
+import { applyCosmeticTrials, avatarAvailable } from './trials';
 
 // Firestore documents are capped at 1 MiB, so keep only recent logs (the UI reads the current chronicle).
 const LOG_RETENTION_DAYS = 120;
@@ -147,7 +151,7 @@ export function createInitialState(today = localDateKey()): GameState {
 }
 
 /** Household cosmetics from stored data, keeping only known items (defaults are always owned). */
-function parseCosmetics(raw: unknown): Cosmetics {
+function parseCosmetics(raw: unknown, today: string): Cosmetics {
   const data = (raw ?? {}) as Partial<Cosmetics>;
   const base = defaultCosmetics();
   const ids: CharacterId[] = ['husband', 'wife'];
@@ -157,13 +161,16 @@ function parseCosmetics(raw: unknown): Cosmetics {
       Array.isArray(data.avatars?.[id]) ? [...new Set(data.avatars![id].filter((item) => isAvatarFor(id, item)))] : [],
     ]),
   ) as Cosmetics['avatars'];
+  // The worn avatar must be owned, or free in a trial running `today` (after it, it goes back to the default).
   const activeAvatar = Object.fromEntries(
     ids.map((id) => {
       const chosen = data.activeAvatar?.[id];
-      const owned = chosen === DEFAULT_AVATAR[id] || avatars[id].includes(chosen as never);
-      return [id, owned && isAvatarFor(id, chosen) ? chosen : DEFAULT_AVATAR[id]];
+      return [id, isAvatarFor(id, chosen) && avatarAvailable({ avatars }, id, chosen, today) ? chosen : DEFAULT_AVATAR[id]];
     }),
   ) as Cosmetics['activeAvatar'];
+  const trialsEquipped = Array.isArray(data.trialsEquipped)
+    ? [...new Set(data.trialsEquipped.filter((id): id is string => typeof id === 'string'))]
+    : undefined;
   const rewards = Array.isArray(data.rewards)
     ? data.rewards.filter(
         (reward): reward is CosmeticReward =>
@@ -183,7 +190,28 @@ function parseCosmetics(raw: unknown): Cosmetics {
     avatars,
     activeAvatar,
     rewards: rewards.slice(-24),
+    ...(trialsEquipped ? { trialsEquipped } : {}),
   };
+}
+
+/** The picked start of the next chronicle (`settings.nextChronicleStart`), if well formed. */
+function parseNextStart(raw: unknown): NextChronicleStart | undefined {
+  const value = raw as Partial<NextChronicleStart> | undefined;
+  if (!value || typeof value.after !== 'number' || !Number.isInteger(value.after) || !isDateKey(value.date)) return undefined;
+  return { after: value.after, date: value.date };
+}
+
+/** Each player's best Sock Match, keeping only well-formed entries. */
+function parseSockMatch(raw: unknown): GameState['sockMatch'] {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const best: Partial<Record<CharacterId, SockMatchBest>> = {};
+  for (const id of ['husband', 'wife'] as CharacterId[]) {
+    const entry = (raw as Record<string, Partial<SockMatchBest> | undefined>)[id];
+    if (entry && isCount(entry.bestMs) && entry.bestMs! > 0 && isCount(entry.moves) && isCount(entry.at)) {
+      best[id] = { bestMs: entry.bestMs!, moves: entry.moves!, at: entry.at! };
+    }
+  }
+  return Object.keys(best).length ? best : undefined;
 }
 
 /** Calendar-month bounds for pre-chronicle data that stored `activeMonth: 'YYYY-MM'`. */
@@ -336,7 +364,7 @@ export function parseGameState(raw: unknown, today = localDateKey(), advance = t
     prizeHistory: backfillStats(parseHistory(data.prizeHistory), Array.isArray(data.logs) ? data.logs : [], today),
     wheel: { jackpotBonus: count(data.wheel?.jackpotBonus) },
     events: parseEvents(data.events),
-    cosmetics: parseCosmetics(data.cosmetics),
+    cosmetics: parseCosmetics(data.cosmetics, today),
     ...(isDateKey(data.mvpSettledOn) ? { mvpSettledOn: data.mvpSettledOn } : {}),
     ...(typeof data.levelResetAt === 'number' ? { levelResetAt: data.levelResetAt } : {}),
     ...(Array.isArray(data.appliedOps) ? { appliedOps: data.appliedOps.filter((id): id is string => typeof id === 'string') } : {}),
@@ -345,6 +373,9 @@ export function parseGameState(raw: unknown, today = localDateKey(), advance = t
     ...(isDateKey(data.freezesSettledOn) ? { freezesSettledOn: data.freezesSettledOn } : {}),
     ...(typeof data.skillsRefundedIn === 'string' ? { skillsRefundedIn: data.skillsRefundedIn } : {}),
     ...parseXpRescale(data.xpRescale),
+    ...(data.chooseNextStart === true ? { chooseNextStart: true } : data.chooseNextStart === false ? { chooseNextStart: false } : {}),
+    ...(parseNextStart(data.nextChronicleStart) ? { nextChronicleStart: parseNextStart(data.nextChronicleStart) } : {}),
+    ...(parseSockMatch(data.sockMatch) ? { sockMatch: parseSockMatch(data.sockMatch) } : {}),
   };
   return advance ? advanceDays(state, today) : state;
 }
@@ -477,12 +508,14 @@ export function settleStreakFreezes(state: GameState, upTo: string): GameState {
   if (state.freezesSettledOn >= upTo) return state;
   const { startDate, endDate } = state.chronicle;
   let freezes = state.freezes;
+  // Break days keep streaks going (without spending a freeze).
+  const breaks = breakFreezes(state);
   for (let day = addDays(state.freezesSettledOn, 1); day <= upTo; day = addDays(day, 1)) {
     if (day < startDate || day > endDate) continue;
     for (const id of ['husband', 'wife'] as CharacterId[]) {
       if (state.logs.some((log) => log.date === day && !log.late && involves(log, id))) continue;
       if (freezesUsed({ freezes, chronicle: state.chronicle }, id) >= STREAK_FREEZES_PER_CHRONICLE) continue;
-      if (!streakWouldBreak(buildStreakIndex(state.logs, undefined, freezes), id, day)) continue;
+      if (!streakWouldBreak(buildStreakIndex(state.logs, undefined, [...freezes, ...breaks]), id, day)) continue;
       freezes = [...freezes, { characterId: id, date: day }];
     }
   }
@@ -498,7 +531,8 @@ export function advanceDays(state: GameState, today = localDateKey()): GameState
   const yesterday = addDays(today, -1);
   const minDay = (a: string, b: string) => (a < b ? a : b);
   // Finished days of the running chronicle: their MVPs and freezes, then interest up to today (or its last day).
-  let settled = settleMvpDays(rescaleXp(refundSkills(state)), minDay(yesterday, state.chronicle.endDate));
+  // Cosmetic trials first (put on at the start, back to the defaults after), then the finished days.
+  let settled = settleMvpDays(rescaleXp(refundSkills(applyCosmeticTrials(state, today))), minDay(yesterday, state.chronicle.endDate));
   settled = applyDailyInterest(settled, minDay(today, state.chronicle.endDate));
   settled = settleStreakFreezes(settled, minDay(yesterday, state.chronicle.endDate));
   const rolled = applyChronicleRollover(settled, today);
@@ -552,7 +586,9 @@ export function applyChronicleRollover(state: GameState, today = localDateKey())
   const stats = snapshotChronicle(result, state.logs, state.hearts, state.freezes, state.events, xpNow, state.xpRescale);
   if (stats) result.stats = stats;
   const winners = chronicleWinners(result);
-  let next = defaultChronicle(current.id + 1, addDays(current.endDate, 1));
+  // The next chronicle starts the day after, or on the date a moderator picked (the days between are a break). If the
+  // app wasn't opened for a while, periods nobody played in are skipped after that.
+  let next = defaultChronicle(current.id + 1, pickedNextStart(state) ?? addDays(current.endDate, 1));
   while (today > next.endDate) next = defaultChronicle(next.id + 1, addDays(next.endDate, 1));
   // Gold (and interest) reset. Fortune's Favor pays its tickets at level-ups only (since v1.9).
   const fresh = (id: CharacterId) => {
@@ -583,7 +619,12 @@ export function seedCharacterName(state: GameState, characterId: CharacterId, di
 
 export function toHouseholdSections(state: GameState): HouseholdSections {
   return {
-    settings: { tasks: state.tasks, prizePool: state.prizePool },
+    settings: {
+      tasks: state.tasks,
+      prizePool: state.prizePool,
+      ...(state.chooseNextStart !== undefined ? { chooseNextStart: state.chooseNextStart } : {}),
+      ...(state.nextChronicleStart ? { nextChronicleStart: state.nextChronicleStart } : {}),
+    },
     chronicle: state.chronicle,
     game: {
       characters: state.characters,
@@ -600,6 +641,7 @@ export function toHouseholdSections(state: GameState): HouseholdSections {
       ...(state.freezesSettledOn ? { freezesSettledOn: state.freezesSettledOn } : {}),
       ...(state.skillsRefundedIn ? { skillsRefundedIn: state.skillsRefundedIn } : {}),
       ...(state.xpRescale ? { xpRescale: state.xpRescale } : {}),
+      ...(state.sockMatch ? { sockMatch: state.sockMatch } : {}),
     },
   };
 }
@@ -631,6 +673,8 @@ export function fromHouseholdDoc(doc: Partial<HouseholdDoc>, today = localDateKe
       ...doc.game,
       tasks: doc.settings?.tasks,
       prizePool: doc.settings?.prizePool,
+      chooseNextStart: doc.settings?.chooseNextStart,
+      nextChronicleStart: doc.settings?.nextChronicleStart,
       chronicle: doc.chronicle,
     },
     today,

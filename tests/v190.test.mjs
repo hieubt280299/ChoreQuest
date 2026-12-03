@@ -224,13 +224,14 @@ check('Get the app: the guide for each device', () => {
   for (const key of keys) for (const language of ['en', 'vi']) assert.ok(m.translations[language][key], `${language} ${key}`);
 });
 
-check('Get the app shows on the sign-in screen, the top bar (phones), the side menu, the More drawer and Settings', () => {
+check('Get the app shows on the sign-in screen, the side menu, the More drawer and Settings', () => {
   const auth = source('src/components/auth/AuthScreen.tsx');
   assert.match(auth, /<InstallButton variant="banner" \/>/, 'a big banner on the sign-in screen');
   assert.ok(auth.indexOf('<InstallButton variant="banner" />') < auth.indexOf('<CabinScene />'), 'right under the title');
   assert.match(source('src/index.css'), /prefers-reduced-motion: reduce\) \{\s*\.bob,\s*\.px-nudge,/, 'its animation stops for reduced motion');
   for (const language of ['en', 'vi']) assert.ok(m.translations[language]['install.bannerTitle'] && m.translations[language]['install.bannerBody'], language);
-  assert.match(source('src/App.tsx'), /<InstallButton variant="icon" className="md:hidden" \/>/);
+  // Off the phone top bar since v1.10 (it ran out of room there); phones still have it in the More drawer.
+  assert.doesNotMatch(source('src/App.tsx'), /<InstallButton/);
   const nav = source('src/components/auth/Navigation.tsx');
   assert.match(nav, /<InstallButton variant="menu" menuItem onPrompted=/);
   assert.match(nav, /<InstallButton variant="menu" \/>/);
@@ -608,13 +609,8 @@ check('daily XP: +3 for claiming the daily ticket and for sending a heart, recor
 });
 
 // --- Release -------------------------------------------------------------------------------
-check("version and What's New are 1.9.0", () => {
-  assert.equal(m.APP_VERSION, '1.9.0');
-  assert.equal(JSON.parse(source('package.json')).version, '1.9.0');
-  const lock = JSON.parse(source('package-lock.json'));
-  assert.equal(lock.version, '1.9.0');
-  assert.equal(lock.packages[''].version, '1.9.0');
-  const { notes } = m.PATCH_NOTES[0];
+check("What's New has 1.9.0", () => {
+  const { notes } = m.PATCH_NOTES.find((entry) => entry.version === '1.9.0');
   for (const section of Object.values(notes)) assert.equal(section.en.length, section.vi.length);
   // Balance is split into Skills and Quests; Vietnamese says "Tăng/Giảm sức mạnh" for buffs and nerfs.
   assert.equal(notes.balance, undefined);

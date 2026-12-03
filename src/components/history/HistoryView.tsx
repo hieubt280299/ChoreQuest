@@ -69,7 +69,8 @@ export function HistoryView() {
   const [showAll, setShowAll] = useState(false);
   const partner = other(player);
   const { chronicle } = state;
-  const end = today < chronicle.endDate ? today : chronicle.endDate;
+  // Up to today; during a break the new chronicle hasn't started, so its range is just its first day (nothing yet).
+  const end = today < chronicle.startDate ? chronicle.startDate : today < chronicle.endDate ? today : chronicle.endDate;
 
   const entries = useMemo(() => questHistory(state.logs, player, chronicle.startDate, end), [state.logs, player, chronicle.startDate, end]);
   const counts = useMemo(

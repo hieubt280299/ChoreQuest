@@ -10,6 +10,8 @@ export interface HouseholdData {
   memberIds: string[];
   members: Record<string, { uid: string; characterId: CharacterId }>;
   chronicle: { id: number; startDate: string; endDate: string };
+  /** The break option (v1.10): the start date a moderator picked for the chronicle after `after`. */
+  settings?: { chooseNextStart?: boolean; nextChronicleStart?: { after: number; date: string } };
   game: {
     characters: Record<CharacterId, { customName?: string }>;
     logs?: { date: string; completedBy: CharacterId | 'both' }[];
@@ -92,11 +94,38 @@ export function addDays(date: string, days: number): string {
   return next.toISOString().slice(0, 10);
 }
 
-/** The id of the chronicle that starts on `date`, or null if none does (the next one starts the day after the end). */
-export function chronicleStartingOn(chronicle: HouseholdData['chronicle'], date: string): number | null {
+/** A break lasts at most this many days after a chronicle ends (as in the app, src/utils/chronicleBreak.ts). */
+export const MAX_BREAK_DAYS = 31;
+
+/**
+ * The day the chronicle after the stored one starts: the day after it ends, or the date a moderator picked for it
+ * (v1.10 breaks) while the option is on and the date fits.
+ */
+export function nextChronicleStart(household: Pick<HouseholdData, 'chronicle' | 'settings'>): string {
+  const { chronicle, settings } = household;
+  const dayAfter = addDays(chronicle.endDate, 1);
+  const picked = settings?.chooseNextStart ? settings.nextChronicleStart : undefined;
+  if (!picked || picked.after !== chronicle.id || typeof picked.date !== 'string') return dayAfter;
+  return picked.date >= dayAfter && picked.date <= addDays(chronicle.endDate, MAX_BREAK_DAYS) ? picked.date : dayAfter;
+}
+
+/**
+ * The id of the chronicle that starts on `date`, or null if none does. The next one starts on `nextStart` (the day
+ * after the end, unless a break was picked).
+ */
+export function chronicleStartingOn(chronicle: HouseholdData['chronicle'], date: string, nextStart = addDays(chronicle.endDate, 1)): number | null {
   if (date === chronicle.startDate) return chronicle.id;
-  if (date === addDays(chronicle.endDate, 1)) return chronicle.id + 1;
+  if (date === nextStart) return chronicle.id + 1;
   return null;
+}
+
+/**
+ * Whether `date` is a break day: before the stored chronicle starts (it was already rolled over into a later start), or
+ * after it ends and before the picked start of the next one (not rolled over yet, since nobody opened the app).
+ */
+export function onBreakOn(household: Pick<HouseholdData, 'chronicle' | 'settings'>, date: string): boolean {
+  const { chronicle } = household;
+  return date < chronicle.startDate || (date > chronicle.endDate && date < nextChronicleStart(household));
 }
 
 /** Whether the character completed (alone or together) any quest on `date`. */
@@ -106,7 +135,8 @@ export function didQuestOn(household: HouseholdData, characterId: CharacterId, d
 
 /**
  * The reminder due for a player's device at this local time, with the key that marks it sent: the new Chronicle on
- * its Day 1 (morning), or quests at 9 PM when they've done none today. Null when nothing is due or it was sent.
+ * its Day 1 (morning), or quests at 9 PM when they've done none today (never during a break). Null when nothing is due
+ * or it was sent.
  */
 export function dueReminder(
   household: HouseholdData,
@@ -115,11 +145,17 @@ export function dueReminder(
   clock: { date: string; hour: number },
 ): { kind: ReminderKind; key: string } | null {
   if (clock.hour === MORNING_HOUR) {
-    const id = chronicleStartingOn(household.chronicle, clock.date);
+    const id = chronicleStartingOn(household.chronicle, clock.date, nextChronicleStart(household));
     const key = id === null ? null : String(id);
     if (key && device.sent?.newChronicle !== key) return { kind: 'newChronicle', key };
   }
-  if (clock.hour === EVENING_HOUR && device.sent?.evening !== clock.date && !didQuestOn(household, characterId, clock.date)) {
+  // No quest reminders during a break: quests are closed then.
+  if (
+    clock.hour === EVENING_HOUR &&
+    device.sent?.evening !== clock.date &&
+    !onBreakOn(household, clock.date) &&
+    !didQuestOn(household, characterId, clock.date)
+  ) {
     return { kind: 'evening', key: clock.date };
   }
   return null;
