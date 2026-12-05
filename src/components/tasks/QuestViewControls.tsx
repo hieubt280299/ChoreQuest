@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import type { TranslationKey } from '../../utils/i18n';
+import { readJson, writeStorage } from '../../utils/storage';
 
 export type QuestSort = 'streak' | 'xp' | 'gold' | 'name';
 export type QuestGrouping = 'none' | 'group' | 'category';
@@ -23,16 +24,12 @@ function pick<T extends string>(options: T[], value: unknown, fallback: T): T {
 }
 
 function readPrefs(): QuestViewPrefs {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<QuestViewPrefs> | null;
-    return {
-      sort: pick(SORTS, saved?.sort, DEFAULT_PREFS.sort),
-      groupBy: pick(GROUPINGS, saved?.groupBy, DEFAULT_PREFS.groupBy),
-      show: pick(SHOWS, saved?.show, DEFAULT_PREFS.show),
-    };
-  } catch {
-    return DEFAULT_PREFS;
-  }
+  const saved = readJson(STORAGE_KEY) as Partial<QuestViewPrefs> | null;
+  return {
+    sort: pick(SORTS, saved?.sort, DEFAULT_PREFS.sort),
+    groupBy: pick(GROUPINGS, saved?.groupBy, DEFAULT_PREFS.groupBy),
+    show: pick(SHOWS, saved?.show, DEFAULT_PREFS.show),
+  };
 }
 
 /** Sort / group / show choice for the quest board, remembered per device. */
@@ -40,11 +37,8 @@ export function useQuestViewPrefs(): [QuestViewPrefs, (next: QuestViewPrefs) => 
   const [prefs, setPrefs] = useState<QuestViewPrefs>(readPrefs);
   const update = (next: QuestViewPrefs) => {
     setPrefs(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Storage unavailable: the choice applies for this session only.
-    }
+    // Storage unavailable: the choice applies for this session only.
+    writeStorage(STORAGE_KEY, JSON.stringify(next));
   };
   return [prefs, update];
 }

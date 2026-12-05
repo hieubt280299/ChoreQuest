@@ -114,7 +114,7 @@ src/
 tests/          Game-logic test suites (plain Node, no browser), run with `npm test`
 firestore.rules     Firestore security rules (household membership, roles, chronicle rollover)
 AGENT_GUIDE.md      Detailed product spec and game mechanics
-UPDATE_vX.Y.Z.md    Feature specs for each version
+docs/updates/       Feature specs for each version (UPDATE_vX.Y.Z.md)
 CHANGELOG.md        Release notes
 ```
 

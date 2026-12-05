@@ -4,24 +4,18 @@ import type { CharacterId, LevelUpReward } from '../types';
 import { getLevelFromXp, goldForLevelRange, skillPointsEarned } from '../utils/calculations';
 import { fortunesFavorTickets } from '../constants/gameRules';
 import { useThemeScope } from './useTheme';
+import { readStorage, writeStorage } from '../utils/storage';
 
 const keyFor = (scope: string, characterId: CharacterId) => `chorequest.seenLevel.${scope}.${characterId}`;
 
 function readSeen(key: string): number | null {
-  try {
-    const value = Number(localStorage.getItem(key));
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
+  const value = Number(readStorage(key));
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 function writeSeen(key: string, level: number) {
-  try {
-    localStorage.setItem(key, String(level));
-  } catch {
-    // Storage unavailable: the card may show again after a reload.
-  }
+  // Storage unavailable: the card may show again after a reload.
+  writeStorage(key, String(level));
 }
 
 /**

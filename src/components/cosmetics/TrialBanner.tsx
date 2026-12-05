@@ -10,16 +10,12 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
+import { readStorage, writeStorage } from '../../utils/storage';
 
 const hiddenKey = (trialId: string, scope: string) => `chorequest.trialBanner.${trialId}.${scope}`;
 
 function readHidden(key: string | null): boolean {
-  if (!key) return false;
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
+  return !!key && readStorage(key) === '1';
 }
 
 /** While a cosmetic trial runs: what's free and until when, with a shortcut to the Wardrobe. Hidden per device once closed. */
@@ -35,11 +31,8 @@ export function TrialBanner({ onOpenWardrobe }: { onOpenWardrobe: () => void }) 
 
   const hide = () => {
     setHidden(true);
-    try {
-      if (key) localStorage.setItem(key, '1');
-    } catch {
-      // Storage unavailable: it shows again on the next launch.
-    }
+    // Storage unavailable: it shows again on the next launch.
+    if (key) writeStorage(key, '1');
   };
 
   return (

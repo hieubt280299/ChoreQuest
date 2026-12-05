@@ -59,11 +59,14 @@ src/
 ├── utils/
 │   ├── calculations.ts # XP leveling logic, Gold split ratios, Date math
 │   ├── invite.ts       # Invite links (?join=CODE)
+│   ├── storage.ts      # localStorage that never throws: readStorage / writeStorage / removeStorage / readJson
 │   ├── today.ts        # What the Today card shows
 │   ├── transactionUtils.ts # GameOp, applyOp / replayOps (apply-once), householdPatch (field-level)
 │   └── i18n.ts         # EN / VI translations dictionary
 └── App.tsx
 ```
+
+**Shared helpers (use them instead of writing your own):** `CHARACTER_IDS`, `spouseOf`, `recipientsOf` (`constants/characters.ts`); `errorCode` for Firebase errors (`utils/errorCode.ts`); `readStorage` / `writeStorage` / `removeStorage` / `readJson` for device storage (`utils/storage.ts`); `useLater` for short UI timers that must not outlive the screen (`hooks/useLater.ts`).
 
 ---
 
@@ -244,6 +247,7 @@ src/
 - **Tickets:** two kinds. **Normal Tickets** (`tickets`): 1 free per local day from the Home card (`ticketClaimedOn`; since v1.9 it also gives +3 XP, `DAILY_TICKET_XP`, recorded with the heart XP as `xp` events for the gold race), Fortune's Favor's tickets at each level-up, hearts, and Golden-miss refunds. **Golden Tickets** (`goldenTickets`): 1 per level-up and Hall of Fame. A spin **always uses a Golden Ticket first** (`nextTicket`): it pays **2× gold** on every prize (jackpot included), and a miss still adds +10 to the jackpot and refunds 1 Normal Ticket (`spinOnState`; spin events record `ticket` and `refunded`). The wheel shows both counts and a "Next spin: Golden / Normal Ticket" chip; character cards show gold, Golden Tickets (when any) and Normal Tickets in one inventory strip (one sunken bar with dividers, each part with a tooltip), and learned skills as a plain text line with icon and level (`SkillChip`, tap for the description) rather than bordered boxes. Unspent skill points show as a number on the Skills nav tab instead of on the card.
 - **Prizes** (`WHEEL_PRIZES`): Small +5 gold (35%), Normal +10 (30%), Big +15 (15%), **Jackpot** +(500 + `jackpotBonus`) (2%), No prize (18%, "Good luck next time!"). Rolls use `crypto.getRandomValues`.
 - **Jackpot scaling:** the household's `wheel.jackpotBonus` starts at 0, grows by +10 on every miss, and resets to 0 when anyone hits the jackpot, which triggers pixel confetti and a fanfare.
+- **Face:** a 72×72 pixel image (`paintWheelFace` → `wheelFaceUrl`, a cached PNG data URL), shown as an `<img>`, never a `<canvas>`: phone browsers may drop a canvas's pixels without repainting (v1.10 fix). The spinning layer has no rounded clip or `backface-visibility`, which make rotating layers flicker or vanish on some phones. The Christmas Eve theme brings its own skin (`WHEEL_SKINS`).
 - **Spin lock:** from the tap until the result card shows, the wheel sets `useWheelBusy`; navigation and the demo character switch are disabled (and `App` ignores view changes), because leaving Home would unmount the wheel before its result shows.
 - Wheel gold, like interest, is ordinary gold: it **counts for the payout** but **not for the day's MVP** (or the calendar's best day). Each spin is saved immediately as a `spin` event; the day log lists spins and adds wheel gold to the same bonus tooltip as interest. Players tap the wheel itself to spin (no separate button). The 8 drawn slices have weighted sizes (`WHEEL_SEGMENTS`, jackpot smallest) but are decorative; the odds come from the prize table; the wheel's info tooltip lists the prizes only (no odds). After each spin a result card pops up ("Congratulations! You have won X gold!", or "So close! Good luck next time!" for a miss); a jackpot gets the full celebration instead.
 
@@ -282,7 +286,7 @@ Every version needs time for the developer and QE (currently the project owner a
     - MINOR: at least **2 weeks** after the previous minor or major.
     - PATCH: at least **1 day** after the previous release of any kind.
 - **Release date:** the day the version is merged into `main`, which Vercel then deploys. It's the version's date in `CHANGELOG.md` and `patchNotes.ts`.
-- **Before implementing a version** (an `UPDATE_vX.Y.Z.md`, or "do this as vX.Y.Z"), check two things:
+- **Before implementing a version** (an `UPDATE_vX.Y.Z.md` in `docs/updates/`, or "do this as vX.Y.Z"), check two things:
     1. **Kind:** does the content match the kind of version? If not, suggest the right one. For example, a patch that adds a feature becomes the next minor, and a minor that breaks old saves or clients becomes a major.
     2. **Timing:** is the gap since the previous release long enough on the planned release date? If not, say so and give the earliest allowed date.
 - Work can start early; only the release (the merge into `main`) waits.

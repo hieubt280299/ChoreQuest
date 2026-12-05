@@ -403,13 +403,49 @@ check('the break and the trial are written up in both languages', () => {
   for (const key of ['break.title', 'break.hint', 'break.error.closed', 'chronicle.chooseNext', 'pairs.title', 'trial.badge', 'trial.christmas.banner', 'trial.christmas.over']) {
     assert.ok(m.translations.en[key] && m.translations.vi[key], key);
   }
-  assert.match(source('UPDATE_v1.10.0.md'), /Christmas Trial \(16–25\/12\)/);
+  assert.match(source('docs/updates/UPDATE_v1.10.0.md'), /Christmas Trial \(16–25\/12\)/);
   // Reviewed wording (v1.10.0): the Break card invites a mini-game, buttons say just enough.
   assert.match(m.translations.en['break.hint'], /Play a mini-game while you're waiting/);
   assert.equal(m.translations.en['pairs.play'], 'Play');
   assert.equal(m.translations.en['break.previousResults'], 'See previous Chronicle results');
   assert.equal(m.translations.vi['break.previousResults'], 'Xem kết quả Mùa trước');
   assert.equal(m.translations.en['break.ticket'], undefined, 'no ticket button on the Break card');
+});
+
+check('device storage never throws: unavailable storage reads as empty and skips writes (cleanup v1.10.0)', () => {
+  const real = globalThis.localStorage;
+  try {
+    // No storage at all (as in Node, or blocked in a browser): reads are null, writes report false, nothing throws.
+    delete globalThis.localStorage;
+    assert.equal(m.readStorage('k'), null);
+    assert.equal(m.writeStorage('k', 'v'), false);
+    m.removeStorage('k');
+    assert.equal(m.readJson('k'), null);
+    // Working storage: values round-trip, and broken JSON reads as missing.
+    const store = new Map();
+    globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+    assert.equal(m.writeStorage('k', 'v'), true);
+    assert.equal(m.readStorage('k'), 'v');
+    m.writeStorage('j', JSON.stringify({ a: 1 }));
+    assert.deepEqual(m.readJson('j'), { a: 1 });
+    m.writeStorage('bad', '{nope');
+    assert.equal(m.readJson('bad'), null);
+    m.removeStorage('k');
+    assert.equal(m.readStorage('k'), null);
+    // Full storage: the write fails quietly.
+    globalThis.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    assert.equal(m.writeStorage('x', 'y'), false);
+  } finally {
+    if (real === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = real;
+  }
+  // Only the two readers that guard more than storage keep their own try (the demo loader also parses the game; What's New
+  // also lists every key).
+  const direct = ['src/context/GameContext.tsx', 'src/utils/seenVersion.ts'];
+  for (const file of ['src/hooks/useTheme.ts', 'src/utils/push.ts', 'src/utils/invite.ts', 'src/context/AudioContext.tsx', 'src/components/chronicle/StartupNotices.tsx']) {
+    assert.doesNotMatch(source(file), /localStorage\./, file);
+  }
+  for (const file of direct) assert.match(source(file), /localStorage\./, file);
 });
 
 check("version and What's New are 1.10.0", () => {

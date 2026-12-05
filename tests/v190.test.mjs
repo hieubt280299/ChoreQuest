@@ -622,7 +622,7 @@ check("What's New has 1.9.0", () => {
   for (const language of ['en', 'vi']) for (const part of m.BALANCE_PARTS) assert.ok(m.translations[language][`patch.section.${part}`]);
   assert.match(source('src/components/settings/PatchNotesModal.tsx'), /BALANCE_PARTS\.filter/);
   assert.match(source('CHANGELOG.md'), /## \[1\.9\.0\] - \d{4}-\d{2}-\d{2}\r?\n\r?\nSpec: \[UPDATE_v1\.9\.0\.md\]/);
-  assert.ok(existsSync(new URL('../UPDATE_v1.9.0.md', import.meta.url)));
+  assert.ok(existsSync(new URL('../docs/updates/UPDATE_v1.9.0.md', import.meta.url)));
 });
 
 console.log(`\n${passed} checks passed`);

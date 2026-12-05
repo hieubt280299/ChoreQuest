@@ -65,6 +65,7 @@ import { isFreshSpin, rollWheelPrize, spinOnState, spinRevealDelay, withoutSpins
 import { useAuth } from './AuthContext';
 import { useHousehold } from './HouseholdContext';
 import { CHARACTER_IDS, recipientsOf, spouseOf } from '../constants/characters';
+import { writeStorage } from '../utils/storage';
 
 const DEMO_STORAGE_KEY = 'chorequest.game.v2';
 const LEGACY_DEMO_STORAGE_KEY = 'chorequest.game.v1';
@@ -323,11 +324,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!result.ok) return { result, saved: Promise.resolve(result) };
       replaceState(result.state);
       if (status === 'demo') {
-        try {
-          localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(result.state));
-        } catch {
-          // Storage can be unavailable (private mode, quota); the in-memory game keeps working.
-        }
+        // Storage can be unavailable (private mode, quota); the in-memory game keeps working.
+        writeStorage(DEMO_STORAGE_KEY, JSON.stringify(result.state));
         return { result, saved: Promise.resolve(result) };
       }
       return { result, saved: save(op, date) };
@@ -732,6 +730,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (seenSpins.current.has(spin.id)) continue;
       seenSpins.current.add(spin.id);
       if (spin.characterId !== myCharacter && isFreshSpin(spin, now)) arrived[spin.id] = now + spinRevealDelay(spin);
+    }
+    // Forget spins that left the log (it keeps 120 days), so the set never outgrows it while the app stays open. A spin
+    // that came back later couldn't be held anyway: only fresh spins are (`isFreshSpin`).
+    if (seenSpins.current.size > spins.length) {
+      const live = new Set(spins.map((spin) => spin.id));
+      for (const id of seenSpins.current) if (!live.has(id)) seenSpins.current.delete(id);
     }
     if (Object.keys(arrived).length > 0) setHeldSpins((current) => ({ ...current, ...arrived }));
   }, [state.events, demo, loading, myCharacter]);

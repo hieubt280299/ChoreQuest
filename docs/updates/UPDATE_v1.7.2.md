@@ -15,7 +15,7 @@ Act as a Principal Full-Stack Engineer working on our retro pixel RPG web applic
 
 ### ✅ Implementation Notes
 
-- **Roadmap:** [ROADMAP.md](ROADMAP.md) lists the ideas by theme, each with a rough size and a status, plus a suggested first pick. Ideas move to an `UPDATE_vX.Y.Z.md` spec once chosen.
+- **Roadmap:** [ROADMAP.md](../../ROADMAP.md) lists the ideas by theme, each with a rough size and a status, plus a suggested first pick. Ideas move to an `UPDATE_vX.Y.Z.md` spec once chosen.
 - **Why tooltips could be covered:**
   - Every bubble was drawn inside its own card. Whether it showed above the next card, the top bar or a dialog's scroll area depended on how the browser layered them. A workaround raised a card while its tooltip was open, but it relied on newer CSS (`:has()`) and didn't help at the top bar or inside scroll areas.
   - The exact overlap on the phone couldn't be reproduced in desktop browsers emulating phones (Chromium and WebKit). In those browsers, the audit found bubbles going under the top bar when their trigger was near the top of the screen. It also found that a tap opened and closed a bubble in one go (see below).

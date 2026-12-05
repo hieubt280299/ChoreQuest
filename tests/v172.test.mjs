@@ -126,7 +126,7 @@ check('What\'s New and the changelog have 1.7.2', () => {
   const { notes } = m.PATCH_NOTES.find((entry) => entry.version === '1.7.2');
   for (const section of Object.values(notes)) assert.equal(section.en.length, section.vi.length);
   assert.match(source('CHANGELOG.md'), /## \[1\.7\.2\] - \d{4}-\d{2}-\d{2}\r?\n\r?\nSpec: \[UPDATE_v1\.7\.2\.md\]/);
-  assert.ok(exists('UPDATE_v1.7.2.md'));
+  assert.ok(exists('docs/updates/UPDATE_v1.7.2.md'));
 });
 
 console.log(`\n${passed} checks passed`);

@@ -5,6 +5,7 @@ import { useHousehold } from '../context/HouseholdContext';
 import { loadTheme } from '../themes';
 import type { ThemeId } from '../types';
 import { activeTrial, themeAvailable } from '../utils/trials';
+import { readStorage, writeStorage } from '../utils/storage';
 
 // Each player's theme is a preference on their own device, kept per household: themes are unlocked by a
 // household, so joining another one starts back on the default.
@@ -13,12 +14,8 @@ const listeners = new Set<() => void>();
 const keyFor = (scope: string) => `chorequest.theme.${scope}`;
 
 function read(scope: string): ThemeId {
-  try {
-    const stored = localStorage.getItem(keyFor(scope));
-    return isThemeId(stored) ? stored : DEFAULT_THEME;
-  } catch {
-    return DEFAULT_THEME;
-  }
+  const stored = readStorage(keyFor(scope));
+  return isThemeId(stored) ? stored : DEFAULT_THEME;
 }
 
 /** The storage scope for the current player: their household, or the offline demo. */
@@ -45,11 +42,8 @@ export function useTheme(): { theme: ThemeId; setTheme: (theme: ThemeId) => void
   const theme = themeAvailable(state.cosmetics, chosen, today) ? chosen : DEFAULT_THEME;
   const setTheme = (next: ThemeId) => {
     if (!scope) return;
-    try {
-      localStorage.setItem(keyFor(scope), next);
-    } catch {
-      // Storage unavailable: the theme still changes until the page reloads.
-    }
+    // Storage unavailable: the theme still changes until the page reloads.
+    writeStorage(keyFor(scope), next);
     listeners.forEach((listener) => listener());
   };
   return { theme, setTheme };
@@ -70,12 +64,8 @@ export function useTrialTheme(ready: boolean) {
   useEffect(() => {
     if (!ready || !scope || !trial) return;
     const key = trialSeenKey(trial.id, scope);
-    try {
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, '1');
-    } catch {
-      return;
-    }
+    // Once per trial and household; if it can't be remembered, don't switch at all (it would every launch).
+    if (readStorage(key) || !writeStorage(key, '1')) return;
     setTheme(trial.theme);
     // Runs once per trial and household; `setTheme` is a fresh function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

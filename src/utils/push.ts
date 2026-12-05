@@ -1,6 +1,7 @@
 import { deleteField, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { getFirebase } from '../config/firebase';
 import type { LanguageCode } from '../types';
+import { readStorage, removeStorage, writeStorage } from './storage';
 
 // Push notifications (reminders and hearts) for household players. The app subscribes this device with the browser's
 // push service and saves the subscription on the player's own `users/{uid}` document; Vercel functions (`api/`)
@@ -40,15 +41,11 @@ export function pushSupport(): PushSupport {
 }
 
 function deviceId(): string {
-  try {
-    const existing = localStorage.getItem(DEVICE_KEY);
-    if (existing) return existing;
-    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(DEVICE_KEY, id);
-    return id;
-  } catch {
-    return 'device';
-  }
+  const existing = readStorage(DEVICE_KEY);
+  if (existing) return existing;
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  // Storage unavailable: one fixed id, so this device isn't saved again under a new one every launch.
+  return writeStorage(DEVICE_KEY, id) ? id : 'device';
 }
 
 /** The VAPID key as the bytes `pushManager.subscribe` wants. */
@@ -83,11 +80,8 @@ async function saveDevice(uid: string, device: PushDevice) {
   if (!firebase) throw new Error('Firebase is not configured');
   const id = deviceId();
   await setDoc(doc(firebase.db, 'users', uid), { pushEnabled: true, push: { devices: { [id]: device } } }, { merge: true });
-  try {
-    localStorage.setItem(SAVED_KEY, `${device.endpoint}|${device.timeZone}|${device.language}`);
-  } catch {
-    // Storage unavailable: it's saved again next launch.
-  }
+  // Storage unavailable: it's saved again next launch.
+  writeStorage(SAVED_KEY, `${device.endpoint}|${device.timeZone}|${device.language}`);
 }
 
 /** This device's push subscription, if it has one (without waiting for the service worker to start). */
@@ -137,11 +131,7 @@ export async function forgetPushDevice(uid: string): Promise<void> {
   // Reminders stop for the account once no device is left.
   const devices = (await getDoc(ref).catch(() => null))?.get('push.devices') as Record<string, unknown> | undefined;
   if (!devices || Object.keys(devices).length === 0) await updateDoc(ref, { pushEnabled: false }).catch(() => undefined);
-  try {
-    localStorage.removeItem(SAVED_KEY);
-  } catch {
-    // Nothing to forget.
-  }
+  removeStorage(SAVED_KEY);
 }
 
 /**
@@ -155,12 +145,8 @@ export async function refreshPush(uid: string, language: LanguageCode): Promise<
   if (!subscription) return;
   const device = toDevice(subscription, language);
   if (!device) return;
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(SAVED_KEY);
-  } catch {
-    // Storage unavailable: save to be sure.
-  }
+  // Storage unavailable: null, so it's saved to be sure.
+  const saved = readStorage(SAVED_KEY);
   if (saved === `${device.endpoint}|${device.timeZone}|${device.language}`) return;
   await saveDevice(uid, device).catch((err) => console.warn('ChoreQuest: could not save the push subscription', err));
 }

@@ -14,6 +14,7 @@ import { markPatchNotesSeen, patchNotesPending } from '../../utils/seenVersion';
 import { PatchNotesModal } from '../settings/PatchNotesModal';
 import { RefundNoticeModal } from '../skills/RefundNoticeModal';
 import { ChronicleSummaryModal } from './ChronicleSummaryModal';
+import { readStorage, writeStorage } from '../../utils/storage';
 
 const summaryKey = (scope: string) => `chorequest.summarySeen.${scope}`;
 
@@ -22,22 +23,13 @@ const TRIAL_OVER_NOTICE_DAYS = 14;
 const trialOverKey = (trialId: string, scope: string) => `chorequest.trialOver.${trialId}.${scope}`;
 
 function readFlag(key: string | null): boolean {
-  if (!key) return false;
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
+  return !!key && readStorage(key) !== null;
 }
 
 function readSummarySeen(scope: string | null): number | null {
   if (!scope) return null;
-  try {
-    const value = Number(localStorage.getItem(summaryKey(scope)));
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
+  const value = Number(readStorage(summaryKey(scope)));
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 /**
@@ -67,21 +59,15 @@ export function StartupNotices({ onOpenRewards, onOpenSkills }: { onOpenRewards:
     !patchOpen && !showRefund && !showSummary && !!ended && sawTrial && !overSeen && today <= addDays(ended.to, TRIAL_OVER_NOTICE_DAYS);
   const dismissTrialOver = () => {
     setOverSeen(true);
-    try {
-      if (overKey) localStorage.setItem(overKey, '1');
-    } catch {
-      // Storage unavailable: it may show again on the next launch.
-    }
+    // Storage unavailable: it may show again on the next launch.
+    if (overKey) writeStorage(overKey, '1');
   };
 
   const dismissSummary = () => {
     if (!due || !scope) return;
     setSummarySeen(due.chronicleId);
-    try {
-      localStorage.setItem(summaryKey(scope), String(due.chronicleId));
-    } catch {
-      // Storage unavailable: it may show again on the next launch today.
-    }
+    // Storage unavailable: it may show again on the next launch today.
+    writeStorage(summaryKey(scope), String(due.chronicleId));
   };
 
   return (

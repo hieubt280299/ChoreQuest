@@ -19,6 +19,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { SkillConfirm, type SkillChoice } from './SkillConfirm';
 import { SkillDescription, skillLevelTable, skillLevelValues } from './SkillDescription';
 import { spouseOf } from '../../constants/characters';
+import { useLater } from '../../hooks/useLater';
 
 /**
  * Four chunky tier pips. Given the skill, hovering or tapping them shows its values at all 4 levels, the current
@@ -162,6 +163,7 @@ function SkillTree({ characterId }: { characterId: CharacterId }) {
   const { t } = useLanguage();
   const { state, unlockSkill, upgradeSkill, canActAs } = useGame();
   const [cooling, setCooling] = useState(false);
+  const later = useLater();
   const [choice, setChoice] = useState<SkillChoice | null>(null);
   const [filter, setFilter] = useState<SkillFilter>('all');
   const character = state.characters[characterId];
@@ -179,7 +181,7 @@ function SkillTree({ characterId }: { characterId: CharacterId }) {
   const unlock = (skillId: string) => {
     if (unlockSkill(characterId, skillId).ok) {
       setCooling(true);
-      window.setTimeout(() => setCooling(false), 600);
+      later(() => setCooling(false), 600);
     }
   };
   const card = (skill: SkillDefinition) => {

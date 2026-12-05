@@ -3,6 +3,7 @@ import type { SongId } from '../constants/chiptuneSong';
 import { audioSupported, ChiptuneEngine } from '../utils/chiptune';
 import { localDateKey } from '../utils/calculations';
 import { activeTrial } from '../utils/trials';
+import { readJson, writeStorage } from '../utils/storage';
 
 // Audio preferences + the chiptune engine. Named AudioSettingsContext internally so it never
 // shadows the browser's own window.AudioContext.
@@ -23,18 +24,14 @@ const clamp01 = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
 
 function readSettings(): AudioSettings {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<AudioSettings> | null;
-    if (!raw || typeof raw !== 'object') return DEFAULTS;
-    return {
-      isMuted: typeof raw.isMuted === 'boolean' ? raw.isMuted : DEFAULTS.isMuted,
-      bgmEnabled: typeof raw.bgmEnabled === 'boolean' ? raw.bgmEnabled : DEFAULTS.bgmEnabled,
-      bgmVolume: clamp01(raw.bgmVolume, DEFAULTS.bgmVolume),
-      sfxVolume: clamp01(raw.sfxVolume, DEFAULTS.sfxVolume),
-    };
-  } catch {
-    return DEFAULTS;
-  }
+  const raw = readJson(STORAGE_KEY) as Partial<AudioSettings> | null;
+  if (!raw || typeof raw !== 'object') return DEFAULTS;
+  return {
+    isMuted: typeof raw.isMuted === 'boolean' ? raw.isMuted : DEFAULTS.isMuted,
+    bgmEnabled: typeof raw.bgmEnabled === 'boolean' ? raw.bgmEnabled : DEFAULTS.bgmEnabled,
+    bgmVolume: clamp01(raw.bgmVolume, DEFAULTS.bgmVolume),
+    sfxVolume: clamp01(raw.sfxVolume, DEFAULTS.sfxVolume),
+  };
 }
 
 interface AudioContextValue extends AudioSettings {
@@ -83,11 +80,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   settingsRef.current = settings;
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-      // Storage unavailable (private mode / quota); settings still work for this session.
-    }
+    // Storage unavailable (private mode / quota): settings still work for this session.
+    writeStorage(STORAGE_KEY, JSON.stringify(settings));
   }, [settings]);
 
   useEffect(() => engine.setMuted(settings.isMuted), [settings.isMuted]);

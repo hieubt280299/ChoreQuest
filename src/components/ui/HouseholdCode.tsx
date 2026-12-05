@@ -4,17 +4,19 @@ import { useLanguage } from '../../context/LanguageContext';
 import { inviteUrl } from '../../utils/invite';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import { useLater } from '../../hooks/useLater';
 
 /** The household join code in arcade digits, with copy and share-link buttons. */
 export function HouseholdCode({ code }: { code: string }) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const later = useLater();
 
   const copy = async (text: string, what: 'code' | 'link') => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(what);
-      window.setTimeout(() => setCopied(null), 1800);
+      later(() => setCopied(null), 1800);
     } catch {
       // Clipboard blocked (e.g. insecure context): the code stays visible to copy by hand.
     }

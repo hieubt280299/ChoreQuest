@@ -1,10 +1,10 @@
 # Changelog
 
-All notable changes to ChoreQuest are listed here, newest first. Each version matches an `UPDATE_vX.Y.Z.md` spec in the repository root.
+All notable changes to ChoreQuest are listed here, newest first. Each version matches an `UPDATE_vX.Y.Z.md` spec in [docs/updates/](docs/updates/).
 
 ## [1.10.0] - 2026-12-10
 
-Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md)
+Spec: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md)
 
 ### Added
 
@@ -37,6 +37,11 @@ Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md)
   - Removed code only the tests used: `computeRewardSplit` (its tests now build the split themselves, without an argument it ignored) and `isBreakDay`.
   - `@types/node` is a declared devDependency (the API's type-check needed it but only got it through other packages).
   - `npm audit fix`: `websocket-driver` 0.8.3 (the only critical advisory; it never reached the browser), plus `fast-xml-parser` and `gaxios` within range. 19 advisories remain that need major Firebase upgrades.
+  - Device storage goes through `utils/storage.ts` (`readStorage`, `writeStorage`, `removeStorage`, `readJson`), which never throws: 30 hand-written try/catch blocks in 13 files are gone, each with the same fallback as before. The demo save loader and the What's New check keep their own, since they guard more than storage.
+  - Short UI timers ("Copied!", the skill button's cool-down) use `useLater` (`hooks/useLater.ts`): cleared when the screen closes, and a quick second tap no longer ends early.
+  - The wheel's "spins already seen" set forgets spins that left the log, so it can't grow while the app stays open.
+  - The version specs (`UPDATE_v0.1.0.md` … `UPDATE_v1.11.0.md`) moved from the repository root to `docs/updates/`, with the CHANGELOG, ROADMAP, README, AGENT_GUIDE and test links updated.
+  - A report-only Content-Security-Policy (`vercel.json`): browsers log anything that a real policy would block, so the policy can be checked before it's enforced. It blocks nothing.
   - Security headers on every response (`vercel.json`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` (Firebase sign-in uses an iframe on our own domain) and a `Permissions-Policy` turning off camera, microphone, location and payment.
 
 ### Fixed
@@ -45,7 +50,7 @@ Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md)
 
 ## [1.9.0] - 2026-11-25
 
-Spec: [UPDATE_v1.9.0.md](UPDATE_v1.9.0.md)
+Spec: [UPDATE_v1.9.0.md](docs/updates/UPDATE_v1.9.0.md)
 
 ### Added
 
@@ -122,7 +127,7 @@ Spec: [UPDATE_v1.9.0.md](UPDATE_v1.9.0.md)
 
 ## [1.8.1] - 2026-11-17
 
-Spec: [UPDATE_v1.8.1.md](UPDATE_v1.8.1.md)
+Spec: [UPDATE_v1.8.1.md](docs/updates/UPDATE_v1.8.1.md)
 
 ### Fixed
 
@@ -166,7 +171,7 @@ Spec: [UPDATE_v1.8.1.md](UPDATE_v1.8.1.md)
 
 ## [1.8.0] - 2026-11-05
 
-Spec: [UPDATE_v1.8.0.md](UPDATE_v1.8.0.md)
+Spec: [UPDATE_v1.8.0.md](docs/updates/UPDATE_v1.8.0.md)
 
 ### Added
 
@@ -217,7 +222,7 @@ Spec: [UPDATE_v1.8.0.md](UPDATE_v1.8.0.md)
 
 ## [1.7.2] - 2026-11-03
 
-Spec: [UPDATE_v1.7.2.md](UPDATE_v1.7.2.md)
+Spec: [UPDATE_v1.7.2.md](docs/updates/UPDATE_v1.7.2.md)
 
 ### Added
 
@@ -234,7 +239,7 @@ Spec: [UPDATE_v1.7.2.md](UPDATE_v1.7.2.md)
 
 ## [1.7.1] - 2026-11-03
 
-Spec: [UPDATE_v1.7.1.md](UPDATE_v1.7.1.md)
+Spec: [UPDATE_v1.7.1.md](docs/updates/UPDATE_v1.7.1.md)
 
 ### Added
 
@@ -257,7 +262,7 @@ Spec: [UPDATE_v1.7.1.md](UPDATE_v1.7.1.md)
 
 ## [1.7.0] - 2026-11-01
 
-Spec: [UPDATE_v1.7.0.md](UPDATE_v1.7.0.md)
+Spec: [UPDATE_v1.7.0.md](docs/updates/UPDATE_v1.7.0.md)
 
 ### Added
 
@@ -299,7 +304,7 @@ Spec: [UPDATE_v1.7.0.md](UPDATE_v1.7.0.md)
 
 ## [1.6.0] - 2026-11-01
 
-Spec: [UPDATE_v1.6.0.md](UPDATE_v1.6.0.md)
+Spec: [UPDATE_v1.6.0.md](docs/updates/UPDATE_v1.6.0.md)
 
 ### Added
 
@@ -321,7 +326,7 @@ Spec: [UPDATE_v1.6.0.md](UPDATE_v1.6.0.md)
 
 ## [1.5.1] - 2026-10-27
 
-Spec: [UPDATE_v1.5.1.md](UPDATE_v1.5.1.md)
+Spec: [UPDATE_v1.5.1.md](docs/updates/UPDATE_v1.5.1.md)
 
 ### Added
 
@@ -352,7 +357,7 @@ Spec: [UPDATE_v1.5.1.md](UPDATE_v1.5.1.md)
 
 ## [1.5.0] - 2026-10-26
 
-Spec: [UPDATE_v1.5.0.md](UPDATE_v1.5.0.md)
+Spec: [UPDATE_v1.5.0.md](docs/updates/UPDATE_v1.5.0.md)
 
 ### Added
 
@@ -384,7 +389,7 @@ Spec: [UPDATE_v1.5.0.md](UPDATE_v1.5.0.md)
 
 ## [1.4.0] - 2026-10-22
 
-Spec: [UPDATE_v1.4.0.md](UPDATE_v1.4.0.md)
+Spec: [UPDATE_v1.4.0.md](docs/updates/UPDATE_v1.4.0.md)
 
 ### Added
 
@@ -418,7 +423,7 @@ Spec: [UPDATE_v1.4.0.md](UPDATE_v1.4.0.md)
 
 ## [1.3.0] - 2026-10-15
 
-Spec: [UPDATE_v1.3.0.md](UPDATE_v1.3.0.md)
+Spec: [UPDATE_v1.3.0.md](docs/updates/UPDATE_v1.3.0.md)
 
 ### Changed
 
@@ -439,7 +444,7 @@ Spec: [UPDATE_v1.3.0.md](UPDATE_v1.3.0.md)
 
 ## [1.2.0] - 2026-10-07
 
-Spec: [UPDATE_v1.2.0.md](UPDATE_v1.2.0.md)
+Spec: [UPDATE_v1.2.0.md](docs/updates/UPDATE_v1.2.0.md)
 
 ### Added
 
@@ -485,7 +490,7 @@ Spec: [UPDATE_v1.2.0.md](UPDATE_v1.2.0.md)
 
 ## [1.1.0] - 2026-10-06
 
-Spec: [UPDATE_v1.1.0.md](UPDATE_v1.1.0.md)
+Spec: [UPDATE_v1.1.0.md](docs/updates/UPDATE_v1.1.0.md)
 
 ### Added
 
@@ -514,7 +519,7 @@ Spec: [UPDATE_v1.1.0.md](UPDATE_v1.1.0.md)
 
 ## [1.0.0] - 2026-10-05
 
-Spec: [UPDATE_v1.0.0.md](UPDATE_v1.0.0.md)
+Spec: [UPDATE_v1.0.0.md](docs/updates/UPDATE_v1.0.0.md)
 
 ### Added
 
@@ -576,7 +581,7 @@ Spec: [UPDATE_v1.0.0.md](UPDATE_v1.0.0.md)
 
 ## [0.2.0] - 2026-10-02
 
-Spec: [UPDATE_v0.2.0.md](UPDATE_v0.2.0.md)
+Spec: [UPDATE_v0.2.0.md](docs/updates/UPDATE_v0.2.0.md)
 
 ### Added
 
@@ -629,7 +634,7 @@ Spec: [UPDATE_v0.2.0.md](UPDATE_v0.2.0.md)
 
 ## [0.1.0] - 2026-10-01
 
-Spec: [UPDATE_v0.1.0.md](UPDATE_v0.1.0.md)
+Spec: [UPDATE_v0.1.0.md](docs/updates/UPDATE_v0.1.0.md)
 
 ### Added
 

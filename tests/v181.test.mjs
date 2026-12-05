@@ -247,7 +247,7 @@ check('1.8.1 is in What\'s New and the changelog', () => {
   assert.ok(release);
   for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
   assert.match(source('CHANGELOG.md'), /## \[1\.8\.1\] - \d{4}-\d{2}-\d{2}\r?\n\r?\nSpec: \[UPDATE_v1\.8\.1\.md\]/);
-  assert.ok(existsSync(new URL('../UPDATE_v1.8.1.md', import.meta.url)));
+  assert.ok(existsSync(new URL('../docs/updates/UPDATE_v1.8.1.md', import.meta.url)));
 });
 
 console.log(`\n${passed} checks passed`);

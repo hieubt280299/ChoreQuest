@@ -1,4 +1,5 @@
 import { HOUSEHOLD_CODE_LENGTH, normalizeHouseholdCode } from './calculations';
+import { readStorage, removeStorage, writeStorage } from './storage';
 
 const STORAGE_KEY = 'chorequest.inviteCode';
 
@@ -19,28 +20,17 @@ export function inviteUrl(code: string, origin: string): string {
 export function captureInvite() {
   const code = parseInviteCode(window.location.search);
   if (!code) return;
-  try {
-    localStorage.setItem(STORAGE_KEY, code);
-  } catch {
-    // Storage unavailable: the player can still type the code.
-  }
+  // Storage unavailable: the player can still type the code.
+  writeStorage(STORAGE_KEY, code);
   const url = new URL(window.location.href);
   url.searchParams.delete('join');
   window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
 export function readInvite(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return readStorage(STORAGE_KEY);
 }
 
 export function clearInvite() {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage unavailable: nothing was kept.
-  }
+  removeStorage(STORAGE_KEY);
 }

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { LanguageCode } from '../types';
 import { interpolate, translations, type TranslationKey } from '../utils/i18n';
+import { readJson, readStorage, writeStorage } from '../utils/storage';
 
 type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
@@ -17,15 +18,11 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 const STORAGE_KEY = 'chorequest.language';
 
 function initialLanguage(): LanguageCode {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'en' || saved === 'vi') return saved;
-    // Earlier versions kept the language inside the saved demo game.
-    const legacy = JSON.parse(localStorage.getItem('chorequest.game.v1') ?? 'null') as { language?: string } | null;
-    if (legacy?.language === 'en' || legacy?.language === 'vi') return legacy.language;
-  } catch {
-    // Storage unavailable: use the default.
-  }
+  const saved = readStorage(STORAGE_KEY);
+  if (saved === 'en' || saved === 'vi') return saved;
+  // Earlier versions kept the language inside the saved demo game.
+  const legacy = readJson('chorequest.game.v1') as { language?: unknown } | null;
+  if (legacy?.language === 'en' || legacy?.language === 'vi') return legacy.language;
   // Vietnamese by default (since v1.5.1); a language picked in Settings is kept per device.
   return 'vi';
 }
@@ -35,11 +32,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLanguage = useCallback((next: LanguageCode) => {
     setLanguageState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Storage unavailable: the choice still applies for this session.
-    }
+    // Storage unavailable: the choice still applies for this session.
+    writeStorage(STORAGE_KEY, next);
   }, []);
 
   useEffect(() => {

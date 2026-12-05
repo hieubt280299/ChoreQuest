@@ -1,17 +1,17 @@
 # ChoreQuest Roadmap
 
-Ideas for future versions, to revise and pick from. Nothing here is promised. Once an idea is chosen, it gets its own `UPDATE_vX.Y.Z.md` spec and its status here changes to **Planned**, then **Done** (with the version).
+Ideas for future versions, to revise and pick from. Nothing here is promised. Once an idea is chosen, it gets its own `UPDATE_vX.Y.Z.md` spec in `docs/updates/` and its status here changes to **Planned**, then **Done** (with the version).
 
 **Size:** S = a few days · M = about a week · L = bigger, or needs a server.
 **Status:** Idea · Planned · Done · Parked.
 
-_Last revised: 2026-12-03 (v1.10.0 Christmas Break built: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md); v1.11.0 Boss Raid planned: [UPDATE_v1.11.0.md](UPDATE_v1.11.0.md); v2.0.0 Heroes and v2.1.0 Item shop suggested)._
+_Last revised: 2026-12-03 (v1.10.0 Christmas Break built: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md); v1.11.0 Boss Raid planned: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md); v2.0.0 Heroes and v2.1.0 Item shop suggested)._
 
 ---
 
 ## ✅ Released: v1.9.0 (2026-11-25)
 
-Spec: [UPDATE_v1.9.0.md](UPDATE_v1.9.0.md).
+Spec: [UPDATE_v1.9.0.md](docs/updates/UPDATE_v1.9.0.md).
 
 1. **Get the App button** (S)
 2. **Seesaw** skill (S)
@@ -27,14 +27,14 @@ The break between Chronicles ships first, so it can be used when Chronicle 3 end
 
 ### ✅ Built: v1.10.0 "Christmas Break" (release planned 2026-12-10; earliest allowed 2026-12-09)
 
-Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md).
+Spec: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md).
 
 1. **Christmas theme and avatars** (M): free for both players from 16/12 to 25/12 (a trial), then in Chronicle 3's rewards from 2026-12-26
 2. **Break between Chronicles** (M): an optional later start date for the next Chronicle, with a countdown and the **Hero Pairs** minigame
 
 ### 📋 Planned: v1.11.0 "Boss Raid": 2026-12-26 (minor; earliest allowed 2026-12-24)
 
-Spec: [UPDATE_v1.11.0.md](UPDATE_v1.11.0.md).
+Spec: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md).
 
 1. **Weekly Boss Raid** (M): the headline; 5 bosses, each with a weakness and a strength, the first one (Snow Golem) on 2026-12-28. Beating it opens the shared **reward cards** (M)
 2. **Weekday Warrior and Weekend Hero** skills (S), and the **Streak Shield** (S)
