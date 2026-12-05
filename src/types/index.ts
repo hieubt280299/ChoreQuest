@@ -347,7 +347,7 @@ export interface StreakFreeze {
 // Cosmetics
 // ---------------------------------------------------------------------------
 
-export type ThemeId = 'hearth' | 'mushroom' | 'cottage' | 'forest';
+export type ThemeId = 'hearth' | 'mushroom' | 'cottage' | 'forest' | 'christmas';
 /** Avatar names; some (Ranger, Courier) exist for both characters with different art. */
 export type AvatarId =
   | 'knight'
@@ -381,7 +381,9 @@ export type AvatarId =
   | 'mechanic'
   | 'tailor'
   | 'cartographer'
-  | 'captain';
+  | 'captain'
+  | 'toymaker'
+  | 'snowfairy';
 
 /** A chronicle winner's chosen reward. */
 export interface CosmeticReward {
@@ -401,6 +403,8 @@ export interface Cosmetics {
   avatars: Record<CharacterId, AvatarId[]>;
   activeAvatar: Record<CharacterId, AvatarId>;
   rewards: CosmeticReward[];
+  /** Trials (`COSMETIC_TRIALS` ids) whose avatars were already put on once, so a trial does it only once (v1.10). */
+  trialsEquipped?: string[];
 }
 
 /** The playable game state as the UI sees it (assembled from the household document or local demo storage). */
@@ -434,6 +438,28 @@ export interface GameState {
   skillsRefundedIn?: string;
   /** The one-time move of saved XP to the v1.9 level curve (`rescaleXp`); missing until it's done. */
   xpRescale?: XpRescale;
+  /** Moderator option (v1.10): the next chronicle may start later than the day after this one ends. Off by default. */
+  chooseNextStart?: boolean;
+  /** The start date picked for the chronicle after `after` (a break between them), used when `chooseNextStart` is on. */
+  nextChronicleStart?: NextChronicleStart;
+  /** Each player's best Hero Pairs game (the minigame played during a break). */
+  heroPairs?: Partial<Record<CharacterId, HeroPairsBest>>;
+}
+
+/**
+ * The picked start of the chronicle that follows chronicle `after`. Keyed by that id rather than cleared after use,
+ * since only moderators may change settings and the rollover can be saved by either player.
+ */
+export interface NextChronicleStart {
+  after: number;
+  date: string;
+}
+
+/** A player's best Hero Pairs: the fastest finish, its moves and when it was played. */
+export interface HeroPairsBest {
+  bestMs: number;
+  moves: number;
+  at: number;
 }
 
 /**
@@ -485,6 +511,8 @@ export interface HouseholdDoc {
   settings: {
     tasks: Task[];
     prizePool: number;
+    chooseNextStart?: boolean;
+    nextChronicleStart?: NextChronicleStart;
   };
   /** Moderators may change the end date; any member may roll it over once expired. */
   chronicle: Chronicle;
@@ -504,5 +532,6 @@ export interface HouseholdDoc {
     freezesSettledOn?: string;
     skillsRefundedIn?: string;
     xpRescale?: XpRescale;
+    heroPairs?: Partial<Record<CharacterId, HeroPairsBest>>;
   };
 }

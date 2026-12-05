@@ -1,6 +1,8 @@
 import { Music } from 'pixelarticons/react';
 import type { CSSProperties } from 'react';
 import { useAudio } from '../../context/AudioContext';
+import { useAuth } from '../../context/AuthContext';
+import { COSMETIC_TRIALS } from '../../constants/cosmetics';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card } from '../ui/Card';
 import { Icon } from '../ui/Icon';
@@ -43,9 +45,13 @@ function VolumeSlider({
   );
 }
 
+/** The Christmas trial's songs, for the demo's preview switch. */
+const CHRISTMAS_MUSIC = COSMETIC_TRIALS.find((trial) => trial.theme === 'christmas')?.music ?? [];
+
 export function AudioSettingsCard() {
   const { t } = useLanguage();
   const audio = useAudio();
+  const { demoMode } = useAuth();
 
   return (
     <Card>
@@ -87,6 +93,26 @@ export function AudioSettingsCard() {
             onCommit={() => audio.playTaskCompleteSFX()}
             disabled={audio.isMuted}
           />
+          {demoMode && (
+            <div className="space-y-2 border-t-[3px] border-ink/15 pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-lg font-bold">{t('settings.previewChristmasMusic')}</span>
+                <PixelSwitch
+                  checked={audio.songPreview !== null}
+                  onChange={(on) => {
+                    audio.setSongPreview(on ? CHRISTMAS_MUSIC : null);
+                    // A preview should be heard: turn sound and music on with it.
+                    if (on) {
+                      if (audio.isMuted) audio.setMuted(false);
+                      if (!audio.bgmEnabled) audio.setBgmEnabled(true);
+                    }
+                  }}
+                  label={t('settings.previewChristmasMusic')}
+                />
+              </div>
+              <p className="text-sm text-wood-600">{t('settings.previewChristmasMusicHint')}</p>
+            </div>
+          )}
         </div>
       )}
     </Card>

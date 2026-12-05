@@ -306,6 +306,26 @@ export const HUSBAND_AVATAR_ROWS = {
     '...k777kk777k...',
     '...kkkk..kkkk...',
   ],
+  // Christmas (v1.10): Santa-style, red with white trim, a white beard, a black belt with a gold buckle and a gift sack.
+  toymaker: [
+    '..........00....',
+    '......kkkk00....',
+    '.....k8888k.....',
+    '....k888889k....',
+    '...k00000000k...',
+    '...kFFFFFFFFk...',
+    '...kF00FF00Fk...',
+    '...kFkFFFFkFk...',
+    '.kkk0FFffFF0k...',
+    'kLLk00000000k...',
+    'kLLkk800008kkk..',
+    'kLLk8880000888k.',
+    'kllkF88800888Fk.',
+    '.kkk8888888888k.',
+    '...kkkkYYkkkkk..',
+    '...k000kk000k...',
+    '...kkkk..kkkk...',
+  ],
 } as const;
 
 export const WIFE_AVATAR_ROWS = {
@@ -611,6 +631,26 @@ export const WIFE_AVATAR_ROWS = {
     '...kF7Y..Y777Fk...',
     '...kkYYYYYYYYkk...',
     '....k777kk777k....',
+    '....kkkk..kkkk....',
+  ],
+  // Christmas (v1.10): Santa-style, a red hooded cape with white fur trim, white mittens and a candy-cane wand.
+  snowfairy: [
+    '........00........',
+    '.....kkk88k.....80',
+    '....k888888k...8.0',
+    '...k8888888k...0..',
+    '...k00000000k..8..',
+    '...k0FFFFFF0k..0..',
+    '...k0FFFFFF0k..8..',
+    '...k0FkFFkF0k..0..',
+    '...k0FFffFF0k..8..',
+    '...k80FFFF08k..0..',
+    '..k88800008888k8..',
+    '.k88888008888k00..',
+    '.k08888008888k.8..',
+    '..k88888008888k0..',
+    '..k00000000000k8..',
+    '....k888kk888k.0..',
     '....kkkk..kkkk....',
   ],
 } as const;

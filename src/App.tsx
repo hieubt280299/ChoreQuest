@@ -3,6 +3,8 @@ import { AuthScreen } from './components/auth/AuthScreen';
 import { CosmeticPicker } from './components/cosmetics/CosmeticPicker';
 import { RewardBanner } from './components/cosmetics/RewardBanner';
 import { RewardPickerModal } from './components/cosmetics/RewardPickerModal';
+import { TrialBanner } from './components/cosmetics/TrialBanner';
+import { QuestsClosed } from './components/tasks/QuestsClosed';
 import { BottomNav, SideNav } from './components/auth/Navigation';
 import { OnboardingScreen } from './components/auth/OnboardingScreen';
 import { ProfileSwitcher } from './components/auth/ProfileSwitcher';
@@ -17,30 +19,36 @@ import { SkillsView } from './components/skills/SkillsView';
 import { RewardModal } from './components/tasks/RewardModal';
 import { TasksView } from './components/tasks/TasksView';
 import { AudioToggle } from './components/ui/AudioToggle';
-import { InstallButton } from './components/ui/InstallButton';
 import { LanguageToggle } from './components/ui/LanguageToggle';
 import { LoadingScreen } from './components/ui/LoadingScreen';
 import { OfflineBadge } from './components/ui/OfflineBadge';
 import { SyncErrorToast } from './components/ui/SyncErrorToast';
 import { StartupNotices } from './components/chronicle/StartupNotices';
+import { useAudio } from './context/AudioContext';
 import { useAuth } from './context/AuthContext';
 import { useGame } from './context/GameContext';
 import { useHousehold } from './context/HouseholdContext';
-import { useApplyTheme, useTheme } from './hooks/useTheme';
+import { useApplyTheme, useTheme, useTrialTheme } from './hooks/useTheme';
 import { usePushRefresh } from './hooks/usePushRefresh';
 import { isWheelBusy } from './hooks/useWheelBusy';
 import type { AppView, CharacterId } from './types';
 import { getLevelFromXp, skillPointsAvailable } from './utils/calculations';
 import { clearInvite } from './utils/invite';
+import { CHARACTER_IDS } from './constants/characters';
 
 export default function App() {
   const { user, demoMode, loading: authLoading } = useAuth();
+  // The demo's Christmas music preview stops when the demo does.
+  const { setSongPreview } = useAudio();
+  useEffect(() => {
+    if (!demoMode) setSongPreview(null);
+  }, [demoMode, setSongPreview]);
   const { status } = useHousehold();
   // An invite link has done its job once the player is in a household.
   useEffect(() => {
     if (status === 'ready') clearInvite();
   }, [status]);
-  const { state, loading: gameLoading, activeCharacter, canActAs } = useGame();
+  const { state, loading: gameLoading, activeCharacter, canActAs, onBreak } = useGame();
   const [view, setViewState] = useState<AppView>('dashboard');
   // No leaving the Home tab while the wheel spins: its result card would never show.
   const setView = (next: AppView) => {
@@ -54,6 +62,8 @@ export default function App() {
   // This player's theme (per device), applied to the whole page.
   const { theme } = useTheme();
   useApplyTheme(status === 'ready' || status === 'demo' ? theme : 'hearth');
+  // During a cosmetic trial, this device starts on the trial's theme once.
+  useTrialTheme((status === 'ready' || status === 'demo') && !gameLoading);
   // Keeps this device's notification subscription current.
   usePushRefresh();
 
@@ -68,10 +78,11 @@ export default function App() {
     <div className="max-w-full overflow-x-clip">
       {/* Fixed top bar: sound and character controls stay in reach while the page scrolls. */}
       <header data-app-bar className="px-panel-wood fixed inset-x-0 top-0 z-50 border-b-4 border-ink [transform:translateZ(0)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 md:justify-end">
-          <p className="px-wordmark hidden text-[11px] min-[400px]:block md:hidden">ChoreQuest</p>
-          <div className="ml-auto flex items-center gap-3 md:ml-0">
-            <InstallButton variant="icon" className="md:hidden" />
+        {/* Phones: the controls come first; the wordmark only shows when there's room for it (the app's name is on the
+            bottom bar's screens and the desktop menu anyway), so nothing ever runs off the bar. */}
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4 md:justify-end">
+          <p className="px-wordmark hidden min-w-0 truncate text-[11px] min-[480px]:block md:hidden">ChoreQuest</p>
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3 md:ml-0">
             <LanguageToggle />
             <AudioToggle />
             <ProfileSwitcher onOpenWardrobe={() => setWardrobeOpen(true)} />
@@ -84,8 +95,9 @@ export default function App() {
           <OfflineBadge />
           <InviteBanner />
           <RewardBanner onOpen={() => setRewardsOpen(true)} />
-          {view === 'dashboard' && <DashboardView onNavigate={setView} />}
-          {view === 'tasks' && <TasksView />}
+          <TrialBanner onOpenWardrobe={() => setWardrobeOpen(true)} />
+          {view === 'dashboard' && <DashboardView onNavigate={setView} onOpenRewards={() => setRewardsOpen(true)} />}
+          {view === 'tasks' && (onBreak ? <QuestsClosed /> : <TasksView />)}
           {view === 'skills' && <SkillsView />}
           {view === 'history' && <HistoryView />}
           {view === 'calendar' && <CalendarView />}
@@ -95,7 +107,7 @@ export default function App() {
       <BottomNav view={view} onChange={setView} onOpenWardrobe={() => setWardrobeOpen(true)} />
       <RewardModal
         onAssignSkills={() => {
-          const leveled = (['husband', 'wife'] as CharacterId[]).find((id) => {
+          const leveled = CHARACTER_IDS.find((id) => {
             const character = state.characters[id];
             return canActAs(id) && skillPointsAvailable(getLevelFromXp(character.xp), character.skills) > 0;
           });

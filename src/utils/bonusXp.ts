@@ -1,7 +1,9 @@
 import { DAILY_TICKET_XP } from '../constants/gameRules';
 import type { BonusXpEvent, CharacterId, GameState } from '../types';
 import { grantRewards } from './calculations';
+import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
+import { spouseOf } from '../constants/characters';
 
 /**
  * XP for a daily action that isn't a quest (claiming the daily ticket, sending a heart), given like quest XP: owed XP
@@ -16,7 +18,7 @@ export function grantBonusXp(
   date: string,
   now: number,
 ): GameState {
-  const other: CharacterId = characterId === 'husband' ? 'wife' : 'husband';
+  const other: CharacterId = spouseOf(characterId);
   const { characters } = grantRewards(state.characters, {
     [characterId]: { xp, gold: 0 },
     [other]: { xp: 0, gold: 0 },
@@ -25,7 +27,7 @@ export function grantBonusXp(
   return { ...state, characters, events: [event, ...state.events] };
 }
 
-/** The free daily Normal Ticket, once a local day, with `DAILY_TICKET_XP`. */
+/** The free daily Normal Ticket, once a local day, with `DAILY_TICKET_XP` (none during a break: XP stands still then). */
 export function claimDailyTicketOnState(state: GameState, characterId: CharacterId, date: string, now: number): GameState | TranslationKey {
   const character = state.characters[characterId];
   if (character.ticketClaimedOn === date) return 'wheel.error.claimed';
@@ -33,5 +35,6 @@ export function claimDailyTicketOnState(state: GameState, characterId: Character
     ...state,
     characters: { ...state.characters, [characterId]: { ...character, tickets: character.tickets + 1, ticketClaimedOn: date } },
   };
+  if (onBreak(state, date)) return claimed;
   return grantBonusXp(claimed, characterId, 'ticket', DAILY_TICKET_XP, date, now);
 }

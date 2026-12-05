@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import * as calc from './.build/logic.mjs';
 
+/** XP and gold each character gets for a quest, without streaks. */
+const rewardSplit = (base, completer, characters, pool) => calc.splitFromBreakdown(calc.computeRewardBreakdown(base, completer, characters, pool));
+
 const { SKILL_POOL } = calc;
 let passed = 0;
 const test = (name, fn) => {
@@ -83,7 +86,7 @@ test('household sections round-trip and field-level patches', () => {
 test('grant then revoke restores characters (incl. level-up bonus gold)', () => {
   const s = calc.createInitialState('2026-10-01');
   s.characters.husband.xp = 220; // 10 XP from level 2
-  const split = calc.computeRewardSplit({ xp: 30, gold: 20, category: 'cleaning' }, 'husband', s.characters, SKILL_POOL, 10);
+  const split = rewardSplit({ xp: 30, gold: 20, category: 'cleaning' }, 'husband', s.characters, SKILL_POOL);
   const { characters, levelUps } = calc.grantRewards(s.characters, split);
   assert.deepEqual(levelUps, [{ characterId: 'husband', from: 1, to: 2, bonusGold: 50, goldenTickets: 1, tickets: 0, skillPoints: 1 }]);
   assert.equal(characters.husband.gold, 70);
@@ -105,11 +108,11 @@ test('revoke keeps the level when its skill point was spent, and owes the XP (v1
 test('both splits 50/50 and re-assign moves rewards', () => {
   const s = calc.createInitialState('2026-10-01');
   const base = { xp: 50, gold: 40, category: 'cooking' };
-  const both = calc.computeRewardSplit(base, 'both', s.characters, SKILL_POOL, 12);
+  const both = rewardSplit(base, 'both', s.characters, SKILL_POOL);
   assert.deepEqual(both, { husband: { xp: 25, gold: 20 }, wife: { xp: 25, gold: 20 } });
   const granted = calc.grantRewards(s.characters, both).characters;
   const revoked = calc.revokeRewards(granted, { husband: 25, wife: 25 }, { husband: 20, wife: 20 });
-  const wifeOnly = calc.computeRewardSplit(base, 'wife', revoked, SKILL_POOL, 12);
+  const wifeOnly = rewardSplit(base, 'wife', revoked, SKILL_POOL);
   const after = calc.grantRewards(revoked, wifeOnly).characters;
   assert.equal(after.husband.xp, 0);
   assert.equal(after.husband.gold, 0);

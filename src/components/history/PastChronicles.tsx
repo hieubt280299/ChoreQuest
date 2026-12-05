@@ -14,8 +14,7 @@ import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { CharacterName, NAME_SLOT, spliceName } from '../ui/CharacterName';
 import { Icon } from '../ui/Icon';
 import { Vnd } from '../ui/Vnd';
-
-const IDS: CharacterId[] = ['husband', 'wife'];
+import { CHARACTER_IDS } from '../../constants/characters';
 
 /** Finished chronicles, newest first: payouts, per-player stats and fun awards, and the results pop-up again. */
 export function PastChronicles() {
@@ -77,7 +76,7 @@ export function PastChronicles() {
               <div id={panelId} className="space-y-4 border-t-[3px] border-ink/20 p-3">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1.5 text-base">
                   <span />
-                  {IDS.map((id) => (
+                  {CHARACTER_IDS.map((id) => (
                     <span key={id} className="flex max-w-[6.5rem] items-center justify-end gap-1 text-sm font-extrabold uppercase">
                       <CharacterAvatar id={id} scale={1} framed={false} />
                       <span className="truncate">
@@ -86,14 +85,14 @@ export function PastChronicles() {
                     </span>
                   ))}
                   <span className="text-sm font-bold leading-tight text-wood-700">{t('archive.payout')}</span>
-                  {IDS.map((id) => (
+                  {CHARACTER_IDS.map((id) => (
                     <Vnd key={id} amount={result.payout[id]} className="justify-self-end text-[9px] text-ink" />
                   ))}
                   {stats.hasLog &&
                     rows.map((row) => (
                       <div key={row.key} className="contents">
                         <span className="text-sm font-bold leading-tight text-wood-700">{t(row.key as TranslationKey)}</span>
-                        {IDS.map((id) => (
+                        {CHARACTER_IDS.map((id) => (
                           <span key={id} className="justify-self-end font-arcade text-[10px]">
                             {row.value(id, index)}
                           </span>

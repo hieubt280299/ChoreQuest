@@ -10,8 +10,8 @@ import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
 import { Tooltip } from '../ui/Tooltip';
 import { Vnd } from '../ui/Vnd';
+import { CHARACTER_IDS } from '../../constants/characters';
 
-const IDS: CharacterId[] = ['husband', 'wife'];
 // Knight red and mage plum, as on the calendar pips.
 const SPLIT_COLORS: Record<CharacterId, string> = {
   husband: 'bg-brick-500 shadow-[inset_0_-3px_0_0_#6e2a22]',
@@ -80,14 +80,14 @@ export function ChronicleHeader() {
         <div
           className="flex h-4 bg-wood-900 shadow-[0_0_0_3px_#1f130c]"
           role="img"
-          aria-label={IDS.map((id) => `${name(id)} ${percent[id]}%`).join(' · ')}
+          aria-label={CHARACTER_IDS.map((id) => `${name(id)} ${percent[id]}%`).join(' · ')}
         >
-          {IDS.map((id) => (
+          {CHARACTER_IDS.map((id) => (
             <div key={id} className={`h-full ${SPLIT_COLORS[id]}`} style={{ width: `${percent[id]}%` }} />
           ))}
         </div>
         <div className="mt-2 grid grid-cols-2 gap-3">
-          {IDS.map((id) => (
+          {CHARACTER_IDS.map((id) => (
             <div key={id} className={`flex min-w-0 items-center gap-2 ${id === 'wife' ? 'flex-row-reverse text-right' : ''}`}>
               <CharacterAvatar id={id} scale={1} framed={false} />
               <div className="min-w-0">

@@ -7,7 +7,7 @@ import { FIRE } from '../../assets/sprites';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { AppView } from '../../types';
-import { getLevelFromXp, skillPointsAvailable } from '../../utils/calculations';
+import { formatDay, getLevelFromXp, skillPointsAvailable } from '../../utils/calculations';
 import type { TranslationKey } from '../../utils/i18n';
 import { Icon } from '../ui/Icon';
 import { InstallButton } from '../ui/InstallButton';
@@ -29,6 +29,13 @@ function useUnspentPoints(): number {
   if (!canActAs(activeCharacter)) return 0;
   const character = state.characters[activeCharacter];
   return skillPointsAvailable(getLevelFromXp(character.xp), character.skills);
+}
+
+/** Quests are closed during a break between chronicles: the tab is greyed, with the opening day as its hint. */
+function useQuestsClosed(): string | null {
+  const { t, locale } = useLanguage();
+  const { state, onBreak } = useGame();
+  return onBreak ? t('break.opensOn', { date: formatDay(state.chronicle.startDate, locale, false) }) : null;
 }
 
 /** Pixel count bubble on a nav tab, e.g. unspent skill points on Skills. */
@@ -65,6 +72,7 @@ export function BottomNav({
   const { t } = useLanguage();
   const points = useUnspentPoints();
   const locked = useWheelBusy();
+  const questsClosed = useQuestsClosed();
   const [moreOpen, setMoreOpen] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
   useDialogA11y(moreOpen, drawer, () => setMoreOpen(false));
@@ -139,11 +147,13 @@ export function BottomNav({
             .filter((item) => PRIMARY.includes(item.id))
             .map((item) => {
               const active = view === item.id;
+              const closed = item.id === 'tasks' && !!questsClosed;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  disabled={locked && !active}
+                  disabled={(locked && !active) || closed}
+                  title={closed ? questsClosed! : undefined}
                   onClick={() => {
                     onChange(item.id);
                     setMoreOpen(false);
@@ -187,6 +197,7 @@ export function SideNav({
   const { t } = useLanguage();
   const points = useUnspentPoints();
   const locked = useWheelBusy();
+  const questsClosed = useQuestsClosed();
   return (
     <aside className="hidden w-56 shrink-0 md:block">
       <div className="sticky top-24 space-y-5">
@@ -197,11 +208,13 @@ export function SideNav({
         <div className="space-y-3 px-1">
           {items.map((item) => {
             const active = view === item.id;
+            const closed = item.id === 'tasks' && !!questsClosed;
             return (
               <button
                 key={item.id}
                 type="button"
-                disabled={locked && !active}
+                disabled={(locked && !active) || closed}
+                title={closed ? questsClosed! : undefined}
                 onClick={() => onChange(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={`px-tab w-full px-4 py-2.5 text-lg ${active ? 'translate-x-2' : ''}`}

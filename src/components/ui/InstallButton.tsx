@@ -52,7 +52,7 @@ export function InstallGuideModal({ open, onClose }: { open: boolean; onClose: (
 
 /**
  * "Get the app": opens the browser's own install dialog where it has one, otherwise a short guide. Hidden inside the
- * installed app. `icon` is the square top-bar button, `menu` a navigation row, `card` a button for a card, and
+ * installed app. `menu` is a navigation row, `card` a button for a card, and
  * `banner` the big invitation on the sign-in screen.
  * `onPrompted` runs once the browser's dialog opens (e.g. to close the More drawer); the guide keeps the drawer open,
  * since closing it would unmount the guide too.
@@ -61,14 +61,11 @@ export function InstallButton({
   variant,
   menuItem = false,
   onPrompted,
-  className = '',
 }: {
-  variant: 'icon' | 'menu' | 'card' | 'banner';
+  variant: 'menu' | 'card' | 'banner';
   /** Inside a `role="menu"` list (the More drawer). */
   menuItem?: boolean;
   onPrompted?: () => void;
-  /** Extra classes for the `icon` button (e.g. `md:hidden` in the top bar). */
-  className?: string;
 }) {
   const { t } = useLanguage();
   const visible = useInstallButton();
@@ -84,20 +81,10 @@ export function InstallButton({
     void promptInstall();
     onPrompted?.();
   };
-  // Rendered at the page root: the side menu (sticky), the More drawer (animated) and the top bar (own layer) would
+  // Rendered at the page root: the side menu (sticky) and the More drawer (animated) would
   // otherwise trap the guide under the page or inside themselves.
   const guide = createPortal(<InstallGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />, document.body);
 
-  if (variant === 'icon') {
-    return (
-      <>
-        <button type="button" onClick={open} aria-label={label} title={label} className={`px-btn h-11 w-11 shrink-0 p-0 ${className}`}>
-          <Icon as={Download} size={24} />
-        </button>
-        {guide}
-      </>
-    );
-  }
   if (variant === 'menu') {
     return (
       <>

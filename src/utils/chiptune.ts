@@ -1,4 +1,4 @@
-import { CHORDS, SONG } from '../constants/chiptuneSong';
+import { CHORDS, pickSong, SONG, SONGS, type SongData, type SongId } from '../constants/chiptuneSong';
 
 // Tiny Web Audio chiptune synth: NES-style pulse/triangle/noise voices, a look-ahead
 // sequencer for the background loop, and one-shot sound effects. No audio files.
@@ -43,9 +43,9 @@ function thirdBelow(midi: number, scale: readonly number[]): number | null {
   return midi - (midi % 12) + scale[(target + scale.length) % scale.length] + octaveShift;
 }
 
-/** Flattens the song into per-step events. Exported for validation. */
-export function compileSong(): NoteEvent[][] {
-  const { stepsPerBar, chords, melody } = SONG;
+/** Flattens a song into per-step events. Exported for validation. */
+export function compileSong(song: SongData = SONG): NoteEvent[][] {
+  const { stepsPerBar, chords, melody } = song;
   if (chords.length !== melody.length) throw new Error('Song: chords and melody bar counts differ');
   const total = chords.length * stepsPerBar;
   const steps: NoteEvent[][] = Array.from({ length: total }, () => []);
@@ -62,18 +62,18 @@ export function compileSong(): NoteEvent[][] {
     const midi = noteToMidi(token);
     steps[step].push({ voice: 'lead', midi, steps: length });
     // Second square voice a diatonic third below the lead.
-    const harmony = thirdBelow(midi, SONG.scale);
+    const harmony = thirdBelow(midi, song.scale);
     if (harmony !== null) steps[step].push({ voice: 'harmony', midi: harmony, steps: length });
   });
 
-  const { drums } = SONG;
+  const { drums } = song;
   chords.forEach((name, bar) => {
     const chord = CHORDS[name];
     if (!chord) throw new Error(`Song: unknown chord ${name}`);
     const base = bar * stepsPerBar;
     const [root, fifth] = chord.bass.map(noteToMidi);
     // Triangle bass following the song's per-bar pattern (each hit lasts until the next).
-    const pattern = SONG.bassPattern.split('');
+    const pattern = song.bassPattern.split('');
     pattern.forEach((symbol, step) => {
       if (symbol === '.') return;
       const midi = symbol === 'F' ? fifth : symbol === 'O' ? root + 12 : root;
@@ -101,8 +101,11 @@ export class ChiptuneEngine {
   private sfxBus!: GainNode;
   private waves!: Record<'pulse25' | 'pulse50', PeriodicWave>;
   private noise!: AudioBuffer;
-  private readonly song = compileSong();
-  private readonly stepSeconds = 60 / SONG.bpm / 2;
+  private playlist: readonly SongId[] = ['brickroad'];
+  private songData: SongData = SONG;
+  private song = compileSong();
+  private readonly compiled = new Map<SongId, ReturnType<typeof compileSong>>([['brickroad', this.song]]);
+  private stepSeconds = 60 / SONG.bpm / 2;
   private timer: number | undefined;
   private stopTimer: number | undefined;
   private step = 0;
@@ -188,6 +191,28 @@ export class ChiptuneEngine {
     if (!this.muted) void this.ctx?.resume();
   }
 
+  /**
+   * Switches the background music to a playlist (e.g. a cosmetic trial's seasonal songs; the usual loop otherwise). It
+   * starts on a random song of it, at the next step, and each time a song ends the next one is picked at random.
+   */
+  setPlaylist(playlist: readonly SongId[]) {
+    if (playlist.length === 0 || playlist.join() === this.playlist.join()) return;
+    this.playlist = playlist;
+    this.loadSong(pickSong(playlist));
+  }
+
+  private loadSong(id: SongId) {
+    this.songData = SONGS[id];
+    let song = this.compiled.get(id);
+    if (!song) {
+      song = compileSong(this.songData);
+      this.compiled.set(id, song);
+    }
+    this.song = song;
+    this.stepSeconds = 60 / this.songData.bpm / 2;
+    this.step = 0;
+  }
+
   startBgm() {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -223,13 +248,15 @@ export class ChiptuneEngine {
       for (const event of this.song[this.step]) this.playEvent(event, this.nextStepTime);
       this.nextStepTime += this.stepSeconds;
       this.step = (this.step + 1) % this.song.length;
+      // A song ended: with a playlist of several, the next one is picked at random.
+      if (this.step === 0 && this.playlist.length > 1) this.loadSong(pickSong(this.playlist));
     }
   }
 
   private playEvent(event: NoteEvent, when: number) {
     const length = event.steps * this.stepSeconds;
     // Lone notes are short and bouncy; held notes ring for most of their length.
-    const articulated = event.steps === 1 ? this.stepSeconds * SONG.articulation : length * 0.9;
+    const articulated = event.steps === 1 ? this.stepSeconds * this.songData.articulation : length * 0.9;
     switch (event.voice) {
       case 'lead':
         this.tone({ bus: this.bgmBus, wave: this.waves.pulse50, midi: event.midi, when, dur: articulated, gain: MIX.lead, vibrato: event.steps >= 3 });

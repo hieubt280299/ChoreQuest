@@ -1,5 +1,6 @@
 import type { CharacterId, Streak, StreakFreeze, TaskLog } from '../types';
 import { addDays } from './calculations';
+import { CHARACTER_IDS } from '../constants/characters';
 
 // Consecutive-day quest streaks. They're derived from the quest log rather than stored, so undoing or
 // re-assigning an entry automatically fixes them and there's nothing to keep in sync.
@@ -51,7 +52,7 @@ export function buildStreakIndex(logs: TaskLog[], excludeLogId?: string, freezes
   for (const log of logs) {
     if (log.id === excludeLogId) continue;
     const done = entry(index.done, log.taskId);
-    for (const id of ['husband', 'wife'] as CharacterId[]) {
+    for (const id of CHARACTER_IDS) {
       if (involves(log, id)) done[id].add(log.date);
     }
     if (log.coveredFor) entry(index.covered, log.taskId)[log.coveredFor].add(log.date);

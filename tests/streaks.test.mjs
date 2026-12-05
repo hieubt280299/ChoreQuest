@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import * as m from './.build/logic.mjs';
 
+/** XP and gold each character gets for a quest, without streaks. */
+const rewardSplit = (base, completer, characters, pool) => m.splitFromBreakdown(m.computeRewardBreakdown(base, completer, characters, pool));
+
 const { SKILL_POOL } = m;
 let passed = 0;
 const test = (name, fn) => {
@@ -75,8 +78,8 @@ test('group skills only affect their group', () => {
   const bonus = SKILL_POOL.find((d) => d.id === 'quick-hands').effect.gold[1];
   const quick = s.tasks.find((t) => t.id === 'trash');
   const main = s.tasks.find((t) => t.id === 'sweep');
-  assert.deepEqual(m.computeRewardSplit(quick, 'wife', s.characters, SKILL_POOL).wife, { xp: quick.xp * (1 + bonus), gold: quick.gold * (1 + bonus) });
-  assert.deepEqual(m.computeRewardSplit(main, 'wife', s.characters, SKILL_POOL).wife, { xp: 15, gold: 20 });
+  assert.deepEqual(rewardSplit(quick, 'wife', s.characters, SKILL_POOL).wife, { xp: quick.xp * (1 + bonus), gold: quick.gold * (1 + bonus) });
+  assert.deepEqual(rewardSplit(main, 'wife', s.characters, SKILL_POOL).wife, { xp: 15, gold: 20 });
 });
 
 test('old data: retired skills migrate, groups are inferred', () => {

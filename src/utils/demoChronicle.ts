@@ -1,11 +1,14 @@
 // Demo only: "Finish this Chronicle" fills the last month with sample quests for both players and ends the chronicle,
 // so the results (pop-up, gold race, awards, crown, wins and rewards) can be tried without waiting a month.
 
-import type { CharacterId, Completer, GameState, TaskLog } from '../types';
-import { addDays, computeRewardBreakdown, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
+import type { Completer, GameState, TaskLog } from '../types';
+import { addDays, computeRewardBreakdown, defaultChronicle, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
+import { onBreak } from './chronicleBreak';
+import type { TranslationKey } from './i18n';
 import { SKILL_POOL } from '../constants/gameRules';
 import { advanceDays } from './gameState';
 import { luckyBase, luckyQuestId } from './lucky';
+import { CHARACTER_IDS } from '../constants/characters';
 
 /** Days of sample play before today. */
 export const DEMO_CHRONICLE_DAYS = 30;
@@ -39,7 +42,7 @@ export function finishDemoChronicle(state: GameState, today: string): GameState 
   const tasks = state.tasks.filter((task) => task.enabled);
   const before = addDays(startDate, -1);
   const earlier = <T extends { date: string }>(items: T[]) => items.filter((item) => item.date < startDate);
-  let characters = (['husband', 'wife'] as CharacterId[]).reduce(
+  let characters = CHARACTER_IDS.reduce(
     (all, id) => ({ ...all, [id]: { ...all[id], gold: 0, mvpDays: 0 } }),
     state.characters,
   );
@@ -83,4 +86,27 @@ export function finishDemoChronicle(state: GameState, today: string): GameState 
     characters,
   };
   return advanceDays(moved, today);
+}
+
+/** Days of the break "Try a break" starts in the demo. */
+export const DEMO_BREAK_DAYS = 3;
+
+/**
+ * Demo only ("Try a break"): ends the chronicle like `finishDemoChronicle`, with the next one starting in
+ * `DEMO_BREAK_DAYS` days, so the break (countdown, Hero Pairs, closed quests and wheel) can be tried right away.
+ */
+export function breakDemoChronicle(state: GameState, today: string): GameState {
+  return finishDemoChronicle(
+    { ...state, chooseNextStart: true, nextChronicleStart: { after: state.chronicle.id, date: addDays(today, DEMO_BREAK_DAYS) } },
+    today,
+  );
+}
+
+/**
+ * Demo only ("End the break now"): the upcoming chronicle starts today instead, one month long, to check the end of a
+ * break (quests and the wheel open again, the Today card is back). Returns the reason when there's no break.
+ */
+export function endDemoBreak(state: GameState, today: string): GameState | TranslationKey {
+  if (!onBreak(state, today)) return 'chronicle.error.noBreak';
+  return { ...state, chronicle: defaultChronicle(state.chronicle.id, today) };
 }

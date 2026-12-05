@@ -5,15 +5,17 @@ import { formatGold, getLevelFromXp } from '../../utils/calculations';
 import { CharacterName } from '../ui/CharacterName';
 import { LevelBadge } from '../ui/LevelBadge';
 import { PageHeader } from '../ui/PageHeader';
+import { BreakCard } from './BreakCard';
 import { CabinScene } from './CabinScene';
 import { CharacterCard } from './CharacterCard';
 import { ChronicleHeader } from './ChronicleHeader';
 import { TodayCard } from './TodayCard';
 import { WheelOfFortune } from './WheelOfFortune';
+import { CHARACTER_IDS } from '../../constants/characters';
 
-export function DashboardView({ onNavigate }: { onNavigate: (view: AppView) => void }) {
+export function DashboardView({ onNavigate, onOpenRewards }: { onNavigate: (view: AppView) => void; onOpenRewards: () => void }) {
   const { t } = useLanguage();
-  const { state, today, activeCharacter } = useGame();
+  const { state, today, activeCharacter, onBreak } = useGame();
 
   // Party summary for today, e.g. "Today: 3 quests · 120 gold" (the chronicle banner below has the time left).
   const logsToday = state.logs.filter((log) => log.date === today);
@@ -36,13 +38,14 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: AppView) => v
   return (
     <section className="space-y-6">
       <PageHeader title={t('dashboard.title')} subtitle={subtitle} />
-      <TodayCard onNavigate={onNavigate} />
+      {onBreak ? <BreakCard onOpenRewards={onOpenRewards} /> : <TodayCard onNavigate={onNavigate} />}
       <div className="px-panel px-panel-wood p-2">
         <CabinScene className="mx-auto max-w-2xl" labels={{ husband: plate('husband'), wife: plate('wife') }} />
       </div>
-      <ChronicleHeader />
+      {/* During a break the Break card counts down instead (the new chronicle's gold is all zero). */}
+      {!onBreak && <ChronicleHeader />}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {(['husband', 'wife'] as CharacterId[]).map((id) => (
+        {CHARACTER_IDS.map((id) => (
           // On phones your own card comes first.
           <div key={id} className={activeCharacter === id ? 'order-first md:order-none' : ''}>
             <CharacterCard character={state.characters[id]} active={activeCharacter === id} />
