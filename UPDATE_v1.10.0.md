@@ -1,9 +1,9 @@
 # UPDATE v1.10.0 Specification
 
-Minor version, "Christmas Break": a Christmas theme and two Santa-style avatars with a free trial for everyone from 16/12 to 25/12, and an optional break between Chronicles with a countdown and the Sock Match minigame. No balance changes.
+Minor version, "Christmas Break": a Christmas theme and two Santa-style avatars with a free trial for everyone from 16/12 to 25/12, and an optional break between Chronicles with a countdown and the Hero Pairs minigame. No balance changes.
 
 * **Release:** 2026-12-10 (allowed from 2026-12-09, two weeks after v1.9.0 on 2026-11-25). Live before Chronicle 3 ends on 2026-12-25, so a holiday break can be chosen for it, and before the Christmas trial starts on 16/12.
-* **Backward compatible:** the theme and avatars are new ids in the existing lists, and the new data is in new fields: `settings.chooseNextStart`, `settings.nextChronicleStart` (moderator settings), `game.sockMatch` and `game.cosmetics.trialsEquipped`. `householdPatch` writes the two settings as their own paths, like `settings.tasks` and `settings.prizePool`.
+* **Backward compatible:** the theme and avatars are new ids in the existing lists, and the new data is in new fields: `settings.chooseNextStart`, `settings.nextChronicleStart` (moderator settings), `game.heroPairs` and `game.cosmetics.trialsEquipped`. `householdPatch` writes the two settings as their own paths, like `settings.tasks` and `settings.prizePool`.
     * A v1.9 phone wouldn't know about breaks and would still let quests be logged during one. Automatic updates (v1.7.1) move it to v1.10 on its next launch, well before the first break can start (2026-12-26).
 
 ---
@@ -122,20 +122,21 @@ An option to start the next Chronicle later than the day after this one ends, fo
 #### The Break card
 
 * It replaces the Today card on Home: "Chronicle {n} starts in" / "Mùa {n} bắt đầu sau" with a live countdown to local midnight of the start date ("2 days 14:03:22" / "2 ngày 14:03:22").
-* Under it: Sock Match with both players' records and a "Play" button, and "See previous Chronicle results". No daily ticket button here (it's still on the wheel's card); hearts stay on the character cards.
+* Under it: Hero Pairs with both players' records and a "Play" button, and "See previous Chronicle results". No daily ticket button here (it's still on the wheel's card); hearts stay on the character cards.
 * **Text:** "Break time: gold, XP and streaks are paused. Quests and the wheel open on {date}. Play a mini-game while you're waiting!" / "Đang nghỉ giữa Mùa: vàng, EXP và chuỗi được tạm dừng. Nhiệm vụ và vòng quay mở lại vào {date}. Chơi trò chơi nhỏ trong lúc chờ nhé!"
 * The cabin scene stays as it is (no new art needed).
 
-#### Sock Match (Ghép tất): the minigame
+#### Hero Pairs (Ghép cặp anh hùng): the minigame
 
 * **Only during a break,** from the Break card.
-* **Play:** 16 face-down cards (4 × 4) hide 8 pairs of pixel socks (stripes, dots, colors). Flip two: a pair stays face up, two different socks turn back after 0.8 s. Match all 8 to finish.
+* **Play:** 16 face-down cards (4 × 4) hide 8 pairs of heroes: the game's own avatars, unlocked or not, so it also shows off the Chronicle rewards. Flip two: a pair stays face up, two different heroes turn back after 0.8 s. Match all 8 to finish.
+* **Each game picks its 8 heroes** from all 36 avatars (both characters, defaults included; Ranger and Courier count once per character, since their art differs), with 8 different main outfit colours (`mainColour` groups the palette into 9 families: brown, red, white, green, blue, purple, yellow, orange, pink), so pairs differ by more than small details (`heroDeck`).
 * **Score:** a timer and a move count. The end screen shows the time, the moves and your best.
-* **Best times:** `game.sockMatch: Record<CharacterId, { bestMs: number; moves: number; at: number }>`. Saved only when beaten (`saveSockMatchOnState`). Shown for both players on the Break card ("Best: Anh 0:42 · Em 0:38"); a new best plays a short fanfare.
+* **Best times:** `game.heroPairs: Record<CharacterId, { bestMs: number; moves: number; at: number }>`. Saved only when beaten (`saveHeroPairsOnState`). Shown for both players on the Break card ("Best: Anh 0:42 · Em 0:38"); a new best plays a short fanfare.
 * **No rewards:** gold, XP and tickets are frozen during the break, so it's for fun and bragging rights.
 * **Shuffled on the phone** before the game (`Math.random`). Ops never roll dice, and only the finished score is saved.
 * **A card component of its own** (`MatchCard`, pixel card back), built so v1.11.0's reward cards can reuse it; no flip animation with reduced motion; existing chiptune sounds.
-* **New game ("Play again", or closing):** every card turns face down first, and the new socks go on only after the flip (`CARD_FLIP_MS`), so the next game's socks are never seen. Cards can't be tapped meanwhile.
+* **New game ("Play again", or closing):** every card turns face down first, and the new heroes go on only after the flip (`CARD_FLIP_MS`), so the next game's heroes are never seen. Cards can't be tapped meanwhile.
 * **Demo:** Settings → "Try a break" (demo only) puts the demo into a 3-day break; during it, "End the break now" starts the new Chronicle today, to check the way back.
 
 ---
@@ -148,11 +149,11 @@ An option to start the next Chronicle later than the day after this one ends, fo
     * **The option:** off by default, the date range (end + 1 to end + 31), rollover to the picked date, clearing it afterwards, the empty-period skipping after a break, moving the date during a break.
     * **Break days:** worked out from the history, older breaks included.
     * **Frozen:** quests and spins refused on a break day; streaks kept without spending Freezes; no interest, MVP days or Freezes; 0 XP for the daily ticket and the heart; no Lucky Quest.
-    * **Sock Match:** best time saved only when beaten, per player.
-    * **Save and load:** the two settings and `game.sockMatch` (malformed data dropped).
-* **Docs:** AGENT_GUIDE (theme and avatar lists, trials, breaks, Sock Match) and README (themes, breaks).
+    * **Hero Pairs:** best time saved only when beaten, per player.
+    * **Save and load:** the two settings and `game.heroPairs` (malformed data dropped).
+* **Docs:** AGENT_GUIDE (theme and avatar lists, trials, breaks, Hero Pairs) and README (themes, breaks).
 * **Look:** the theme scene and chart colors (validator), and both avatars checked on all five themes, with normal and low graphics.
-* **Release:** CHANGELOG, `package.json` version, a What's New entry in `patchNotes.ts` (EN + VI, short and gamer-friendly), and ROADMAP statuses (Christmas theme, avatars and trial, break between Chronicles and Sock Match → Done (v1.10.0)).
+* **Release:** CHANGELOG, `package.json` version, a What's New entry in `patchNotes.ts` (EN + VI, short and gamer-friendly), and ROADMAP statuses (Christmas theme, avatars and trial, break between Chronicles and Hero Pairs → Done (v1.10.0)).
 * **Release** planned for 2026-12-10 (allowed from 2026-12-09).
 
 ---
@@ -162,4 +163,4 @@ An option to start the next Chronicle later than the day after this one ends, fo
 1. **The last day's late entries:** the Quests tab is closed from the first break day, so quests from the Chronicle's last day can't be logged late the next morning. They must be logged by midnight, and the results are final at rollover.
 2. **Longest break:** 31 days after the end date, so a typo can't pause the game for a year.
 3. **Moving the start date during a break:** moderators can, from tomorrow up to that limit.
-4. **Sock Match:** no rewards (everything is frozen), best times only, and only during a break.
+4. **Hero Pairs:** no rewards (everything is frozen), best times only, and only during a break.

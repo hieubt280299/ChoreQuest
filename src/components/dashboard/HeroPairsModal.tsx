@@ -1,28 +1,28 @@
 import { Clock, Trophy } from 'pixelarticons/react';
 import { useEffect, useRef, useState } from 'react';
-import { SOCK_LETTERS, SOCKS } from '../../assets/sockSprites';
 import { useSfx } from '../../context/AudioContext';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { beatsBest, formatMatchTime, SOCK_MISMATCH_MS, SOCK_PAIRS, sockDeck } from '../../utils/sockMatch';
+import type { TranslationKey } from '../../utils/i18n';
+import { beatsBest, formatMatchTime, HERO_PAIRS, heroDeck, PAIRS_MISMATCH_MS } from '../../utils/heroPairs';
 import { Button } from '../ui/Button';
 import { CharacterName } from '../ui/CharacterName';
 import { Icon } from '../ui/Icon';
 import { CARD_FLIP_MS, MatchCard } from '../ui/MatchCard';
 import { Modal } from '../ui/Modal';
-import { PixelSprite } from '../ui/pixel/PixelSprite';
+import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { CHARACTER_IDS } from '../../constants/characters';
 
-/** Each player's best Sock Match, for the Break card and the game's own header. */
-export function SockMatchBests({ className = '' }: { className?: string }) {
+/** Each player's best Hero Pairs game, for the Break card and the game itself. */
+export function HeroPairsBests({ className = '' }: { className?: string }) {
   const { t } = useLanguage();
   const { state } = useGame();
   return (
     <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-base font-bold ${className}`}>
       <Icon as={Trophy} size={24} className="text-brick-600" />
-      <span className="uppercase">{t('sock.best')}:</span>
+      <span className="uppercase">{t('pairs.best')}:</span>
       {CHARACTER_IDS.map((id) => {
-        const best = state.sockMatch?.[id];
+        const best = state.heroPairs?.[id];
         return (
           <span key={id} className="flex items-baseline gap-1">
             <CharacterName id={id} />
@@ -35,14 +35,16 @@ export function SockMatchBests({ className = '' }: { className?: string }) {
 }
 
 /**
- * Sock Match: flip two cards at a time to find the 8 pairs of socks, against the clock. Played during a break between
- * chronicles, for bragging rights only (no rewards); each player's best time is saved.
+ * Hero Pairs: flip two cards at a time to find the 8 pairs of heroes (the game's own avatars, unlocked or not), against
+ * the clock. Played during a break between chronicles, for bragging rights only (no rewards); each player's best time is
+ * saved.
  */
-export function SockMatchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HeroPairsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useLanguage();
-  const { state, activeCharacter, saveSockMatch } = useGame();
+  const { state, activeCharacter, saveHeroPairs } = useGame();
   const { playClickSFX, playTaskCompleteSFX, playLevelUpSFX } = useSfx();
-  const [deck, setDeck] = useState(() => sockDeck());
+  const [game, setGame] = useState(() => heroDeck());
+  const { heroes, deck } = game;
   const [flipped, setFlipped] = useState<number[]>([]);
   const [matched, setMatched] = useState<Set<number>>(() => new Set());
   const [moves, setMoves] = useState(0);
@@ -50,7 +52,7 @@ export function SockMatchModal({ open, onClose }: { open: boolean; onClose: () =
   const [elapsed, setElapsed] = useState(0);
   const [finish, setFinish] = useState<{ ms: number; moves: number; newBest: boolean } | null>(null);
   const turnBack = useRef<number | undefined>(undefined);
-  // True while the cards turn face down for a new game: the new socks go on only once none can be seen.
+  // True while the cards turn face down for a new game: the new heroes go on only once none can be seen.
   const [shuffling, setShuffling] = useState(false);
 
   /** A new game: every card turns face down first, then the deck is reshuffled (never while a face shows). */
@@ -64,12 +66,12 @@ export function SockMatchModal({ open, onClose }: { open: boolean; onClose: () =
     setElapsed(0);
     setFinish(null);
     if (!anyFaceUp) {
-      setDeck(sockDeck());
+      setGame(heroDeck());
       return;
     }
     setShuffling(true);
     turnBack.current = window.setTimeout(() => {
-      setDeck(sockDeck());
+      setGame(heroDeck());
       setShuffling(false);
     }, CARD_FLIP_MS + 50);
   };
@@ -103,70 +105,71 @@ export function SockMatchModal({ open, onClose }: { open: boolean; onClose: () =
     const [first, second] = open2;
     if (deck[first] !== deck[second]) {
       setFlipped(open2);
-      turnBack.current = window.setTimeout(() => setFlipped([]), SOCK_MISMATCH_MS);
+      turnBack.current = window.setTimeout(() => setFlipped([]), PAIRS_MISMATCH_MS);
       return;
     }
     const found = new Set(matched).add(first).add(second);
     setMatched(found);
     setFlipped([]);
-    if (found.size < SOCK_PAIRS * 2) {
+    if (found.size < HERO_PAIRS * 2) {
       playTaskCompleteSFX();
       return;
     }
     const ms = Date.now() - start;
-    const newBest = beatsBest(state.sockMatch?.[activeCharacter], Math.round(ms), madeMoves);
+    const newBest = beatsBest(state.heroPairs?.[activeCharacter], Math.round(ms), madeMoves);
     setElapsed(ms);
     setFinish({ ms, moves: madeMoves, newBest });
     playLevelUpSFX();
-    saveSockMatch(ms, madeMoves);
+    saveHeroPairs(ms, madeMoves);
   };
 
-  const mine = state.sockMatch?.[activeCharacter];
+  const mine = state.heroPairs?.[activeCharacter];
 
   return (
-    <Modal open={open} onClose={close} title={t('sock.title')}>
+    <Modal open={open} onClose={close} title={t('pairs.title')}>
       <div className="space-y-4">
-        <p className="text-base leading-snug">{t('sock.hint')}</p>
+        <p className="text-base leading-snug">{t('pairs.hint')}</p>
         <div className="flex flex-wrap items-center justify-between gap-3 text-lg font-extrabold">
-          <span className="flex items-center gap-2" role="timer" aria-label={t('sock.time')}>
+          <span className="flex items-center gap-2" role="timer" aria-label={t('pairs.time')}>
             <Icon as={Clock} size={24} className="text-brick-600" />
             {formatMatchTime(elapsed)}
           </span>
           <span>
-            {t('sock.moves')}: {moves}
+            {t('pairs.moves')}: {moves}
           </span>
         </div>
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label={t('sock.title')}>
-          {deck.map((kind, index) => {
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label={t('pairs.title')}>
+          {deck.map((pair, index) => {
             const up = flipped.includes(index) || matched.has(index);
+            const hero = heroes[pair];
             return (
               <MatchCard
                 key={index}
                 faceUp={up}
                 matched={matched.has(index)}
                 disabled={!!finish || shuffling || matched.has(index)}
-                label={up ? t('sock.cardUp', { n: index + 1, kind: SOCK_LETTERS[kind] }) : t('sock.cardDown', { n: index + 1 })}
+                label={up ? t('pairs.cardUp', { n: index + 1, hero: t(`avatar.${hero.avatar}` as TranslationKey) }) : t('pairs.cardDown', { n: index + 1 })}
                 onClick={() => flip(index)}
               >
-                <PixelSprite frames={[SOCKS[kind]]} scale={3} />
+                <CharacterAvatar id={hero.characterId} avatar={hero.avatar} scale={3} framed={false} />
               </MatchCard>
             );
           })}
         </div>
         {finish ? (
           <div className="px-slot space-y-1 p-3 text-center" role="status">
-            <p className="text-xl font-extrabold uppercase text-brick-600">{finish.newBest ? t('sock.newBest') : t('sock.done')}</p>
-            <p className="text-base font-bold">{t('sock.bestOf', { time: formatMatchTime(finish.ms), moves: finish.moves })}</p>
+            <p className="text-xl font-extrabold uppercase text-brick-600">{finish.newBest ? t('pairs.newBest') : t('pairs.done')}</p>
+            <p className="text-base font-bold">{t('pairs.bestOf', { time: formatMatchTime(finish.ms), moves: finish.moves })}</p>
           </div>
         ) : (
           <p className="text-sm font-bold text-wood-600">
-            {t('sock.best')}: {mine ? t('sock.bestOf', { time: formatMatchTime(mine.bestMs), moves: mine.moves }) : t('sock.noBest')}
+            {t('pairs.best')}: {mine ? t('pairs.bestOf', { time: formatMatchTime(mine.bestMs), moves: mine.moves }) : t('pairs.noBest')}
           </p>
         )}
-        <SockMatchBests />
+        <HeroPairsBests />
         <div className="flex gap-3">
           <Button className="flex-1" onClick={newGame} disabled={shuffling}>
-            {t('sock.again')}
+            {t('pairs.again')}
           </Button>
           <Button className="flex-1" variant="secondary" onClick={close}>
             {t('common.close')}

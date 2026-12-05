@@ -33,7 +33,7 @@ export const PATCH_NOTES: VersionConfig[] = [
           'Free Christmas look: wear the new theme and outfits from 16/12 to 25/12!',
           'Christmas music from 16/12 to 25/12: Jingle Bells and We Wish You a Merry Christmas, 8-bit style!',
           'Holiday break: moderators can start the next Chronicle later. Gold, XP and streaks wait for you.',
-          'New mini-game Sock Match: find 8 pairs of socks during a break. Beat your partner’s record!',
+          'New mini-game Hero Pairs: match 8 pairs of heroes during a break. Beat your partner’s record!',
         ],
         vi: [
           'Giao diện mới: Đêm Giáng Sinh. Tuyết rơi, đèn nháy và căn nhà gỗ ấm cúng.',
@@ -42,8 +42,12 @@ export const PATCH_NOTES: VersionConfig[] = [
           'Diện đồ Giáng Sinh miễn phí: mặc giao diện và trang phục mới từ 16/12 đến 25/12!',
           'Nhạc Giáng Sinh từ 16/12 đến 25/12: Jingle Bells và We Wish You a Merry Christmas phong cách 8-bit!',
           'Nghỉ lễ: người quản lý có thể cho Mùa sau bắt đầu muộn hơn. Vàng, EXP và chuỗi được giữ nguyên.',
-          'Trò chơi mới Ghép tất: tìm 8 đôi tất trong lúc nghỉ. Phá kỷ lục của người ấy nhé!',
+          'Trò chơi mới Ghép cặp anh hùng: ghép 8 cặp anh hùng trong lúc nghỉ. Phá kỷ lục của người ấy nhé!',
         ],
+      },
+      fixes: {
+        en: ['Fixed the Wheel of Fortune sometimes showing without its colours on phones.'],
+        vi: ['Đã sửa lỗi Vòng quay may mắn đôi khi bị mất màu nền trên điện thoại.'],
       },
     },
   },

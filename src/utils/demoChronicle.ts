@@ -93,7 +93,7 @@ export const DEMO_BREAK_DAYS = 3;
 
 /**
  * Demo only ("Try a break"): ends the chronicle like `finishDemoChronicle`, with the next one starting in
- * `DEMO_BREAK_DAYS` days, so the break (countdown, Sock Match, closed quests and wheel) can be tried right away.
+ * `DEMO_BREAK_DAYS` days, so the break (countdown, Hero Pairs, closed quests and wheel) can be tried right away.
  */
 export function breakDemoChronicle(state: GameState, today: string): GameState {
   return finishDemoChronicle(

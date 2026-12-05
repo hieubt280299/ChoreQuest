@@ -54,7 +54,7 @@ import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
 import { breakDemoChronicle, endDemoBreak, finishDemoChronicle } from '../utils/demoChronicle';
 import { moveBreakStartOnState, onBreak, setNextStartOnState, streakFreezes } from '../utils/chronicleBreak';
-import { saveSockMatchOnState } from '../utils/sockMatch';
+import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
 import { luckyBase, luckyQuestId } from '../utils/lucky';
 import { buildStreakIndex, currentStreak, streakIfCompletedOn, type StreakIndex } from '../utils/streaks';
@@ -183,8 +183,8 @@ interface GameContextValue {
   setNextChronicleStart: (enabled: boolean, date?: string) => ActionResult;
   /** Moderator, during a break: move the upcoming chronicle's start date. */
   moveBreakStart: (date: string) => ActionResult;
-  /** Saves a finished Sock Match as this player's best, if it beats it. */
-  saveSockMatch: (ms: number, moves: number) => ActionResult;
+  /** Saves a finished Hero Pairs as this player's best, if it beats it. */
+  saveHeroPairs: (ms: number, moves: number) => ActionResult;
   unlockSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   upgradeSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   isTaskDoneToday: (taskId: string) => boolean;
@@ -833,10 +833,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
           const next = moveBreakStartOnState(current, date, localDateKey());
           return typeof next === 'string' ? fail(next) : next;
         }),
-      saveSockMatch: (ms, moves) => {
+      saveHeroPairs: (ms, moves) => {
         if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');
         const now = Date.now();
-        return done(commit({ id: newOpId(), update: (current) => saveSockMatchOnState(current, myCharacter, ms, moves, now) }).result);
+        return done(commit({ id: newOpId(), update: (current) => saveHeroPairsOnState(current, myCharacter, ms, moves, now) }).result);
       },
       setPrizePool: (amount) =>
         withSettings((current) => ({ ...current, prizePool: Math.max(0, Math.round(Number.isFinite(amount) ? amount : 0)) })),

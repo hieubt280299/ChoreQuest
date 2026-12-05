@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 export const CARD_FLIP_MS = 200;
 
 /**
- * A pixel card that flips between a face-down back and its face (Sock Match; built so other card games can reuse it).
+ * A pixel card that flips between a face-down back and its face (Hero Pairs; built so other card games can reuse it).
  * The flip is a short 3D turn, off with reduced motion.
  */
 export function MatchCard({
@@ -19,7 +19,7 @@ export function MatchCard({
   /** Found its pair: stays face up, dimmed a little. */
   matched?: boolean;
   disabled?: boolean;
-  /** Screen-reader name (what is visible: "Card 3, face down" / "Card 3: sock C"). */
+  /** Screen-reader name (what is visible: "Card 3, face down" / "Card 3: Toymaker"). */
   label: string;
   onClick: () => void;
   children: ReactNode;

@@ -30,7 +30,7 @@ The break between Chronicles ships first, so it can be used when Chronicle 3 end
 Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md).
 
 1. **Christmas theme and avatars** (M): free for both players from 16/12 to 25/12 (a trial), then in Chronicle 3's rewards from 2026-12-26
-2. **Break between Chronicles** (M): an optional later start date for the next Chronicle, with a countdown and the **Sock Match** minigame
+2. **Break between Chronicles** (M): an optional later start date for the next Chronicle, with a countdown and the **Hero Pairs** minigame
 
 ### 📋 Planned: v1.11.0 "Boss Raid": 2026-12-26 (minor; earliest allowed 2026-12-24)
 
@@ -141,7 +141,7 @@ Kept apart from v2.0.0 because spending gold changes what gold means for the pay
 | --- | --- | --- | --- |
 | **Streak Freezes** | S | Done (v1.8.0) | 3 per Chronicle each, used by themselves on a day with nothing done if a 3+ day streak would break. |
 | **Streak Shield** | S | Planned (v1.11.0) | An active Streak Freeze from the boss reward cards: use it on a busy day, and every streak of 3+ days you don't finish that day is kept. |
-| **Break between Chronicles** | M | Done (v1.10.0) | An option to start the next Chronicle later. During the break gold, XP and streaks are frozen, the Quests tab and the Wheel close, a countdown shows the start, and the Sock Match minigame passes the time. |
+| **Break between Chronicles** | M | Done (v1.10.0) | An option to start the next Chronicle later. During the break gold, XP and streaks are frozen, the Quests tab and the Wheel close, a countdown shows the start, and the Hero Pairs minigame passes the time. |
 | **Rest days** | S | Idea | Pause everything during illness or travel, for longer than freezes cover. Losing a 20-day streak to a fever makes people quit. |
 | **Balance meter** | S | Idea | A gentle weekly view of who did what ("Tuần này anh nấu nhiều hơn"), so an imbalance can be talked about without blame. |
 | **Reminders** | L | Done (v1.8.0) | Notifications at 9 PM on a day with no quests, on Day 1 of a Chronicle and for hearts, sent by free Vercel functions. iPhones need the Home Screen app. |

@@ -15,7 +15,7 @@ import { nextTicket, secureRandom } from '../../utils/wheel';
 import { prefersReducedMotion, useQuality } from '../../hooks/useQuality';
 import { setWheelBusy } from '../../hooks/useWheelBusy';
 import { useTheme } from '../../hooks/useTheme';
-import { FACE_SIZE, paintWheelFace, SLICES, sliceAt, WHEEL_SKINS, wheelSkinFor, type WheelSkinId } from '../../utils/wheelFace';
+import { SLICES, sliceAt, WHEEL_SKINS, wheelFaceUrl, wheelSkinFor, type WheelSkinId } from '../../utils/wheelFace';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
@@ -36,17 +36,21 @@ const SPIN_MIN_SECONDS = 5;
 const SPIN_MAX_SECONDS = 10;
 
 /**
- * The wheel face, painted on a 72x72 canvas (`paintWheelFace`) and scaled up with crisp pixels, in the skin that goes
- * with the player's theme. Memoized: state changes (tickets, jackpot, spin progress) never redraw it.
+ * The wheel face: a 72x72 pixel image (`wheelFaceUrl`) scaled up with crisp pixels, in the skin that goes with the
+ * player's theme. An <img>, not a <canvas>: phones may drop a canvas's pixels and never repaint them, leaving a blank
+ * wheel. Memoized: state changes (tickets, jackpot, spin progress) never touch it.
  */
 const WheelFace = memo(function WheelFace({ skin }: { skin: WheelSkinId }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d');
-    if (!ctx) return;
-    ctx.putImageData(new ImageData(paintWheelFace(skin), FACE_SIZE, FACE_SIZE), 0, 0);
-  }, [skin]);
-  return <canvas ref={ref} width={FACE_SIZE} height={FACE_SIZE} className="absolute inset-0 h-full w-full [image-rendering:pixelated]" aria-hidden />;
+  return (
+    <img
+      src={wheelFaceUrl(skin)}
+      alt=""
+      aria-hidden
+      draggable={false}
+      decoding="sync"
+      className="pointer-events-none absolute inset-0 h-full w-full select-none [image-rendering:pixelated]"
+    />
+  );
 });
 
 function SliceLabel({ prize }: { prize: WheelPrize }) {
@@ -417,9 +421,11 @@ export function WheelOfFortune() {
         </svg>
         {/* Rotation runs on its own GPU layer inside a round clip, so neither the spin nor the rotated square's
             corners ever affect the page layout. */}
-        <div className="absolute inset-0 overflow-hidden rounded-full">
+        {/* No rounded clip or backface-visibility here: on some phones a rotating layer inside a rounded clip (or with
+            backface-visibility) flickers or vanishes. The face image is already round, so a square clip looks the same. */}
+        <div className="absolute inset-0 overflow-hidden">
         <motion.div
-          className="absolute inset-0 will-change-transform [backface-visibility:hidden]"
+          className="absolute inset-0 will-change-transform"
           animate={{ rotate: rotation }}
           transition={{ duration: still ? 0.01 : quality === 'low' ? 2 : duration, ease: [0.12, 0.75, 0.2, 1] }}
           onUpdate={(latest) => {

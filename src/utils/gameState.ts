@@ -34,7 +34,7 @@ import type {
   Heart,
   HouseholdDoc,
   NextChronicleStart,
-  SockMatchBest,
+  HeroPairsBest,
   StreakFreeze,
   Task,
   TaskLog,
@@ -202,12 +202,12 @@ function parseNextStart(raw: unknown): NextChronicleStart | undefined {
   return { after: value.after, date: value.date };
 }
 
-/** Each player's best Sock Match, keeping only well-formed entries. */
-function parseSockMatch(raw: unknown): GameState['sockMatch'] {
+/** Each player's best Hero Pairs, keeping only well-formed entries. */
+function parseHeroPairs(raw: unknown): GameState['heroPairs'] {
   if (!raw || typeof raw !== 'object') return undefined;
-  const best: Partial<Record<CharacterId, SockMatchBest>> = {};
+  const best: Partial<Record<CharacterId, HeroPairsBest>> = {};
   for (const id of CHARACTER_IDS) {
-    const entry = (raw as Record<string, Partial<SockMatchBest> | undefined>)[id];
+    const entry = (raw as Record<string, Partial<HeroPairsBest> | undefined>)[id];
     if (entry && isCount(entry.bestMs) && entry.bestMs! > 0 && isCount(entry.moves) && isCount(entry.at)) {
       best[id] = { bestMs: entry.bestMs!, moves: entry.moves!, at: entry.at! };
     }
@@ -376,7 +376,7 @@ export function parseGameState(raw: unknown, today = localDateKey(), advance = t
     ...parseXpRescale(data.xpRescale),
     ...(data.chooseNextStart === true ? { chooseNextStart: true } : data.chooseNextStart === false ? { chooseNextStart: false } : {}),
     ...(parseNextStart(data.nextChronicleStart) ? { nextChronicleStart: parseNextStart(data.nextChronicleStart) } : {}),
-    ...(parseSockMatch(data.sockMatch) ? { sockMatch: parseSockMatch(data.sockMatch) } : {}),
+    ...(parseHeroPairs(data.heroPairs) ? { heroPairs: parseHeroPairs(data.heroPairs) } : {}),
   };
   return advance ? advanceDays(state, today) : state;
 }
@@ -642,7 +642,7 @@ export function toHouseholdSections(state: GameState): HouseholdSections {
       ...(state.freezesSettledOn ? { freezesSettledOn: state.freezesSettledOn } : {}),
       ...(state.skillsRefundedIn ? { skillsRefundedIn: state.skillsRefundedIn } : {}),
       ...(state.xpRescale ? { xpRescale: state.xpRescale } : {}),
-      ...(state.sockMatch ? { sockMatch: state.sockMatch } : {}),
+      ...(state.heroPairs ? { heroPairs: state.heroPairs } : {}),
     },
   };
 }

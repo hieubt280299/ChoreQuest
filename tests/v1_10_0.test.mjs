@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import * as m from './.build/logic.mjs';
 
 // v1.10.0 "Christmas Break": the Christmas Eve theme and Santa-style avatars, their trial (16-25/12), breaks between
-// chronicles and Sock Match. Named v1_10_0, not v1100: `npm test -- v110` matches by substring.
+// chronicles and Hero Pairs. Named v1_10_0, not v1100: `npm test -- v110` matches by substring.
 let passed = 0;
 const check = (label, fn) => { fn(); passed += 1; console.log('ok -', label); };
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -69,6 +70,27 @@ check('the Christmas Eve theme comes with a Christmas wheel: candy-cane rim, sno
   const { slices } = m.WHEEL_SKINS.christmas;
   assert.equal(new Set(Object.values(slices).map((slice) => slice.fill)).size, 5);
   assert.equal(slices.normal.text, 'text-parchment-50');
+});
+
+check('the wheel face is an image (never a canvas a phone can blank): a valid PNG of exactly the painted pixels', () => {
+  for (const skin of ['classic', 'christmas']) {
+    const url = m.wheelFaceUrl(skin);
+    assert.ok(url.startsWith('data:image/png;base64,'));
+    assert.equal(m.wheelFaceUrl(skin), url, 'built once per skin');
+    const png = Buffer.from(url.split(',')[1], 'base64');
+    assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    assert.equal(png.readUInt32BE(16), m.FACE_SIZE);
+    assert.equal(png.readUInt32BE(20), m.FACE_SIZE);
+    // IDAT: inflate (zlib checks the checksum) and drop each row's filter byte.
+    const idatAt = png.indexOf('IDAT');
+    const raw = inflateSync(png.subarray(idatAt + 4, idatAt + 4 + png.readUInt32BE(idatAt - 4)));
+    const stride = m.FACE_SIZE * 4;
+    const pixels = Buffer.concat(Array.from({ length: m.FACE_SIZE }, (_, y) => raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))));
+    assert.ok(pixels.equals(Buffer.from(m.paintWheelFace(skin))), skin);
+  }
+  const wheel = source('src/components/dashboard/WheelOfFortune.tsx');
+  assert.doesNotMatch(wheel, /getContext\(/, 'no canvas drawing');
+  assert.doesNotMatch(wheel, /\[backface-visibility/, 'no backface-visibility class on the spinning layer');
 });
 
 // --- Christmas trial ---------------------------------------------------------------------
@@ -288,21 +310,21 @@ check('during a break the daily ticket and a heart give no XP (the ticket still 
   assert.ok(m.claimDailyTicketOnState(rolled, 'wife', '2026-12-29', 1).characters.wife.xp > rolled.characters.wife.xp);
 });
 
-check('break settings and Sock Match bests are saved and loaded', () => {
+check('break settings and Hero Pairs bests are saved and loaded', () => {
   const picked = m.setNextStartOnState(chronicle1(), true, '2026-12-29');
-  const played = m.saveSockMatchOnState(picked, 'wife', 41_234, 11, 5);
+  const played = m.saveHeroPairsOnState(picked, 'wife', 41_234, 11, 5);
   const patch = m.householdPatch(chronicle1(), played);
-  assert.ok('settings.chooseNextStart' in patch && 'settings.nextChronicleStart' in patch && 'game.sockMatch' in patch);
+  assert.ok('settings.chooseNextStart' in patch && 'settings.nextChronicleStart' in patch && 'game.heroPairs' in patch);
   const doc = JSON.parse(JSON.stringify(m.toHouseholdSections(played)));
   assert.equal(doc.settings.chooseNextStart, true);
   const back = m.fromHouseholdDoc(doc, '2026-12-10', false);
   assert.equal(back.chooseNextStart, true);
   assert.deepEqual(back.nextChronicleStart, { after: 1, date: '2026-12-29' });
-  assert.deepEqual(back.sockMatch, { wife: { bestMs: 41_234, moves: 11, at: 5 } });
+  assert.deepEqual(back.heroPairs, { wife: { bestMs: 41_234, moves: 11, at: 5 } });
   // Malformed data is dropped.
-  const bad = m.fromHouseholdDoc({ ...doc, settings: { ...doc.settings, nextChronicleStart: { after: 'x', date: 'soon' } }, game: { ...doc.game, sockMatch: { wife: { bestMs: -1 } } } }, '2026-12-10', false);
+  const bad = m.fromHouseholdDoc({ ...doc, settings: { ...doc.settings, nextChronicleStart: { after: 'x', date: 'soon' } }, game: { ...doc.game, heroPairs: { wife: { bestMs: -1 } } } }, '2026-12-10', false);
   assert.equal(bad.nextChronicleStart, undefined);
-  assert.equal(bad.sockMatch, undefined);
+  assert.equal(bad.heroPairs, undefined);
 });
 
 check('demo: "Try a break" starts a 3-day break, "End the break now" starts the new chronicle today', () => {
@@ -318,27 +340,37 @@ check('demo: "Try a break" starts a 3-day break, "End the break now" starts the 
   assert.equal(m.endDemoBreak(ended, today), 'chronicle.error.noBreak');
 });
 
-// --- Sock Match ------------------------------------------------------------------------------
-check('Sock Match: a deck holds each of the 8 socks twice', () => {
-  let seed = 7;
-  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const deck = m.sockDeck(random);
-  assert.equal(deck.length, 16);
-  for (let kind = 0; kind < 8; kind += 1) assert.equal(deck.filter((item) => item === kind).length, 2);
-  assert.equal(m.SOCKS.length, 8);
-  assert.equal(m.SOCK_LETTERS.length, 8);
-  assert.equal(new Set(m.SOCKS.map((rows) => rows.join())).size, 8, 'all eight look different');
+// --- Hero Pairs ------------------------------------------------------------------------------
+check('Hero Pairs: 8 heroes from all 36 avatars, each card twice, with different main colours', () => {
+  assert.equal(m.PAIRS_HEROES.length, m.AVATARS.husband.length + m.AVATARS.wife.length);
+  for (let seed = 1; seed <= 50; seed += 1) {
+    let value = seed;
+    const random = () => ((value = (value * 16807) % 2147483647) / 2147483647);
+    const { heroes, deck } = m.heroDeck(random);
+    assert.equal(heroes.length, 8);
+    assert.equal(new Set(heroes.map((hero) => `${hero.characterId}:${hero.avatar}`)).size, 8, 'no hero twice');
+    assert.equal(new Set(heroes.map(m.mainColour)).size, 8, 'told apart by colour');
+    assert.equal(deck.length, 16);
+    for (let pair = 0; pair < 8; pair += 1) assert.equal(deck.filter((item) => item === pair).length, 2);
+  }
+  // Ranger and Courier exist for both characters, with different art: they're different heroes.
+  assert.ok(m.PAIRS_HEROES.some((hero) => hero.characterId === 'husband' && hero.avatar === 'ranger'));
+  assert.ok(m.PAIRS_HEROES.some((hero) => hero.characterId === 'wife' && hero.avatar === 'ranger'));
+  assert.ok(['red', 'white'].includes(m.mainColour({ characterId: 'husband', avatar: 'toymaker' })), 'Santa: red or white');
+  // Shades are grouped: every hero's main colour is a family, never a single palette shade.
+  const families = ['brown', 'red', 'white', 'green', 'blue', 'purple', 'yellow', 'orange', 'pink'];
+  for (const hero of m.PAIRS_HEROES) assert.ok(families.includes(m.mainColour(hero)), `${hero.characterId}:${hero.avatar}`);
 });
 
-check('Sock Match: only a better game is saved (faster, or as fast in fewer moves)', () => {
+check('Hero Pairs: only a better game is saved (faster, or as fast in fewer moves)', () => {
   const state = m.createInitialState('2026-12-10');
-  const first = m.saveSockMatchOnState(state, 'husband', 60_000, 14, 1);
-  assert.deepEqual(first.sockMatch.husband, { bestMs: 60_000, moves: 14, at: 1 });
-  assert.equal(m.saveSockMatchOnState(first, 'husband', 61_000, 9, 2), first, 'slower');
-  assert.equal(m.saveSockMatchOnState(first, 'husband', 60_000, 14, 2), first, 'not better');
-  assert.equal(m.saveSockMatchOnState(first, 'husband', 60_000, 12, 3).sockMatch.husband.moves, 12, 'as fast, fewer moves');
-  assert.equal(m.saveSockMatchOnState(first, 'husband', 30_000, 7, 4), first, 'fewer moves than pairs is impossible');
-  assert.equal(m.saveSockMatchOnState(first, 'wife', 90_000, 10, 4).sockMatch.husband.bestMs, 60_000, 'each player their own');
+  const first = m.saveHeroPairsOnState(state, 'husband', 60_000, 14, 1);
+  assert.deepEqual(first.heroPairs.husband, { bestMs: 60_000, moves: 14, at: 1 });
+  assert.equal(m.saveHeroPairsOnState(first, 'husband', 61_000, 9, 2), first, 'slower');
+  assert.equal(m.saveHeroPairsOnState(first, 'husband', 60_000, 14, 2), first, 'not better');
+  assert.equal(m.saveHeroPairsOnState(first, 'husband', 60_000, 12, 3).heroPairs.husband.moves, 12, 'as fast, fewer moves');
+  assert.equal(m.saveHeroPairsOnState(first, 'husband', 30_000, 7, 4), first, 'fewer moves than pairs is impossible');
+  assert.equal(m.saveHeroPairsOnState(first, 'wife', 90_000, 10, 4).heroPairs.husband.bestMs, 60_000, 'each player their own');
   assert.equal(m.formatMatchTime(42_900), '0:42');
   assert.equal(m.formatMatchTime(65_000), '1:05');
 });
@@ -368,13 +400,13 @@ check('no quest reminders during a break; the new chronicle is announced on its 
 });
 
 check('the break and the trial are written up in both languages', () => {
-  for (const key of ['break.title', 'break.hint', 'break.error.closed', 'chronicle.chooseNext', 'sock.title', 'trial.badge', 'trial.christmas.banner', 'trial.christmas.over']) {
+  for (const key of ['break.title', 'break.hint', 'break.error.closed', 'chronicle.chooseNext', 'pairs.title', 'trial.badge', 'trial.christmas.banner', 'trial.christmas.over']) {
     assert.ok(m.translations.en[key] && m.translations.vi[key], key);
   }
   assert.match(source('UPDATE_v1.10.0.md'), /Christmas Trial \(16–25\/12\)/);
   // Reviewed wording (v1.10.0): the Break card invites a mini-game, buttons say just enough.
   assert.match(m.translations.en['break.hint'], /Play a mini-game while you're waiting/);
-  assert.equal(m.translations.en['sock.play'], 'Play');
+  assert.equal(m.translations.en['pairs.play'], 'Play');
   assert.equal(m.translations.en['break.previousResults'], 'See previous Chronicle results');
   assert.equal(m.translations.vi['break.previousResults'], 'Xem kết quả Mùa trước');
   assert.equal(m.translations.en['break.ticket'], undefined, 'no ticket button on the Break card');

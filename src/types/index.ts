@@ -442,8 +442,8 @@ export interface GameState {
   chooseNextStart?: boolean;
   /** The start date picked for the chronicle after `after` (a break between them), used when `chooseNextStart` is on. */
   nextChronicleStart?: NextChronicleStart;
-  /** Each player's best Sock Match game (the minigame played during a break). */
-  sockMatch?: Partial<Record<CharacterId, SockMatchBest>>;
+  /** Each player's best Hero Pairs game (the minigame played during a break). */
+  heroPairs?: Partial<Record<CharacterId, HeroPairsBest>>;
 }
 
 /**
@@ -455,8 +455,8 @@ export interface NextChronicleStart {
   date: string;
 }
 
-/** A player's best Sock Match: the fastest finish, its moves and when it was played. */
-export interface SockMatchBest {
+/** A player's best Hero Pairs: the fastest finish, its moves and when it was played. */
+export interface HeroPairsBest {
   bestMs: number;
   moves: number;
   at: number;
@@ -532,6 +532,6 @@ export interface HouseholdDoc {
     freezesSettledOn?: string;
     skillsRefundedIn?: string;
     xpRescale?: XpRescale;
-    sockMatch?: Partial<Record<CharacterId, SockMatchBest>>;
+    heroPairs?: Partial<Record<CharacterId, HeroPairsBest>>;
   };
 }

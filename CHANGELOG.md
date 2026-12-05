@@ -21,10 +21,10 @@ Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md)
   - Saved as `settings.chooseNextStart` and `settings.nextChronicleStart: { after, date }`, keyed by the Chronicle it follows instead of cleared after use: only moderators may change settings, and either player may save the rollover. The date must be 1 to 31 days after the end (`nextStartRange`); otherwise the next Chronicle starts the day after.
   - Rollover (`applyChronicleRollover`) starts the next Chronicle on the picked date; periods nobody played in are skipped after it. During the break a moderator can move the start (from tomorrow, `moveBreakStartOnState`); the option itself is hidden and refused then (`chronicle.error.duringBreak`), so a start is only ever set one Chronicle ahead.
   - Break days are worked out from the Chronicle and its history (`breakRanges`, consecutive ids only), never stored.
-  - **During a break:** quests (Quests tab greyed, `QuestsClosed`), spins and late entries are refused (`break.error.closed`); streaks are kept as if frozen without spending a Streak Freeze (`streakFreezes` adds break days when building streaks); no Gold Interest, MVP days or Freezes; the daily ticket and hearts still give tickets but no XP. Home shows a Break card (`BreakCard`) with a live countdown, Sock Match ("Play") and "See previous Chronicle results"; the Chronicle banner is hidden and the wheel says when it opens.
+  - **During a break:** quests (Quests tab greyed, `QuestsClosed`), spins and late entries are refused (`break.error.closed`); streaks are kept as if frozen without spending a Streak Freeze (`streakFreezes` adds break days when building streaks); no Gold Interest, MVP days or Freezes; the daily ticket and hearts still give tickets but no XP. Home shows a Break card (`BreakCard`) with a live countdown, Hero Pairs ("Play") and "See previous Chronicle results"; the Chronicle banner is hidden and the wheel says when it opens.
   - Notifications: no 9 PM quest reminder on break days, and the new-Chronicle morning reminder comes on the picked start (`nextChronicleStart`, `onBreakOn` in `api/_lib/reminders.ts`).
   - Demo: Settings → "Try a break" (`breakDemoChronicle`, a 3-day break), then "End the break now" (`endDemoBreak`, the new Chronicle starts today).
-- **Sock Match** (`SockMatchModal`, `utils/sockMatch.ts`): a memory game during a break, 16 cards hiding 8 pairs of pixel socks (`assets/sockSprites.ts`), against the clock. Each player's best (fastest, then fewest moves) is saved in `game.sockMatch` and shown on the Break card. No rewards. Cards use a reusable `MatchCard` (no flip animation with reduced motion). A new game turns every card face down before the socks change (`CARD_FLIP_MS`), so the next game's socks never show.
+- **Hero Pairs** (_Ghép cặp anh hùng_; `HeroPairsModal`, `utils/heroPairs.ts`): a memory game during a break, 16 cards hiding 8 pairs of heroes, the game's own avatars (unlocked or not), against the clock. Each game picks 8 of the 36 avatars with different main outfit colours (`heroDeck`, `mainColour`), so no new art is needed. Each player's best (fastest, then fewest moves) is saved in `game.heroPairs` and shown on the Break card. No rewards. Cards use a reusable `MatchCard` (no flip animation with reduced motion). A new game turns every card face down before the heroes change (`CARD_FLIP_MS`), so the next game's heroes never show.
 
 ### Changed
 
@@ -38,6 +38,10 @@ Spec: [UPDATE_v1.10.0.md](UPDATE_v1.10.0.md)
   - `@types/node` is a declared devDependency (the API's type-check needed it but only got it through other packages).
   - `npm audit fix`: `websocket-driver` 0.8.3 (the only critical advisory; it never reached the browser), plus `fast-xml-parser` and `gaxios` within range. 19 advisories remain that need major Firebase upgrades.
   - Security headers on every response (`vercel.json`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` (Firebase sign-in uses an iframe on our own domain) and a `Permissions-Policy` turning off camera, microphone, location and payment.
+
+### Fixed
+
+- **Wheel of Fortune face sometimes blank on phones** (only the numbers showed, the wheel still spun): the face was painted once on a `<canvas>`, whose pixels mobile browsers may drop (memory pressure, the app in the background) without repainting. It's now an `<img>`: the face is encoded once per skin as a small PNG data URL (`wheelFaceUrl`, `encodePng` in `utils/wheelFace.ts`, about 21 KB, cached). The spinning layer also lost its rounded clip and `backface-visibility`, which make rotating layers flicker or vanish on some phones (the image is already round).
 
 ## [1.9.0] - 2026-11-25
 

@@ -7,7 +7,7 @@ import { ChronicleSummaryModal } from '../chronicle/ChronicleSummaryModal';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Icon } from '../ui/Icon';
-import { SockMatchBests, SockMatchModal } from './SockMatchModal';
+import { HeroPairsBests, HeroPairsModal } from './HeroPairsModal';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -20,15 +20,15 @@ function countdown(ms: number): { days: number; clock: string } {
 }
 
 /**
- * Home during a break between chronicles, in place of the Today card: a live countdown to the next chronicle, Sock
- * Match with both players' best times, and the last chronicle's results. (The daily ticket stays on the wheel's card.)
+ * Home during a break between chronicles, in place of the Today card: a live countdown to the next chronicle, Hero
+ * Pairs with both players' best times, and the last chronicle's results. (The daily ticket stays on the wheel's card.)
  */
 export function BreakCard({ onOpenRewards }: { onOpenRewards: () => void }) {
   const { t, locale } = useLanguage();
   const { state, activeCharacter, canActAs } = useGame();
   const { chronicle } = state;
   const [now, setNow] = useState(Date.now);
-  const [sockOpen, setSockOpen] = useState(false);
+  const [pairsOpen, setPairsOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
 
   useEffect(() => {
@@ -54,10 +54,10 @@ export function BreakCard({ onOpenRewards }: { onOpenRewards: () => void }) {
       <p className="text-base leading-snug">{t('break.hint', { date: formatDay(chronicle.startDate, locale, false) })}</p>
 
       <div className="px-slot space-y-3 p-3">
-        <SockMatchBests />
-        <Button className="w-full" onClick={() => setSockOpen(true)} disabled={!canActAs(activeCharacter)}>
+        <HeroPairsBests />
+        <Button className="w-full" onClick={() => setPairsOpen(true)} disabled={!canActAs(activeCharacter)}>
           <Icon as={Gamepad} size={24} />
-          {t('sock.play')}
+          {t('pairs.play')}
         </Button>
       </div>
 
@@ -68,7 +68,7 @@ export function BreakCard({ onOpenRewards }: { onOpenRewards: () => void }) {
         </Button>
       )}
 
-      <SockMatchModal open={sockOpen} onClose={() => setSockOpen(false)} />
+      <HeroPairsModal open={pairsOpen} onClose={() => setPairsOpen(false)} />
       <ChronicleSummaryModal
         result={resultsOpen ? last : null}
         onClose={() => setResultsOpen(false)}
