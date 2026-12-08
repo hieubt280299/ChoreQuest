@@ -167,7 +167,9 @@ export function encodePng(rgba: Uint8ClampedArray | Uint8Array, width: number, h
   for (let offset = 0; offset < raw.length || offset === 0; offset += 0xffff) {
     const block = raw.subarray(offset, offset + 0xffff);
     const last = offset + 0xffff >= raw.length ? 1 : 0;
-    zlib.push(last, block.length & 0xff, block.length >>> 8, ~block.length & 0xff, (~block.length >>> 8) & 0xff, ...block);
+    zlib.push(last, block.length & 0xff, block.length >>> 8, ~block.length & 0xff, (~block.length >>> 8) & 0xff);
+    // A loop, not `push(...block)`: a full block is 65535 arguments, past Safari's limit for one call.
+    for (const byte of block) zlib.push(byte);
   }
   zlib.push(...u32(adler32(raw)));
   const header = new Uint8Array([...u32(width), ...u32(height), 8, 6, 0, 0, 0]);

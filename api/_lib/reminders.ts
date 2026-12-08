@@ -105,7 +105,8 @@ export function nextChronicleStart(household: Pick<HouseholdData, 'chronicle' | 
   const { chronicle, settings } = household;
   const dayAfter = addDays(chronicle.endDate, 1);
   const picked = settings?.chooseNextStart ? settings.nextChronicleStart : undefined;
-  if (!picked || picked.after !== chronicle.id || typeof picked.date !== 'string') return dayAfter;
+  // The same check as the app (`isDateKey`): a malformed date is ignored there, so it must be here too.
+  if (!picked || picked.after !== chronicle.id || typeof picked.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(picked.date)) return dayAfter;
   return picked.date >= dayAfter && picked.date <= addDays(chronicle.endDate, MAX_BREAK_DAYS) ? picked.date : dayAfter;
 }
 

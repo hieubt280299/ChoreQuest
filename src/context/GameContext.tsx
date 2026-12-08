@@ -27,7 +27,6 @@ import {
   addDays,
   computeRewardBreakdown,
   lateRewardBreakdown,
-  endOfDayMs,
   getLevelFromXp,
   grantRewards,
   isDateKey,
@@ -53,7 +52,7 @@ import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
 import { breakDemoChronicle, endDemoBreak, finishDemoChronicle } from '../utils/demoChronicle';
-import { moveBreakStartOnState, onBreak, setNextStartOnState, streakFreezes } from '../utils/chronicleBreak';
+import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState, streakFreezes } from '../utils/chronicleBreak';
 import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
 import { luckyBase, luckyQuestId } from '../utils/lucky';
@@ -840,6 +839,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       saveHeroPairs: (ms, moves) => {
         if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');
         const now = Date.now();
+        // Not a record: nothing to save, so no write.
+        if (saveHeroPairsOnState(stateRef.current, myCharacter, ms, moves, now) === stateRef.current) return OK;
         return done(commit({ id: newOpId(), update: (current) => saveHeroPairsOnState(current, myCharacter, ms, moves, now) }).result);
       },
       setPrizePool: (amount) =>
@@ -849,7 +850,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           if (!isDateKey(date) || date < localDateKey() || date < current.chronicle.startDate) {
             return fail('chronicle.error.endDate');
           }
-          return { ...current, chronicle: { ...current.chronicle, endDate: date, endsAtMs: endOfDayMs(date) } };
+          return setEndDateOnState(current, date);
         }),
       unlockSkill: (characterId, skillId) =>
         changeSkill(characterId, (current) => {

@@ -93,6 +93,20 @@ check('the wheel face is an image (never a canvas a phone can blank): a valid PN
   assert.doesNotMatch(wheel, /\[backface-visibility/, 'no backface-visibility class on the spinning layer');
 });
 
+check('the PNG encoder handles images bigger than one deflate block (no 65535-argument call, which Safari refuses)', () => {
+  const [width, height] = [160, 120];
+  const rgba = new Uint8Array(width * height * 4).map((_, i) => (i * 7) & 0xff);
+  const png = Buffer.from(m.encodePng(rgba, width, height));
+  const idatAt = png.indexOf('IDAT');
+  const raw = inflateSync(png.subarray(idatAt + 4, idatAt + 4 + png.readUInt32BE(idatAt - 4)));
+  assert.equal(raw.length, height * (width * 4 + 1));
+  assert.ok(raw.length > 0xffff, 'more than one block');
+  const stride = width * 4;
+  const pixels = Buffer.concat(Array.from({ length: height }, (_, y) => raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))));
+  assert.ok(pixels.equals(Buffer.from(rgba)));
+  assert.doesNotMatch(source('src/utils/wheelFace.ts'), /, \.\.\.block\)/, 'no whole block spread into one call');
+});
+
 // --- Christmas trial ---------------------------------------------------------------------
 check('the trial runs from 16/12 to 25/12, local days', () => {
   assert.equal(m.activeTrial('2026-12-15'), null);
@@ -216,6 +230,25 @@ check('the option is off by default; a picked start must be 1 to 31 days after t
   assert.equal(m.setNextStartOnState(state, true).chooseNextStart, true, 'on without a date: the day after');
 });
 
+check('a new end date keeps the picked next start: as is if it still fits, else moved with the end', () => {
+  const picked = m.setNextStartOnState(chronicle1(), true, '2027-01-02'); // a 7-day break: 26/12 - 1/1
+  const earlier = m.setEndDateOnState(picked, '2026-12-28');
+  assert.equal(earlier.chronicle.endDate, '2026-12-28');
+  assert.equal(earlier.chronicle.endsAtMs, m.endOfDayMs('2026-12-28'));
+  assert.equal(m.pickedNextStart(earlier), '2027-01-02', 'still fits: kept');
+  const later = m.setEndDateOnState(picked, '2027-01-05');
+  assert.equal(m.pickedNextStart(later), '2027-01-13', 'past the new end: moved 11 days with it, still a 7-day break');
+  assert.equal(m.advanceDays(later, '2027-01-06').chronicle.startDate, '2027-01-13');
+  const shorter = m.setEndDateOnState(m.setNextStartOnState(chronicle1(), true, '2027-01-20'), '2026-12-15');
+  assert.equal(m.pickedNextStart(shorter), '2027-01-10', 'more than 31 days after the new end: moved back with it');
+  // No pick, or a pick for another chronicle: only the end changes.
+  assert.equal(m.setEndDateOnState(chronicle1(), '2027-01-05').nextChronicleStart, undefined);
+  const stale = { ...chronicle1(), nextChronicleStart: { after: 7, date: '2026-12-29' } };
+  assert.deepEqual(m.setEndDateOnState(stale, '2027-01-05').nextChronicleStart, stale.nextChronicleStart);
+  assert.match(source('src/context/GameContext.tsx'), /setEndDateOnState\(current, date\)/);
+  assert.match(source('src/components/settings/SettingsView.tsx'), /const picked = pickedNextStart\(state\) \?\? ''/, 'Settings shows the date the game will use');
+});
+
 check('rollover starts the next chronicle on the picked date; the days between are a break', () => {
   const picked = m.setNextStartOnState(chronicle1(), true, '2026-12-29');
   const rolled = m.advanceDays(picked, '2026-12-26');
@@ -272,6 +305,17 @@ check('moderators can move the start during a break: from tomorrow up to 31 days
   assert.equal(m.moveBreakStartOnState(rolled, '2026-12-26', '2026-12-26'), 'chronicle.error.nextStart', 'not today');
   assert.equal(m.moveBreakStartOnState(rolled, '2027-01-26', '2026-12-26'), 'chronicle.error.nextStart', 'too far');
   assert.equal(m.moveBreakStartOnState(chronicle1(), '2026-12-29', '2026-12-10'), 'chronicle.error.noBreak');
+});
+
+check('moving the start during a break keeps an end date a moderator set, if it still comes after the new start', () => {
+  const rolled = m.advanceDays(m.setNextStartOnState(chronicle1(), true, '2026-12-29'), '2026-12-26');
+  const custom = m.setEndDateOnState(rolled, '2027-01-31');
+  const moved = m.moveBreakStartOnState(custom, '2027-01-03', '2026-12-26');
+  assert.equal(moved.chronicle.startDate, '2027-01-03');
+  assert.equal(moved.chronicle.endDate, '2027-01-31', 'custom end kept');
+  assert.equal(moved.chronicle.endsAtMs, custom.chronicle.endsAtMs);
+  const early = m.setEndDateOnState(rolled, '2026-12-31');
+  assert.equal(m.moveBreakStartOnState(early, '2027-01-03', '2026-12-26').chronicle.endDate, '2027-02-02', 'before the new start: one month');
 });
 
 check('during a break no start is set two chronicles ahead: only the upcoming one moves', () => {
@@ -363,6 +407,7 @@ check('Hero Pairs: 8 heroes from all 36 avatars, each card twice, with different
 });
 
 check('Hero Pairs: only a better game is saved (faster, or as fast in fewer moves)', () => {
+  assert.match(source('src/context/GameContext.tsx'), /saveHeroPairsOnState\(stateRef\.current, myCharacter, ms, moves, now\) === stateRef\.current\) return OK;/, 'not a record: no write');
   const state = m.createInitialState('2026-12-10');
   const first = m.saveHeroPairsOnState(state, 'husband', 60_000, 14, 1);
   assert.deepEqual(first.heroPairs.husband, { bestMs: 60_000, moves: 14, at: 1 });
@@ -397,6 +442,12 @@ check('no quest reminders during a break; the new chronicle is announced on its 
   // Without the option, as before.
   const plain = { ...household, settings: undefined };
   assert.deepEqual(m.reminders.dueReminder(plain, 'husband', {}, { date: '2026-12-26', hour: m.reminders.MORNING_HOUR }), { kind: 'newChronicle', key: '4' });
+  // A malformed date is ignored, as in the app (`pickedNextStart`): the day after, and reminders as usual.
+  for (const date of ['2026-12-3', '2026-12-29T00:00', 'soon']) {
+    const bad = { ...household, settings: { chooseNextStart: true, nextChronicleStart: { after: 3, date } } };
+    assert.equal(m.reminders.nextChronicleStart(bad), '2026-12-26', date);
+    assert.equal(m.pickedNextStart({ ...m.createInitialState('2026-11-26'), chooseNextStart: true, nextChronicleStart: { after: 1, date } }), null, date);
+  }
 });
 
 check('the break and the trial are written up in both languages', () => {
@@ -456,9 +507,12 @@ check("version and What's New are 1.10.0", () => {
   assert.equal(lock.packages[''].version, '1.10.0');
   const release = m.PATCH_NOTES[0];
   assert.equal(release.version, '1.10.0');
-  assert.equal(release.date, '2026-12-10');
+  assert.equal(release.date, '2026-12-09');
   for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
-  assert.match(source('CHANGELOG.md'), /## \[1\.10\.0\] - 2026-12-10\r?\n\r?\nSpec: \[UPDATE_v1\.10\.0\.md\]/);
+  // The Christmas music and Hero Pairs are surprises for players to find, so What's New doesn't mention them.
+  const notes = Object.values(release.notes).flatMap((section) => [...section.en, ...section.vi]).join('\n');
+  assert.doesNotMatch(notes, /music|nhạc|Jingle|Merry Christmas|Hero Pairs|Ghép cặp|mini-game|trò chơi/i);
+  assert.match(source('CHANGELOG.md'), /## \[1\.10\.0\] - 2026-12-09\r?\n\r?\nSpec: \[UPDATE_v1\.10\.0\.md\]/);
 });
 
 console.log(`\n${passed} checks passed`);

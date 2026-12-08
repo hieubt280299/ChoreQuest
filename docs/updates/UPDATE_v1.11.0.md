@@ -2,7 +2,7 @@
 
 Minor version, "Boss Raid": the Weekly Boss Raid with shared reward cards, Streak Shields, two new skills (Weekday Warrior, Weekend Hero), and a skill rebalance. No skill point refund (`SKILL_REFUND_VERSION` stays `1.8.0`).
 
-* **Release:** 2026-12-26 (allowed from 2026-12-24, two weeks after v1.10.0 on 2026-12-10).
+* **Release:** 2026-12-26 (allowed from 2026-12-23, two weeks after v1.10.0 on 2026-12-09).
 * **First boss:** the Snow Golem, on Monday 2026-12-28 (or the first Monday after a break, if Chronicle 4 starts later).
 * **Backward compatible:** all new household data lives in new fields (`game.raids`, `game.streakShields`, `game.shieldsUsed`), never on the characters, so a phone still on v1.10 can't drop it when it saves a character.
     * A v1.10 phone would still pay a quest without the new skills or Streak Shields. Automatic updates (v1.7.1) move it to v1.11 on its next launch.
@@ -289,7 +289,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates with a refund, s
     * **Save and load:** `game.raids`, `game.streakShields`, `game.shieldsUsed` (malformed data dropped).
 * **Docs:** AGENT_GUIDE (bosses, cards, Streak Shield, new skills) and README (Boss Raid, Streak Shield).
 * **Release:** CHANGELOG, `package.json` version, a What's New entry in `patchNotes.ts` (EN + VI, short and gamer-friendly, Balance split into Skills / Quests), and ROADMAP statuses (Boss Raid, reward cards, Streak Shield, the two skills and the rebalance → Done (v1.11.0)).
-* **Release** planned for 2026-12-26 (allowed from 2026-12-24).
+* **Release** planned for 2026-12-26 (allowed from 2026-12-23).
 
 ---
 

@@ -2,7 +2,7 @@
 
 Minor version, "Christmas Break": a Christmas theme and two Santa-style avatars with a free trial for everyone from 16/12 to 25/12, and an optional break between Chronicles with a countdown and the Hero Pairs minigame. No balance changes.
 
-* **Release:** 2026-12-10 (allowed from 2026-12-09, two weeks after v1.9.0 on 2026-11-25). Live before Chronicle 3 ends on 2026-12-25, so a holiday break can be chosen for it, and before the Christmas trial starts on 16/12.
+* **Release:** 2026-12-09, the first day allowed (two weeks after v1.9.0 on 2026-11-25). Live before Chronicle 3 ends on 2026-12-25, so a holiday break can be chosen for it, and before the Christmas trial starts on 16/12.
 * **Backward compatible:** the theme and avatars are new ids in the existing lists, and the new data is in new fields: `settings.chooseNextStart`, `settings.nextChronicleStart` (moderator settings), `game.heroPairs` and `game.cosmetics.trialsEquipped`. `householdPatch` writes the two settings as their own paths, like `settings.tasks` and `settings.prizePool`.
     * A v1.9 phone wouldn't know about breaks and would still let quests be logged during one. Automatic updates (v1.7.1) move it to v1.10 on its next launch, well before the first break can start (2026-12-26).
 
@@ -92,12 +92,13 @@ An option to start the next Chronicle later than the day after this one ends, fo
 * **Settings → Chronicle** (moderators): a toggle "Choose the next Chronicle's start date" / "Tự chọn ngày bắt đầu Mùa sau", **off by default**.
     * `settings.chooseNextStart: boolean` and `settings.nextChronicleStart?: { after: number; date: string }`, saved with the other moderator settings. The date is keyed by the Chronicle it follows (`after`) rather than cleared after use: only moderators may change settings, and either player may save the rollover.
 * **On:** a date picker, "Next Chronicle starts on" / "Mùa sau bắt đầu ngày", from the day after the current end date up to 31 days after it.
+    * **Changing the end date** keeps the picked start if it still fits; otherwise the start moves with the end, so the break keeps its length (`setEndDateOnState`).
 * **Off, or on with no date picked:** the next Chronicle starts the day after, as now.
 * **At rollover** (`applyChronicleRollover`):
     * The next Chronicle starts on the picked date and runs one month as usual (`defaultChronicle`).
     * The picked date only applies to the Chronicle it was picked after, so every break is chosen on purpose. The toggle stays on.
     * If the app wasn't opened for a while, the empty-period skipping only starts after the break.
-* **During a break,** moderators can still move the start date in the Chronicle card: from tomorrow, up to 31 days after the last end date. The end date moves with it, keeping one month.
+* **During a break,** moderators can still move the start date in the Chronicle card: from tomorrow, up to 31 days after the last end date. The end date moves with it, keeping one month, unless a moderator set an end date that still comes after the new start (kept).
     * The "Start the next Chronicle later" option is hidden during a break, and refused if sent anyway (`chronicle.error.duringBreak`): a start date is only ever set one Chronicle ahead, so never for the one after the upcoming Chronicle. It comes back once that Chronicle starts.
 * **Break days** are worked out, never stored: the days after the newest result's `endDate` and before `chronicle.startDate` (`breakRanges(state)`). Older breaks come from `prizeHistory` the same way.
 
@@ -153,8 +154,8 @@ An option to start the next Chronicle later than the day after this one ends, fo
     * **Save and load:** the two settings and `game.heroPairs` (malformed data dropped).
 * **Docs:** AGENT_GUIDE (theme and avatar lists, trials, breaks, Hero Pairs) and README (themes, breaks).
 * **Look:** the theme scene and chart colors (validator), and both avatars checked on all five themes, with normal and low graphics.
-* **Release:** CHANGELOG, `package.json` version, a What's New entry in `patchNotes.ts` (EN + VI, short and gamer-friendly), and ROADMAP statuses (Christmas theme, avatars and trial, break between Chronicles and Hero Pairs → Done (v1.10.0)).
-* **Release** planned for 2026-12-10 (allowed from 2026-12-09).
+* **Release:** CHANGELOG, `package.json` version, a What's New entry in `patchNotes.ts` (EN + VI, short and gamer-friendly; it leaves out the Christmas music and Hero Pairs, kept as surprises for players to find), and ROADMAP statuses (Christmas theme, avatars and trial, break between Chronicles and Hero Pairs → Done (v1.10.0)).
+* **Release** planned for 2026-12-09 (the first day allowed).
 
 ---
 

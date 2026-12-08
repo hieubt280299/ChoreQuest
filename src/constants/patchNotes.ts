@@ -23,7 +23,7 @@ export interface VersionConfig {
 export const PATCH_NOTES: VersionConfig[] = [
   {
     version: '1.10.0',
-    date: '2026-12-10',
+    date: '2026-12-09',
     notes: {
       features: {
         en: [
@@ -31,18 +31,14 @@ export const PATCH_NOTES: VersionConfig[] = [
           'New outfits: Toymaker and Snow Fairy, dressed like Santa.',
           'Christmas wheel: candy-cane rim and snowy slices with the Christmas Eve theme.',
           'Free Christmas look: wear the new theme and outfits from 16/12 to 25/12!',
-          'Christmas music from 16/12 to 25/12: Jingle Bells and We Wish You a Merry Christmas, 8-bit style!',
           'Holiday break: moderators can start the next Chronicle later. Gold, XP and streaks wait for you.',
-          'New mini-game Hero Pairs: match 8 pairs of heroes during a break. Beat your partner’s record!',
         ],
         vi: [
           'Giao diện mới: Đêm Giáng Sinh. Tuyết rơi, đèn nháy và căn nhà gỗ ấm cúng.',
           'Trang phục mới: Thợ làm đồ chơi và Tiên tuyết, phong cách Ông già Noel.',
           'Vòng quay Giáng Sinh: viền kẹo gậy và ô tuyết trắng khi dùng giao diện Đêm Giáng Sinh.',
           'Diện đồ Giáng Sinh miễn phí: mặc giao diện và trang phục mới từ 16/12 đến 25/12!',
-          'Nhạc Giáng Sinh từ 16/12 đến 25/12: Jingle Bells và We Wish You a Merry Christmas phong cách 8-bit!',
           'Nghỉ lễ: người quản lý có thể cho Mùa sau bắt đầu muộn hơn. Vàng, EXP và chuỗi được giữ nguyên.',
-          'Trò chơi mới Ghép cặp anh hùng: ghép 8 cặp anh hùng trong lúc nghỉ. Phá kỷ lục của người ấy nhé!',
         ],
       },
       fixes: {

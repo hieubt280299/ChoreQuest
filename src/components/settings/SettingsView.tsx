@@ -6,7 +6,7 @@ import { TASK_CATEGORIES, useGame, type ActionResult } from '../../context/GameC
 import { useLanguage } from '../../context/LanguageContext';
 import type { LanguageCode, TaskGroup } from '../../types';
 import { addDays, formatDateRange, localDateKey } from '../../utils/calculations';
-import { nextStartRange } from '../../utils/chronicleBreak';
+import { nextStartRange, pickedNextStart } from '../../utils/chronicleBreak';
 import { PixelSwitch } from '../ui/PixelSwitch';
 import type { TranslationKey } from '../../utils/i18n';
 import { taskName } from '../../utils/taskNames';
@@ -194,7 +194,7 @@ function NextStartSettings() {
   const { chronicle } = state;
   const today = localDateKey();
   const { min, max } = nextStartRange(chronicle.endDate);
-  const picked = state.nextChronicleStart?.after === chronicle.id ? state.nextChronicleStart.date : '';
+  const picked = pickedNextStart(state) ?? '';
   const last = state.prizeHistory[0];
   return (
     <>

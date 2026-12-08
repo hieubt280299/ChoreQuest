@@ -25,14 +25,14 @@ Spec: [UPDATE_v1.9.0.md](docs/updates/UPDATE_v1.9.0.md).
 
 The break between Chronicles ships first, so it can be used when Chronicle 3 ends on 2026-12-25. It brings the Christmas theme and avatars too, ready for that Chronicle's rewards. The Boss Raid follows on 2026-12-26. The Heroes update can't ship before 2027-01-05 (a major needs 3 months after v1.0.0, released 2026-10-05).
 
-### ✅ Built: v1.10.0 "Christmas Break" (release planned 2026-12-10; earliest allowed 2026-12-09)
+### ✅ Built: v1.10.0 "Christmas Break" (release planned 2026-12-09, the earliest allowed)
 
 Spec: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md).
 
 1. **Christmas theme and avatars** (M): free for both players from 16/12 to 25/12 (a trial), then in Chronicle 3's rewards from 2026-12-26
 2. **Break between Chronicles** (M): an optional later start date for the next Chronicle, with a countdown and the **Hero Pairs** minigame
 
-### 📋 Planned: v1.11.0 "Boss Raid": 2026-12-26 (minor; earliest allowed 2026-12-24)
+### 📋 Planned: v1.11.0 "Boss Raid": 2026-12-26 (minor; earliest allowed 2026-12-23)
 
 Spec: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md).
 

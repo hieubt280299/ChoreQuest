@@ -1,5 +1,5 @@
 import type { GameState, StreakFreeze } from '../types';
-import { addDays, defaultChronicle, isDateKey } from './calculations';
+import { addDays, dayCount, defaultChronicle, endOfDayMs, isDateKey } from './calculations';
 import type { TranslationKey } from './i18n';
 import { CHARACTER_IDS } from '../constants/characters';
 
@@ -84,13 +84,30 @@ export function setNextStartOnState(state: GameState, enabled: boolean, date?: s
 }
 
 /**
+ * Moderator: the running chronicle ends on `endDate` (already checked by the caller). A start picked for the next one is
+ * kept if it still fits after the new end; otherwise it moves with the end, so the break keeps its length rather than
+ * silently disappearing.
+ */
+export function setEndDateOnState(state: GameState, endDate: string): GameState {
+  const chronicle = { ...state.chronicle, endDate, endsAtMs: endOfDayMs(endDate) };
+  const picked = state.nextChronicleStart;
+  if (!picked || picked.after !== chronicle.id || !isDateKey(picked.date)) return { ...state, chronicle };
+  const { min, max } = nextStartRange(endDate);
+  if (picked.date >= min && picked.date <= max) return { ...state, chronicle };
+  const moved = dayCount(state.chronicle.endDate, endDate) - 1;
+  return { ...state, chronicle, nextChronicleStart: { ...picked, date: addDays(picked.date, moved) } };
+}
+
+/**
  * Moderator, during a break: move the upcoming chronicle's start, from tomorrow up to `MAX_BREAK_DAYS` after the last
- * one ended. It keeps its one-month length.
+ * one ended. It keeps its one-month length, or the end date a moderator set if that still comes after the new start.
  */
 export function moveBreakStartOnState(state: GameState, date: string, today: string): GameState | TranslationKey {
   const last = state.prizeHistory[0];
   if (!onBreak(state, today) || !last || last.chronicleId !== state.chronicle.id - 1) return 'chronicle.error.noBreak';
   const { max } = nextStartRange(last.endDate);
   if (!isDateKey(date) || date <= today || date > max) return 'chronicle.error.nextStart';
-  return { ...state, chronicle: defaultChronicle(state.chronicle.id, date) };
+  const { id, startDate, endDate } = state.chronicle;
+  const customEnd = endDate !== defaultChronicle(id, startDate).endDate && endDate >= date;
+  return { ...state, chronicle: customEnd ? { ...state.chronicle, startDate: date } : defaultChronicle(id, date) };
 }
