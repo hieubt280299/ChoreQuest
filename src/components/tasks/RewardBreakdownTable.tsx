@@ -5,13 +5,14 @@ import { STREAK_MIN_DAYS } from '../../utils/streaks';
 import { CharacterName } from '../ui/CharacterName';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
+import { CHARACTER_IDS } from '../../constants/characters';
 
 const fmt = (value: number) => Math.round(value);
 
 /** Base + skill + streak bonuses for each recipient of a completion. */
 export function RewardBreakdownTable({ breakdown }: { breakdown: Record<CharacterId, RewardBreakdown | null> }) {
   const { t } = useLanguage();
-  const recipients = (['husband', 'wife'] as CharacterId[]).filter((id) => breakdown[id]);
+  const recipients = CHARACTER_IDS.filter((id) => breakdown[id]);
   // Rows that would only say "+0" are left out; without bonuses, the total alone says it all.
   const parts = recipients.map((id) => breakdown[id]!);
   const hasSkills = parts.some((part) => part.skillXp > 0 || part.skillGold > 0);

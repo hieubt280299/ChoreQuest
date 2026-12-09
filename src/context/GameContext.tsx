@@ -23,12 +23,10 @@ import type {
   ThemeId,
   WheelSpinEvent,
 } from '../types';
-import { DEFAULT_AVATAR } from '../constants/cosmetics';
 import {
   addDays,
   computeRewardBreakdown,
   lateRewardBreakdown,
-  endOfDayMs,
   getLevelFromXp,
   grantRewards,
   isDateKey,
@@ -52,7 +50,11 @@ import { heartSentOn, sendHeartOnState } from '../utils/hearts';
 import { notifyPartnerOfHeart } from '../utils/push';
 import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
-import { finishDemoChronicle } from '../utils/demoChronicle';
+import { DEFAULT_AVATAR } from '../constants/cosmetics';
+import { breakDemoChronicle, endDemoBreak, finishDemoChronicle } from '../utils/demoChronicle';
+import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState, streakFreezes } from '../utils/chronicleBreak';
+import { saveHeroPairsOnState } from '../utils/heroPairs';
+import { avatarAvailable } from '../utils/trials';
 import { luckyBase, luckyQuestId } from '../utils/lucky';
 import { buildStreakIndex, currentStreak, streakIfCompletedOn, type StreakIndex } from '../utils/streaks';
 import { claimRewardOnState, rewardOffer, type RewardOffer } from '../utils/chronicleRewards';
@@ -61,6 +63,8 @@ import { applyOp, replayOps, type GameOp, type OpResult } from '../utils/transac
 import { isFreshSpin, rollWheelPrize, spinOnState, spinRevealDelay, withoutSpins } from '../utils/wheel';
 import { useAuth } from './AuthContext';
 import { useHousehold } from './HouseholdContext';
+import { CHARACTER_IDS, recipientsOf, spouseOf } from '../constants/characters';
+import { writeStorage } from '../utils/storage';
 
 const DEMO_STORAGE_KEY = 'chorequest.game.v2';
 const LEGACY_DEMO_STORAGE_KEY = 'chorequest.game.v1';
@@ -123,7 +127,7 @@ interface GameContextValue {
   /** Claim a chronicle reward: an avatar of your own (both players) or a theme (the winner). */
   /** Claims a chronicle reward: an avatar, a theme, or (winners) Golden Tickets instead of a theme. */
   claimReward: (characterId: CharacterId, kind: 'theme' | 'avatar' | 'tickets', item?: ThemeId | AvatarId) => ActionResult;
-  /** Switch your character's avatar to one the household has unlocked (shared with your spouse). */
+  /** Switch your character's avatar to one the household has unlocked, or one free in a trial (shared with your spouse). */
   setAvatar: (characterId: CharacterId, avatar: AvatarId) => ActionResult;
   /**
    * Log a quest for today, or (`late`) for yesterday through "Yesterday's quests". `intensity` is the effort
@@ -169,6 +173,18 @@ interface GameContextValue {
   setChronicleEndDate: (date: string) => ActionResult;
   /** Demo only: fill the last month with sample quests and end the chronicle, to try its results. */
   finishDemoChronicle: () => ActionResult;
+  /** Demo only: end the chronicle with a short break before the next one, to try the break. */
+  startDemoBreak: () => ActionResult;
+  /** Demo only: end the break now (the upcoming chronicle starts today), to check the way back. */
+  endDemoBreak: () => ActionResult;
+  /** The game is on a break between chronicles today (quests and the wheel wait, gold and XP stand still). */
+  onBreak: boolean;
+  /** Moderator: the option to choose the next chronicle's start date, and that date. */
+  setNextChronicleStart: (enabled: boolean, date?: string) => ActionResult;
+  /** Moderator, during a break: move the upcoming chronicle's start date. */
+  moveBreakStart: (date: string) => ActionResult;
+  /** Saves a finished Hero Pairs as this player's best, if it beats it. */
+  saveHeroPairs: (ms: number, moves: number) => ActionResult;
   unlockSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   upgradeSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   isTaskDoneToday: (taskId: string) => boolean;
@@ -192,15 +208,15 @@ const GameContext = createContext<GameContextValue | null>(null);
 
 /** Each recipient's spouse's current streak on `taskId` as of `date` (Tag Team). */
 function partnerStreaks(index: StreakIndex, taskId: string, completer: Completer, date: string) {
-  const recipients: CharacterId[] = completer === 'both' ? ['husband', 'wife'] : [completer];
+  const recipients = recipientsOf(completer);
   const days: Partial<Record<CharacterId, number>> = {};
-  for (const id of recipients) days[id] = currentStreak(index, taskId, id === 'husband' ? 'wife' : 'husband', date).days;
+  for (const id of recipients) days[id] = currentStreak(index, taskId, spouseOf(id), date).days;
   return days;
 }
 
 /** Streak day each recipient would reach by completing `taskId` on `date`. */
 function recipientStreaks(index: StreakIndex, taskId: string, completer: Completer, date: string) {
-  const recipients: CharacterId[] = completer === 'both' ? ['husband', 'wife'] : [completer];
+  const recipients = recipientsOf(completer);
   const days: Partial<Record<CharacterId, number>> = {};
   for (const id of recipients) days[id] = streakIfCompletedOn(index, taskId, id, date);
   return days;
@@ -210,7 +226,7 @@ function recipientStreaks(index: StreakIndex, taskId: string, completer: Complet
 function streakFields(breakdown: Record<CharacterId, RewardBreakdown | null>) {
   const streakDays: Partial<Record<CharacterId, number>> = {};
   const streakGold: Partial<Record<CharacterId, number>> = {};
-  for (const id of ['husband', 'wife'] as CharacterId[]) {
+  for (const id of CHARACTER_IDS) {
     const part = breakdown[id];
     if (part) {
       streakDays[id] = part.streakDays;
@@ -307,11 +323,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!result.ok) return { result, saved: Promise.resolve(result) };
       replaceState(result.state);
       if (status === 'demo') {
-        try {
-          localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(result.state));
-        } catch {
-          // Storage can be unavailable (private mode, quota); the in-memory game keeps working.
-        }
+        // Storage can be unavailable (private mode, quota); the in-memory game keeps working.
+        writeStorage(DEMO_STORAGE_KEY, JSON.stringify(result.state));
         return { result, saved: Promise.resolve(result) };
       }
       return { result, saved: save(op, date) };
@@ -379,12 +392,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const setAvatar = useCallback(
     (characterId: CharacterId, avatar: AvatarId): ActionResult => {
       if (!canRename(characterId)) return fail('household.error.ownCharacter');
+      const date = localDateKey();
       return done(
         commit({
           id: newOpId(),
           update: (current) => {
-            const owned = avatar === DEFAULT_AVATAR[characterId] || current.cosmetics.avatars[characterId].includes(avatar);
-            if (!owned) return 'cosmetics.error.locked';
+            if (!avatarAvailable(current.cosmetics, characterId, avatar, date)) return 'cosmetics.error.locked';
             return { ...current, cosmetics: { ...current.cosmetics, activeAvatar: { ...current.cosmetics.activeAvatar, [characterId]: avatar } } };
           },
         }).result,
@@ -396,7 +409,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const yesterdayOpen = useCallback((now: Date = new Date()) => {
     const current = stateRef.current;
     const todayKey = localDateKey(now);
-    return now.getHours() < 12 && todayKey !== current.chronicle.startDate && !current.logs.some((log) => log.date === todayKey);
+    // Yesterday must belong to the running chronicle: not on its first day (yesterday was settled with the last one),
+    // nor during a break (or on the day after one).
+    return now.getHours() < 12 && addDays(todayKey, -1) >= current.chronicle.startDate && !current.logs.some((log) => log.date === todayKey);
   }, []);
 
   /**
@@ -436,6 +451,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const { result } = commit({
         id: newOpId(),
         update: (current) => {
+          if (onBreak(current, date)) return 'break.error.closed';
           const task = current.tasks.find((item) => item.id === taskId && item.enabled);
           if (!task) return 'tasks.error.missing';
           // Also catches the other player logging the same quest a moment earlier.
@@ -445,7 +461,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           // The day's Lucky Quest doubles the (effort-scaled) base gold; late quests are never lucky.
           const lucky = !late && luckyQuestId(current.tasks, date, current.logs) === task.id;
           const base = luckyBase(intensityBase(task, intensity), lucky);
-          const index = buildStreakIndex(current.logs, undefined, current.freezes);
+          const index = buildStreakIndex(current.logs, undefined, streakFreezes(current));
           const full = computeRewardBreakdown(
             base,
             completer,
@@ -521,6 +537,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const { result, saved } = commit({
         id: newOpId(),
         update: (current) => {
+          if (onBreak(current, date)) return 'break.error.closed';
           // Golden Tickets go first (2x gold; a miss refunds a Normal Ticket), see `spinOnState`.
           // `spinMs` (how long this wheel turns) tells the spouse's screen when to show the result.
           const outcome = spinOnState(current, characterId, prize, { id: spinId, date, timestamp: now, ...(spinMs ? { spinMs } : {}) });
@@ -615,7 +632,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
           const revoked = revokeRewards(current.characters, entry.xpAwarded, entry.goldAwarded);
           // Streaks as of that entry's day, not counting the entry itself. Later entries keep the bonus they earned.
-          const index = buildStreakIndex(current.logs, entry.id, current.freezes);
+          const index = buildStreakIndex(current.logs, entry.id, streakFreezes(current));
           const full = computeRewardBreakdown(
             { xp, gold, category, group },
             completer,
@@ -713,6 +730,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       seenSpins.current.add(spin.id);
       if (spin.characterId !== myCharacter && isFreshSpin(spin, now)) arrived[spin.id] = now + spinRevealDelay(spin);
     }
+    // Forget spins that left the log (it keeps 120 days), so the set never outgrows it while the app stays open. A spin
+    // that came back later couldn't be held anyway: only fresh spins are (`isFreshSpin`).
+    if (seenSpins.current.size > spins.length) {
+      const live = new Set(spins.map((spin) => spin.id));
+      for (const id of seenSpins.current) if (!live.has(id)) seenSpins.current.delete(id);
+    }
     if (Object.keys(arrived).length > 0) setHeldSpins((current) => ({ ...current, ...arrived }));
   }, [state.events, demo, loading, myCharacter]);
   useEffect(() => {
@@ -729,8 +752,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [heldSpins]);
   const shownState = useMemo(() => withoutSpins(state, Object.keys(heldSpins)), [state, heldSpins]);
 
-  const streakIndex = useMemo(() => buildStreakIndex(state.logs, undefined, state.freezes), [state.logs, state.freezes]);
-  const levelResetUnlocked = (['husband', 'wife'] as CharacterId[]).some(
+  const streakIndex = useMemo(
+    () => buildStreakIndex(state.logs, undefined, streakFreezes(state)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.logs, state.freezes, state.chronicle, state.prizeHistory],
+  );
+  const breakToday = onBreak(state, today);
+  const levelResetUnlocked = CHARACTER_IDS.some(
     (id) => getLevelFromXp(state.characters[id].xp) >= MAX_LEVEL,
   );
 
@@ -777,7 +805,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       levelResetUnlocked,
       resetLevels: () =>
         withSettings((current) =>
-          (['husband', 'wife'] as CharacterId[]).some((id) => getLevelFromXp(current.characters[id].xp) >= MAX_LEVEL)
+          CHARACTER_IDS.some((id) => getLevelFromXp(current.characters[id].xp) >= MAX_LEVEL)
             ? resetLevelsAndSkills(current)
             : fail('settings.newLegendLocked'),
         ),
@@ -789,6 +817,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
         demo
           ? done(commit({ id: newOpId(), update: (current) => finishDemoChronicle(current, localDateKey()) }).result)
           : fail('household.error.notAllowed'),
+      startDemoBreak: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => breakDemoChronicle(current, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
+      endDemoBreak: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => endDemoBreak(current, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
+      onBreak: breakToday,
+      setNextChronicleStart: (enabled, date) =>
+        withSettings((current) => {
+          const next = setNextStartOnState(current, enabled, date, localDateKey());
+          return typeof next === 'string' ? fail(next) : next;
+        }),
+      moveBreakStart: (date) =>
+        withSettings((current) => {
+          const next = moveBreakStartOnState(current, date, localDateKey());
+          return typeof next === 'string' ? fail(next) : next;
+        }),
+      saveHeroPairs: (ms, moves) => {
+        if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');
+        const now = Date.now();
+        // Not a record: nothing to save, so no write.
+        if (saveHeroPairsOnState(stateRef.current, myCharacter, ms, moves, now) === stateRef.current) return OK;
+        return done(commit({ id: newOpId(), update: (current) => saveHeroPairsOnState(current, myCharacter, ms, moves, now) }).result);
+      },
       setPrizePool: (amount) =>
         withSettings((current) => ({ ...current, prizePool: Math.max(0, Math.round(Number.isFinite(amount) ? amount : 0)) })),
       setChronicleEndDate: (date) =>
@@ -796,7 +850,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           if (!isDateKey(date) || date < localDateKey() || date < current.chronicle.startDate) {
             return fail('chronicle.error.endDate');
           }
-          return { ...current, chronicle: { ...current.chronicle, endDate: date, endsAtMs: endOfDayMs(date) } };
+          return setEndDateOnState(current, date);
         }),
       unlockSkill: (characterId, skillId) =>
         changeSkill(characterId, (current) => {
@@ -888,6 +942,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       changeSkill,
       streakIndex,
       levelResetUnlocked,
+      breakToday,
       syncError,
     ],
   );

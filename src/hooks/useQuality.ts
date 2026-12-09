@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { readStorage, writeStorage } from '../utils/storage';
 
 /**
  * Graphics quality, a per-device preference. High is the full experience; Low stops what keeps running and can
@@ -11,11 +12,7 @@ const KEY = 'chorequest.quality';
 const listeners = new Set<() => void>();
 
 function read(): Quality {
-  try {
-    return localStorage.getItem(KEY) === 'low' ? 'low' : 'high';
-  } catch {
-    return 'high';
-  }
+  return readStorage(KEY) === 'low' ? 'low' : 'high';
 }
 
 let current: Quality = typeof window === 'undefined' ? 'high' : read();
@@ -31,11 +28,8 @@ export function getQuality(): Quality {
 
 export function setQuality(quality: Quality) {
   current = quality;
-  try {
-    localStorage.setItem(KEY, quality);
-  } catch {
-    // Storage unavailable: applies until the page reloads.
-  }
+  // Storage unavailable: applies until the page reloads.
+  writeStorage(KEY, quality);
   apply(quality);
   listeners.forEach((listener) => listener());
 }

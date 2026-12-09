@@ -1,10 +1,58 @@
 # Changelog
 
-All notable changes to ChoreQuest are listed here, newest first. Each version matches an `UPDATE_vX.Y.Z.md` spec in the repository root.
+All notable changes to ChoreQuest are listed here, newest first. Each version matches an `UPDATE_vX.Y.Z.md` spec in [docs/updates/](docs/updates/).
+
+## [1.10.0] - 2026-12-09
+
+Spec: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md)
+
+### Added
+
+- **Christmas Eve theme** (`christmas`, `src/themes/christmas`): a snowed-in log cabin with glowing windows, a wreath and string lights, a snowman, a decorated pine with a gold star and presents, stars and a moon at night, and falling snow (`.snowfall`, off with reduced motion or low graphics). Pine-green boards with gold stars on a starry winter night. Added to the locked themes the Chronicle winner picks from.
+  - Gold race colours: husband #B8323F (berry red), wife #7A5CB8 (plum), checked with the data-viz palette validator against parchment-50 #FFFCF7 (CVD ΔE 19.3, normal ΔE 20.9, both ≥ 3:1). The pine green stays out of the chart: red against green is the classic colour-blind clash.
+- **Christmas wheel** (`utils/wheelFace.ts`): with the Christmas Eve theme the Wheel of Fortune has snow, pine, gold and berry slices, snowy night-sky miss slices and a candy-cane rim (`WHEEL_SKINS`, `wheelSkinFor`). The face is painted by a pure `paintWheelFace(skin)`; other themes keep the classic wooden wheel.
+- **Christmas avatars**, dressed like Santa in red and white: Toymaker (`toymaker`, _Thợ làm đồ chơi_: beard, belt with a gold buckle, gift sack) and Snow Fairy (`snowfairy`, _Tiên tuyết_: hooded cape with fur trim, mittens, candy-cane wand). Appended to the locked avatars.
+- **Cosmetic trials** (`COSMETIC_TRIALS`, `utils/trials.ts`): the Christmas Eve theme and both Christmas avatars are free for both players from 2026-12-16 to 2026-12-25.
+  - **Put on once:** the first daily upkeep of the trial puts both trial avatars on (`applyCosmeticTrials`, recorded in `cosmetics.trialsEquipped`); each device switches to the trial theme the first time it opens during the trial (`useTrialTheme`, a per-household flag on the device). Players can change at any time.
+  - **Afterwards:** an unowned trial avatar goes back to the default (upkeep, and on load); the theme falls back to Cozy Hearth (`useTheme`), with the choice kept for a later unlock. Owned items stay. The trial never counts as an unlock in the reward pick.
+  - **Music:** every day of the trial, the background music is "Jingle Bells" (James Lord Pierpont, 1857) and "We Wish You a Merry Christmas" (traditional), both public domain, in a random order: a random one first, then a random pick each time a song ends (`pickSong`). Our own chiptune arrangements in C at the usual loop's 190 BPM with sleigh-bell hats: `JINGLE_BELLS` (32 bars of 4/4, oom-pah bass) and `MERRY_CHRISTMAS` (24 bars of 3/4, oom-pah-pah bass). A trial names its songs (`CosmeticTrial.music`); `AudioProvider` checks the date each minute and calls `ChiptuneEngine.setPlaylist`. The demo can preview them from Settings → Sound ("Preview Christmas music", `songPreview`, not saved). `compileSong` now takes the song to compile; compiled songs are cached. Left out of What's New: a surprise for players to find.
+  - **Shown:** a Home banner (`TrialBanner`, hideable per device), "Trial · until 25/12" badges in the Wardrobe (`Tile` `badge`), and a one-time notice after the trial for devices that saw it (`StartupNotices`).
+- **Breaks between Chronicles** (`utils/chronicleBreak.ts`): a moderator option, off by default, to start the next Chronicle on a later day (Settings → Chronicle).
+  - Saved as `settings.chooseNextStart` and `settings.nextChronicleStart: { after, date }`, keyed by the Chronicle it follows instead of cleared after use: only moderators may change settings, and either player may save the rollover. The date must be 1 to 31 days after the end (`nextStartRange`); otherwise the next Chronicle starts the day after.
+  - Rollover (`applyChronicleRollover`) starts the next Chronicle on the picked date; periods nobody played in are skipped after it. During the break a moderator can move the start (from tomorrow, `moveBreakStartOnState`); the option itself is hidden and refused then (`chronicle.error.duringBreak`), so a start is only ever set one Chronicle ahead.
+  - **End date changes** (`setEndDateOnState`): a picked start that still fits after the new end date is kept; otherwise it moves with the end, so the break keeps its length instead of silently disappearing. Moving the start during a break keeps an end date a moderator set if it still comes after the new start (otherwise one month, as usual).
+  - Break days are worked out from the Chronicle and its history (`breakRanges`, consecutive ids only), never stored.
+  - **During a break:** quests (Quests tab greyed, `QuestsClosed`), spins and late entries are refused (`break.error.closed`); streaks are kept as if frozen without spending a Streak Freeze (`streakFreezes` adds break days when building streaks); no Gold Interest, MVP days or Freezes; the daily ticket and hearts still give tickets but no XP. Home shows a Break card (`BreakCard`) with a live countdown, Hero Pairs ("Play") and "See previous Chronicle results"; the Chronicle banner is hidden and the wheel says when it opens.
+  - Notifications: no 9 PM quest reminder on break days, and the new-Chronicle morning reminder comes on the picked start (`nextChronicleStart`, `onBreakOn` in `api/_lib/reminders.ts`).
+  - Demo: Settings → "Try a break" (`breakDemoChronicle`, a 3-day break), then "End the break now" (`endDemoBreak`, the new Chronicle starts today).
+- **Hero Pairs** (_Ghép cặp anh hùng_; `HeroPairsModal`, `utils/heroPairs.ts`): a memory game during a break, 16 cards hiding 8 pairs of heroes, the game's own avatars (unlocked or not), against the clock. Each game picks 8 of the 36 avatars with different main outfit colours (`heroDeck`, `mainColour`), so no new art is needed. Each player's best (fastest, then fewest moves) is saved in `game.heroPairs` and shown on the Break card; only a new record plays the level-up fanfare. No rewards. Cards use a reusable `MatchCard` (no flip animation with reduced motion). Left out of What's New: a surprise for players to find. A new game turns every card face down before the heroes change (`CARD_FLIP_MS`), so the next game's heroes never show.
+
+### Changed
+
+- "Yesterday's quests" opens only when yesterday belongs to the running Chronicle (not on its first day, nor during or right after a break).
+- History shows nothing for a Chronicle that hasn't started yet.
+- **Phone top bar** fits on every phone: the "ChoreQuest" wordmark shows only from 480px wide, the demo's two characters share one compact switch (`ProfileSwitcher`), and the Download button left the phone top bar (still in the More drawer, the desktop side menu, Settings and on the sign-in screen; the `icon` variant of `InstallButton` is gone).
+- **Maintenance** (repo audit, `.tmp/repo-audit-v1.10.0.md`):
+  - One home for the character helpers: `CHARACTER_IDS`, `spouseOf` and `recipientsOf` (`constants/characters.ts`) replace 38 copies of the husband/wife list, 8 of "the other player" and 3 of the reward recipients rule.
+  - One Firebase error-code reader (`utils/errorCode.ts`) replaces `firestoreCode` and `authErrorCode`.
+  - Removed code only the tests used: `computeRewardSplit` (its tests now build the split themselves, without an argument it ignored) and `isBreakDay`.
+  - `@types/node` is a declared devDependency (the API's type-check needed it but only got it through other packages).
+  - `npm audit fix`: `websocket-driver` 0.8.3 (the only critical advisory; it never reached the browser), plus `fast-xml-parser` and `gaxios` within range. 19 advisories remain that need major Firebase upgrades.
+  - Device storage goes through `utils/storage.ts` (`readStorage`, `writeStorage`, `removeStorage`, `readJson`), which never throws: 30 hand-written try/catch blocks in 13 files are gone, each with the same fallback as before. The demo save loader and the What's New check keep their own, since they guard more than storage.
+  - Short UI timers ("Copied!", the skill button's cool-down) use `useLater` (`hooks/useLater.ts`): cleared when the screen closes, and a quick second tap no longer ends early.
+  - The wheel's "spins already seen" set forgets spins that left the log, so it can't grow while the app stays open.
+  - Final review: a Hero Pairs game that isn't a record writes nothing; the push server reads a picked start only in the `YYYY-MM-DD` form the app accepts, so both agree on break days; `encodePng` copies each deflate block with a loop instead of spreading it into one call (a full 65535-byte block is past Safari's argument limit; today's face is a third of that).
+  - The version specs (`UPDATE_v0.1.0.md` … `UPDATE_v1.11.0.md`) moved from the repository root to `docs/updates/`, with the CHANGELOG, ROADMAP, README, AGENT_GUIDE and test links updated.
+  - A report-only Content-Security-Policy (`vercel.json`): browsers log anything that a real policy would block, so the policy can be checked before it's enforced. It blocks nothing. `connect-src` allows `fonts.gstatic.com`: the service worker fetches the font files itself to cache them, and in a worker that counts as a connection (found on the preview: one report per font file).
+  - Security headers on every response (`vercel.json`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` (Firebase sign-in uses an iframe on our own domain) and a `Permissions-Policy` turning off camera, microphone, location and payment.
+
+### Fixed
+
+- **Wheel of Fortune face sometimes blank on phones** (only the numbers showed, the wheel still spun): the face was painted once on a `<canvas>`, whose pixels mobile browsers may drop (memory pressure, the app in the background) without repainting. It's now an `<img>`: the face is encoded once per skin as a small PNG data URL (`wheelFaceUrl`, `encodePng` in `utils/wheelFace.ts`, about 21 KB, cached). The spinning layer also lost its rounded clip and `backface-visibility`, which make rotating layers flicker or vanish on some phones (the image is already round).
 
 ## [1.9.0] - 2026-11-25
 
-Spec: [UPDATE_v1.9.0.md](UPDATE_v1.9.0.md)
+Spec: [UPDATE_v1.9.0.md](docs/updates/UPDATE_v1.9.0.md)
 
 ### Added
 
@@ -81,7 +129,7 @@ Spec: [UPDATE_v1.9.0.md](UPDATE_v1.9.0.md)
 
 ## [1.8.1] - 2026-11-17
 
-Spec: [UPDATE_v1.8.1.md](UPDATE_v1.8.1.md)
+Spec: [UPDATE_v1.8.1.md](docs/updates/UPDATE_v1.8.1.md)
 
 ### Fixed
 
@@ -125,7 +173,7 @@ Spec: [UPDATE_v1.8.1.md](UPDATE_v1.8.1.md)
 
 ## [1.8.0] - 2026-11-05
 
-Spec: [UPDATE_v1.8.0.md](UPDATE_v1.8.0.md)
+Spec: [UPDATE_v1.8.0.md](docs/updates/UPDATE_v1.8.0.md)
 
 ### Added
 
@@ -176,7 +224,7 @@ Spec: [UPDATE_v1.8.0.md](UPDATE_v1.8.0.md)
 
 ## [1.7.2] - 2026-11-03
 
-Spec: [UPDATE_v1.7.2.md](UPDATE_v1.7.2.md)
+Spec: [UPDATE_v1.7.2.md](docs/updates/UPDATE_v1.7.2.md)
 
 ### Added
 
@@ -193,7 +241,7 @@ Spec: [UPDATE_v1.7.2.md](UPDATE_v1.7.2.md)
 
 ## [1.7.1] - 2026-11-03
 
-Spec: [UPDATE_v1.7.1.md](UPDATE_v1.7.1.md)
+Spec: [UPDATE_v1.7.1.md](docs/updates/UPDATE_v1.7.1.md)
 
 ### Added
 
@@ -216,7 +264,7 @@ Spec: [UPDATE_v1.7.1.md](UPDATE_v1.7.1.md)
 
 ## [1.7.0] - 2026-11-01
 
-Spec: [UPDATE_v1.7.0.md](UPDATE_v1.7.0.md)
+Spec: [UPDATE_v1.7.0.md](docs/updates/UPDATE_v1.7.0.md)
 
 ### Added
 
@@ -258,7 +306,7 @@ Spec: [UPDATE_v1.7.0.md](UPDATE_v1.7.0.md)
 
 ## [1.6.0] - 2026-11-01
 
-Spec: [UPDATE_v1.6.0.md](UPDATE_v1.6.0.md)
+Spec: [UPDATE_v1.6.0.md](docs/updates/UPDATE_v1.6.0.md)
 
 ### Added
 
@@ -280,7 +328,7 @@ Spec: [UPDATE_v1.6.0.md](UPDATE_v1.6.0.md)
 
 ## [1.5.1] - 2026-10-27
 
-Spec: [UPDATE_v1.5.1.md](UPDATE_v1.5.1.md)
+Spec: [UPDATE_v1.5.1.md](docs/updates/UPDATE_v1.5.1.md)
 
 ### Added
 
@@ -311,7 +359,7 @@ Spec: [UPDATE_v1.5.1.md](UPDATE_v1.5.1.md)
 
 ## [1.5.0] - 2026-10-26
 
-Spec: [UPDATE_v1.5.0.md](UPDATE_v1.5.0.md)
+Spec: [UPDATE_v1.5.0.md](docs/updates/UPDATE_v1.5.0.md)
 
 ### Added
 
@@ -343,7 +391,7 @@ Spec: [UPDATE_v1.5.0.md](UPDATE_v1.5.0.md)
 
 ## [1.4.0] - 2026-10-22
 
-Spec: [UPDATE_v1.4.0.md](UPDATE_v1.4.0.md)
+Spec: [UPDATE_v1.4.0.md](docs/updates/UPDATE_v1.4.0.md)
 
 ### Added
 
@@ -377,7 +425,7 @@ Spec: [UPDATE_v1.4.0.md](UPDATE_v1.4.0.md)
 
 ## [1.3.0] - 2026-10-15
 
-Spec: [UPDATE_v1.3.0.md](UPDATE_v1.3.0.md)
+Spec: [UPDATE_v1.3.0.md](docs/updates/UPDATE_v1.3.0.md)
 
 ### Changed
 
@@ -398,7 +446,7 @@ Spec: [UPDATE_v1.3.0.md](UPDATE_v1.3.0.md)
 
 ## [1.2.0] - 2026-10-07
 
-Spec: [UPDATE_v1.2.0.md](UPDATE_v1.2.0.md)
+Spec: [UPDATE_v1.2.0.md](docs/updates/UPDATE_v1.2.0.md)
 
 ### Added
 
@@ -444,7 +492,7 @@ Spec: [UPDATE_v1.2.0.md](UPDATE_v1.2.0.md)
 
 ## [1.1.0] - 2026-10-06
 
-Spec: [UPDATE_v1.1.0.md](UPDATE_v1.1.0.md)
+Spec: [UPDATE_v1.1.0.md](docs/updates/UPDATE_v1.1.0.md)
 
 ### Added
 
@@ -473,7 +521,7 @@ Spec: [UPDATE_v1.1.0.md](UPDATE_v1.1.0.md)
 
 ## [1.0.0] - 2026-10-05
 
-Spec: [UPDATE_v1.0.0.md](UPDATE_v1.0.0.md)
+Spec: [UPDATE_v1.0.0.md](docs/updates/UPDATE_v1.0.0.md)
 
 ### Added
 
@@ -535,7 +583,7 @@ Spec: [UPDATE_v1.0.0.md](UPDATE_v1.0.0.md)
 
 ## [0.2.0] - 2026-10-02
 
-Spec: [UPDATE_v0.2.0.md](UPDATE_v0.2.0.md)
+Spec: [UPDATE_v0.2.0.md](docs/updates/UPDATE_v0.2.0.md)
 
 ### Added
 
@@ -588,7 +636,7 @@ Spec: [UPDATE_v0.2.0.md](UPDATE_v0.2.0.md)
 
 ## [0.1.0] - 2026-10-01
 
-Spec: [UPDATE_v0.1.0.md](UPDATE_v0.1.0.md)
+Spec: [UPDATE_v0.1.0.md](docs/updates/UPDATE_v0.1.0.md)
 
 ### Added
 

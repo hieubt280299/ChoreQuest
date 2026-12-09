@@ -1,11 +1,13 @@
-import { Calendar, Check, CircleInfo, Coins, Lock, Monitor, Pencil, Script, Sparkles, Trophy } from 'pixelarticons/react';
+import { Calendar, Check, CircleInfo, Coins, Hourglass, Lock, Monitor, Pencil, Script, Sparkles, Trophy } from 'pixelarticons/react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { TASK_GROUPS } from '../../constants/gameRules';
-import { TASK_CATEGORIES, useGame } from '../../context/GameContext';
+import { TASK_CATEGORIES, useGame, type ActionResult } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { LanguageCode, TaskGroup } from '../../types';
-import { formatDateRange, localDateKey } from '../../utils/calculations';
+import { addDays, formatDateRange, localDateKey } from '../../utils/calculations';
+import { nextStartRange, pickedNextStart } from '../../utils/chronicleBreak';
+import { PixelSwitch } from '../ui/PixelSwitch';
 import type { TranslationKey } from '../../utils/i18n';
 import { taskName } from '../../utils/taskNames';
 import { Button } from '../ui/Button';
@@ -88,6 +90,152 @@ function FinishDemoChronicle() {
   );
 }
 
+/**
+ * Demo only: check a break from both ends. "Try a break" ends the chronicle and starts a short break; during it, "End the
+ * break now" starts the new chronicle today.
+ */
+function DemoBreak() {
+  const { t } = useLanguage();
+  const { onBreak, startDemoBreak, endDemoBreak } = useGame();
+  const [error, setError] = useState<TranslationKey | null>(null);
+  return (
+    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
+      <p className="text-sm text-wood-600">{t(onBreak ? 'settings.demoEndBreakHint' : 'settings.demoBreakHint')}</p>
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => {
+          const result = onBreak ? endDemoBreak() : startDemoBreak();
+          setError(result.ok ? null : result.error);
+        }}
+      >
+        <Icon as={Hourglass} size={24} />
+        {t(onBreak ? 'settings.demoEndBreak' : 'settings.demoBreak')}
+      </Button>
+      {error && (
+        <p className="text-base font-bold text-brick-600" role="alert">
+          {t(error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A date field that saves on "Save" (a draft until then), for the chronicle's dates. */
+function DateField({
+  label,
+  value,
+  min,
+  max,
+  disabled,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  min: string;
+  max?: string;
+  disabled: boolean;
+  onSave: (date: string) => ActionResult;
+}) {
+  const { t } = useLanguage();
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  useEffect(() => {
+    setDraft(value);
+    setError(null);
+  }, [value]);
+  return (
+    <div className="mt-5">
+      <FieldLabel>{label}</FieldLabel>
+      <form
+        className="flex flex-wrap items-center gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const result = onSave(draft);
+          setError(result.ok ? null : result.error);
+        }}
+      >
+        <input
+          type="date"
+          className="px-input min-w-0 flex-1"
+          aria-label={label}
+          value={draft}
+          min={min}
+          max={max}
+          disabled={disabled}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setError(null);
+          }}
+        />
+        {!disabled && draft !== value && (
+          <Button type="submit" disabled={!draft}>
+            {t('tasks.save')}
+          </Button>
+        )}
+      </form>
+      {error && (
+        <p className="mt-3 text-base font-bold text-brick-600" role="alert">
+          {t(error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The break option (v1.10): off, the next chronicle starts the day after this one ends; on, a moderator picks a later
+ * start (up to 31 days after), and the days between are a break. During a break only the upcoming start can move: the
+ * option is hidden, so a start is never set two chronicles ahead.
+ */
+function NextStartSettings() {
+  const { t } = useLanguage();
+  const { state, onBreak, canEditSettings, setNextChronicleStart, moveBreakStart } = useGame();
+  const { chronicle } = state;
+  const today = localDateKey();
+  const { min, max } = nextStartRange(chronicle.endDate);
+  const picked = pickedNextStart(state) ?? '';
+  const last = state.prizeHistory[0];
+  return (
+    <>
+      {onBreak && last && (
+        <DateField
+          label={t('chronicle.breakStart', { id: chronicle.id })}
+          value={chronicle.startDate}
+          min={addDays(today, 1)}
+          max={nextStartRange(last.endDate).max}
+          disabled={!canEditSettings}
+          onSave={moveBreakStart}
+        />
+      )}
+      {!onBreak && (
+        <div className="mt-5 flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <FieldLabel>{t('chronicle.chooseNext')}</FieldLabel>
+            <p className="text-sm text-wood-600">{t('chronicle.chooseNextHint')}</p>
+          </div>
+          <PixelSwitch
+            checked={!!state.chooseNextStart}
+            onChange={(checked) => setNextChronicleStart(checked)}
+            label={t('chronicle.chooseNext')}
+            disabled={!canEditSettings}
+          />
+        </div>
+      )}
+      {!onBreak && state.chooseNextStart && (
+        <DateField
+          label={t('chronicle.nextStart')}
+          value={picked}
+          min={min}
+          max={max}
+          disabled={!canEditSettings}
+          onSave={(date) => setNextChronicleStart(true, date)}
+        />
+      )}
+    </>
+  );
+}
+
 function ChronicleCard() {
   const { t, locale } = useLanguage();
   const { demoMode } = useAuth();
@@ -165,7 +313,9 @@ function ChronicleCard() {
           aria-label={t('settings.prize')}
         />
       </div>
+      <NextStartSettings />
       {demoMode && <FinishDemoChronicle />}
+      {demoMode && <DemoBreak />}
     </Card>
   );
 }

@@ -1,0 +1,110 @@
+/* christmas theme: palette and styles, loaded on demand with the theme module. */
+
+[data-theme='christmas'] {
+  /* Chart series (gold race): husband / wife, checked with the data-viz palette validator against this theme's parchment-50
+     (#fffcf7): a berry red and the plum the wife has in every theme (CVD ΔE 19.3, normal ΔE 20.9, both >= 3:1). Red and
+     green would be the classic colour-blind clash, so the pine green stays out of the chart. */
+  --chart-husband: #b8323f;
+  --chart-wife: #7a5cb8;
+  --c-ink: 34 24 30;
+  --c-wood-950: 10 26 19;
+  --c-wood-900: 15 38 28;
+  --c-wood-800: 21 54 39;
+  --c-wood-700: 30 74 53;
+  --c-wood-600: 40 96 69;
+  --c-wood-500: 58 128 92;
+  --c-wood-400: 88 160 118;
+  --c-parchment-50: 255 252 247;
+  --c-parchment-100: 248 242 232;
+  --c-parchment-200: 236 226 210;
+  --c-parchment-300: 216 202 180;
+  --c-parchment-400: 180 163 136;
+  --c-parchment-500: 134 117 92;
+  --c-brick-700: 118 24 34;
+  --c-brick-600: 150 32 44;
+  --c-brick-500: 184 50 63;
+  --c-brick-400: 214 96 100;
+  --c-ember-700: 133 60 16;
+  --c-ember-600: 172 82 27;
+  --c-ember-500: 232 119 46;
+  --c-ember-400: 243 154 61;
+  --c-ember-300: 247 183 106;
+  --c-flame-400: 242 192 64;
+  --c-flame-300: 255 210 100;
+  --c-flame-200: 255 228 150;
+  --c-moss-700: 36 98 58;
+  --c-moss-600: 50 126 74;
+  --c-moss-500: 72 156 94;
+  --c-moss-400: 112 186 124;
+  --c-moss-300: 160 210 160;
+  --c-moss-200: 206 232 204;
+  --c-moss-100: 236 246 234;
+  --c-plum-600: 90 53 102;
+  --c-plum-500: 138 90 156;
+  --c-plum-300: 217 195 227;
+}
+
+/* Christmas Eve: a starry winter night with snow, pine-green boards trimmed in candle gold. */
+[data-theme='christmas'] body,
+.theme-bg[data-theme='christmas'] {
+  background-color: #16233d;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.85) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 64% 72%, rgba(255, 255, 255, 0.7) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 36% 46%, rgba(255, 255, 255, 0.6) 0 1px, transparent 2px),
+    radial-gradient(circle at 86% 28%, rgba(255, 255, 255, 0.75) 0 1.5px, transparent 2.5px),
+    radial-gradient(ellipse 90% 50% at 50% 0%, rgba(242, 192, 64, 0.14), transparent 70%),
+    linear-gradient(180deg, #1c2d4f 0%, #121c33 100%);
+  background-size: 180px 180px, 220px 220px, 140px 140px, 260px 260px, 100% 520px, 100% 100%;
+  background-repeat: repeat, repeat, repeat, repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+[data-theme='christmas'] .px-panel-wood {
+  box-shadow:
+    0 -4px 0 0 rgb(var(--c-ink)),
+    0 4px 0 0 rgb(var(--c-ink)),
+    -4px 0 0 0 rgb(var(--c-ink)),
+    4px 0 0 0 rgb(var(--c-ink)),
+    0 0 16px 2px rgba(242, 192, 64, 0.22),
+    inset -4px -4px 0 0 rgb(var(--c-wood-900)),
+    inset 4px 4px 0 0 rgb(var(--c-wood-500));
+  /* Pine boards with faint gold stars. */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' shape-rendering='crispEdges'%3E%3Cg fill='%23f2c040' fill-opacity='0.14'%3E%3Cpath d='M9 6h2v2H9zM7 8h6v2H7zM9 10h2v2H9zM35 30h2v2h-2zM33 32h6v2h-6zM35 34h2v2h-2zM40 10h1v1h-1zM16 38h1v1h-1z'/%3E%3C/g%3E%3C/svg%3E"),
+    repeating-linear-gradient(180deg, transparent 0 22px, rgb(var(--c-wood-950) / 0.45) 22px 24px);
+  background-size: 96px 96px, auto;
+}
+[data-theme='christmas'] .px-title {
+  text-shadow:
+    2px 2px 0 rgb(var(--c-ink)),
+    0 0 10px rgba(255, 210, 100, 0.5);
+}
+[data-theme='christmas'] .px-wordmark {
+  text-shadow:
+    2px 2px 0 rgb(var(--c-wood-950)),
+    0 0 8px rgba(255, 228, 150, 0.6);
+}
+
+/* Falling snow in the scene: each flake drifts down and a little to the left, then starts again from the top. Off with
+   reduced motion (and with low graphics, which stops every animation). */
+.snowfall {
+  animation: snowfall 6s linear infinite;
+}
+@keyframes snowfall {
+  from {
+    transform: translate(0, -56px);
+  }
+  to {
+    transform: translate(-6px, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    animation: none;
+  }
+}
+
+/* Theme preview tiles scroll with their content instead of pinning the background to the viewport. */
+.theme-bg {
+  background-attachment: scroll !important;
+}

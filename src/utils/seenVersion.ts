@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../constants/patchNotes';
+import { writeStorage } from './storage';
 
 const KEY = 'chorequest.seenVersion';
 
@@ -30,9 +31,6 @@ export function patchNotesPending(): boolean {
 
 export function markPatchNotesSeen() {
   pending = false;
-  try {
-    localStorage.setItem(KEY, APP_VERSION);
-  } catch {
-    // Storage unavailable: it shows again next launch.
-  }
+  // Storage unavailable: it shows again next launch.
+  writeStorage(KEY, APP_VERSION);
 }

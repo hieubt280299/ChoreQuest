@@ -15,8 +15,7 @@ import { XP_CURVE, XP_CURVE_V18 } from '../constants/gameRules';
 import { addDays, dayCount, getLevelFromXp, goldForLevelRange, parseDateKey } from './calculations';
 import { dayMvp } from './mvp';
 import { buildStreakIndex, involves, longestStreak } from './streaks';
-
-const IDS: CharacterId[] = ['husband', 'wife'];
+import { CHARACTER_IDS } from '../constants/characters';
 
 export interface PlayerChronicleStats {
   quests: number;
@@ -71,7 +70,7 @@ export function goldRace(
 ): Record<CharacterId, number[]> {
   const movedDuring = !!rescale && rescale.at >= parseDateKey(result.startDate).getTime();
   const race = { husband: [] as number[], wife: [] as number[] };
-  for (const id of IDS) {
+  for (const id of CHARACTER_IDS) {
     // Everything that gave this player XP since the chronicle began, in time order: quests and daily-action XP.
     const gains = [
       ...allLogs.map((log) => ({ date: log.date, timestamp: log.timestamp, xp: log.xpAwarded[id] ?? 0, gold: log.goldAwarded[id] ?? 0 })),
@@ -108,13 +107,13 @@ export function goldRace(
  * chronicle on the same days, or a log no longer complete) is never shown: the chart must agree with the results.
  */
 export function raceMatchesGold(race: Record<CharacterId, number[]>, gold: Record<CharacterId, number>): boolean {
-  return IDS.every((id) => race[id].length > 0 && Math.abs(race[id][race[id].length - 1] - gold[id]) <= 1);
+  return CHARACTER_IDS.every((id) => race[id].length > 0 && Math.abs(race[id][race[id].length - 1] - gold[id]) <= 1);
 }
 
 /** Who won a chronicle: most gold, a tie counting for both; nobody when nobody earned gold. */
 export function chronicleWinners(result: Pick<ChronicleResult, 'goldSnapshot'>): CharacterId[] {
   const top = Math.max(result.goldSnapshot.husband, result.goldSnapshot.wife);
-  return top > 0 ? IDS.filter((id) => result.goldSnapshot[id] === top) : [];
+  return top > 0 ? CHARACTER_IDS.filter((id) => result.goldSnapshot[id] === top) : [];
 }
 
 /** A character's XP without what it owes after a fixed entry (`xpDebt`). */
@@ -145,7 +144,7 @@ export function snapshotChronicle(
   }
   const index = buildStreakIndex(logs, undefined, allFreezes.filter(inPeriod));
   const players = Object.fromEntries(
-    IDS.map((id) => [
+    CHARACTER_IDS.map((id) => [
       id,
       {
         quests: logs.filter((log) => involves(log, id)).length,
@@ -163,7 +162,7 @@ export function snapshotChronicle(
   const counts = new Map<string, Record<CharacterId, number>>();
   for (const log of logs) {
     const entry = counts.get(log.taskId) ?? { husband: 0, wife: 0 };
-    for (const id of IDS) if (involves(log, id)) entry[id] += 1;
+    for (const id of CHARACTER_IDS) if (involves(log, id)) entry[id] += 1;
     counts.set(log.taskId, entry);
   }
   [...counts.entries()]
@@ -207,7 +206,7 @@ export function chronicleStats(
   const days = dayCount(result.startDate, result.endDate);
   const snapshot = result.stats ?? snapshotChronicle(result, allLogs, allHearts, allFreezes);
   const players = Object.fromEntries(
-    IDS.map((id) => {
+    CHARACTER_IDS.map((id) => {
       const gold = result.goldSnapshot[id];
       const counted = snapshot?.players[id] ?? { quests: 0, bestStreak: 0, mvpDays: 0 };
       return [

@@ -4,8 +4,8 @@ import type { CharacterId } from '../../types';
 import { formatGold } from '../../utils/calculations';
 import { CharacterName } from '../ui/CharacterName';
 import { FloatingBubble } from '../ui/FloatingBubble';
+import { CHARACTER_IDS, spouseOf } from '../../constants/characters';
 
-const IDS: CharacterId[] = ['husband', 'wife'];
 /**
  * Series colors per theme (`--chart-husband` / `--chart-wife` in each theme's CSS), each pair checked with the data-viz
  * palette validator against that theme's parchment-50: hearth and mushroom use their own brick and plum, cottage and
@@ -43,12 +43,12 @@ export function GoldRaceChart({ goldByDay }: { goldByDay: Record<CharacterId, nu
     values.map((value, day) => (day === 0 ? `M${x(0)},${y(value)}` : `H${x(day)}V${y(value)}`)).join('');
 
   // End labels: keep at least 12px apart so close finishes don't overlap.
-  const endY = Object.fromEntries(IDS.map((id) => [id, y(goldByDay[id][days - 1] ?? 0)])) as Record<CharacterId, number>;
+  const endY = Object.fromEntries(CHARACTER_IDS.map((id) => [id, y(goldByDay[id][days - 1] ?? 0)])) as Record<CharacterId, number>;
   if (Math.abs(endY.husband - endY.wife) < 12) {
     const mid = (endY.husband + endY.wife) / 2;
     const upper = (goldByDay.husband[days - 1] ?? 0) >= (goldByDay.wife[days - 1] ?? 0) ? 'husband' : 'wife';
     endY[upper] = mid - 6;
-    endY[upper === 'husband' ? 'wife' : 'husband'] = mid + 6;
+    endY[spouseOf(upper)] = mid + 6;
   }
 
   const pick = (event: PointerEvent<SVGRectElement>) => {
@@ -63,7 +63,7 @@ export function GoldRaceChart({ goldByDay }: { goldByDay: Record<CharacterId, nu
         <span className="text-sm font-extrabold uppercase text-brick-600">{t('summary.race')}</span>
         {/* Legend: identity is never color alone. */}
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {IDS.map((id) => (
+          {CHARACTER_IDS.map((id) => (
             <span key={id} className="inline-flex max-w-[8rem] items-center gap-1.5 text-sm font-bold text-wood-700">
               <span aria-hidden className="h-[3px] w-4 shrink-0" style={{ backgroundColor: COLOR[id] }} />
               <span className="truncate">
@@ -90,11 +90,11 @@ export function GoldRaceChart({ goldByDay }: { goldByDay: Record<CharacterId, nu
           <text x={W - PAD.right} y={H - 5} textAnchor="end" className="fill-wood-600 font-arcade" fontSize={7}>
             {t('summary.raceDay', { day: days })}
           </text>
-          {IDS.map((id) => (
+          {CHARACTER_IDS.map((id) => (
             <path key={id} d={path(goldByDay[id])} fill="none" style={{ stroke: COLOR[id] }} strokeWidth={2} strokeLinejoin="miter" />
           ))}
           {/* Direct end labels: a colored marker, the value in ink. */}
-          {IDS.map((id) => (
+          {CHARACTER_IDS.map((id) => (
             <g key={id}>
               <rect x={W - PAD.right + 4} y={endY[id] - 3} width={6} height={6} style={{ fill: COLOR[id] }} />
               <text x={W - PAD.right + 13} y={endY[id] + 3} className="fill-ink font-arcade" fontSize={7}>
@@ -105,7 +105,7 @@ export function GoldRaceChart({ goldByDay }: { goldByDay: Record<CharacterId, nu
           {hover !== null && (
             <g>
               <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + PLOT_H} stroke="rgb(var(--c-wood-700))" strokeWidth={1} />
-              {IDS.map((id) => (
+              {CHARACTER_IDS.map((id) => (
                 <rect
                   key={id}
                   x={x(hover) - 4}
@@ -142,7 +142,7 @@ export function GoldRaceChart({ goldByDay }: { goldByDay: Record<CharacterId, nu
               className="pointer-events-none px-2.5 py-1.5 text-left text-sm font-normal normal-case leading-snug text-ink"
             >
               <span className="block font-extrabold">{t('summary.raceDay', { day: hover + 1 })}</span>
-              {IDS.map((id) => (
+              {CHARACTER_IDS.map((id) => (
                 <span key={id} className="flex items-center gap-1.5">
                   <span aria-hidden className="h-2 w-2 shrink-0" style={{ backgroundColor: COLOR[id] }} />
                   <span className="max-w-[6rem] truncate">
@@ -161,7 +161,7 @@ export function GoldRaceChart({ goldByDay }: { goldByDay: Record<CharacterId, nu
         <thead>
           <tr>
             <th scope="col">{t('summary.raceDayHeader')}</th>
-            {IDS.map((id) => (
+            {CHARACTER_IDS.map((id) => (
               <th key={id} scope="col">
                 <CharacterName id={id} />
               </th>
@@ -172,7 +172,7 @@ export function GoldRaceChart({ goldByDay }: { goldByDay: Record<CharacterId, nu
           {Array.from({ length: days }, (_, day) => (
             <tr key={day}>
               <th scope="row">{day + 1}</th>
-              {IDS.map((id) => (
+              {CHARACTER_IDS.map((id) => (
                 <td key={id}>{formatGold(goldByDay[id][day] ?? 0)}</td>
               ))}
             </tr>

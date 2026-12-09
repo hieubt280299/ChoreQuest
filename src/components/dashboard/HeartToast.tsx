@@ -9,16 +9,13 @@ import { useThemeScope } from '../../hooks/useTheme';
 import { CharacterName, NAME_SLOT, spliceName } from '../ui/CharacterName';
 import { Icon } from '../ui/Icon';
 import { pixelEase } from '../ui/Modal';
+import { readJson, writeStorage } from '../../utils/storage';
 
 const SEEN_KEY = 'chorequest.heartsSeen';
 
 function readSeen(): string[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]');
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
+  const value = readJson(SEEN_KEY);
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
 }
 
 /**
@@ -41,11 +38,8 @@ export function HeartToast() {
     if (!heart) return;
     const next = [`${scope}:${heart.id}`, ...seen].slice(0, 20);
     setSeen(next);
-    try {
-      localStorage.setItem(SEEN_KEY, JSON.stringify(next));
-    } catch {
-      // Storage unavailable: it may show again next launch.
-    }
+    // Storage unavailable: it may show again next launch.
+    writeStorage(SEEN_KEY, JSON.stringify(next));
   };
 
   useEffect(() => {

@@ -11,9 +11,9 @@ Built with React, TypeScript and Firebase. It installs as a PWA on phones and ha
 - **Skills:** choose up to 8 of 15 household buffs, each with 4 levels, such as more gold from cooking quests, a bonus for quests done together, extra wheel tickets, or daily interest on your gold.
 - **Streaks:** completing the same quest on consecutive days pays bonus gold from day 3, equal to the streak length (up to 10).
 - **Wheel of Fortune:** claim one free ticket a day, then spin for gold. Every miss grows a shared jackpot.
-- **Chronicles:** a season, one month by default. Gold resets when it ends, while XP, levels and skills stay. The prize pool (in VND) is split by each partner's share of the gold.
+- **Chronicles:** a season, one month by default. Gold resets when it ends, while XP, levels and skills stay. The prize pool (in VND) is split by each partner's share of the gold. A moderator can start the next one later for a holiday break: gold, XP and streaks wait, with a countdown and the Hero Pairs minigame meanwhile.
 - **Households:** each household holds two accounts and is joined with a 6-character code. Moderators manage quests, the prize pool and the chronicle end date. Logged quests can be undone or re-assigned, and the calendar shows a day-by-day log.
-- **Cosmetics:** four app themes (Cozy Hearth, Mushroom Kingdom, Whimsical Cottage, Enchanted Forest), each with its own cabin scene, and 32 unlockable character avatars (16 per character). Each chronicle's winner unlocks one.
+- **Cosmetics:** five app themes (Cozy Hearth, Mushroom Kingdom, Whimsical Cottage, Enchanted Forest, Christmas Eve), each with its own cabin scene, and 34 unlockable character avatars (17 per character). Each chronicle's winner unlocks a theme, and both players an avatar. Seasonal trials lend a theme and avatars to everyone for a few days (Christmas: 16 to 25 December).
 - **Polish:** English and Vietnamese, chiptune music and sound effects (generated live in the browser), and a mobile-first pixel UI.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
@@ -86,7 +86,7 @@ If an update to the security rules ships with a release, republish `firestore.ru
 Push notifications come from two small Vercel functions in [`api/`](api), so they reach players even with the app closed:
 
 - **`/api/heart`:** the app calls it right after a player sends a heart, and the partner's devices get "… sent you a heart".
-- **`/api/reminders`:** Vercel Cron calls it at the top of every hour (`crons` in `vercel.json`: one daily job per hour, which the free Hobby plan allows). Each device gets a reminder at its own local time: at 9 PM if that player has done no quest today, and at 8 AM on Day 1 of a new Chronicle. On the Hobby plan a job runs within its hour, so 9 PM means 9:00 to 9:59.
+- **`/api/reminders`:** Vercel Cron calls it at the top of every hour (`crons` in `vercel.json`: one daily job per hour, which the free Hobby plan allows). Each device gets a reminder at its own local time: at 9 PM if that player has done no quest today (not during a break), and at 8 AM on Day 1 of a new Chronicle. On the Hobby plan a job runs within its hour, so 9 PM means 9:00 to 9:59.
 
 Players turn notifications on per device in **Settings → Display → Notifications**. The row disappears once they're on; the device's own notification settings turn them off (and bring the row back). Signing out stops them on that device. iPhones and iPads (iOS 16.4+) only allow them in the app added to the Home Screen. A device's subscription is saved on the player's own `users/{uid}` document.
 
@@ -114,7 +114,7 @@ src/
 tests/          Game-logic test suites (plain Node, no browser), run with `npm test`
 firestore.rules     Firestore security rules (household membership, roles, chronicle rollover)
 AGENT_GUIDE.md      Detailed product spec and game mechanics
-UPDATE_vX.Y.Z.md    Feature specs for each version
+docs/updates/       Feature specs for each version (UPDATE_vX.Y.Z.md)
 CHANGELOG.md        Release notes
 ```
 
@@ -138,4 +138,4 @@ Days that pass while the app is closed (interest, Streak Freezes, chronicle roll
 3. Check that `npm run build` and `npm test` pass, and look at your change at phone width (about 375px). Rule changes get a check in `tests/` (one suite per version, e.g. `v140.test.mjs`).
 4. Open a pull request against `main`.
 
-Ideas for future versions live in [ROADMAP.md](ROADMAP.md). Versions follow semver, with a minimum time before each release so it can be verified: a major at least 3 months after the previous major, a minor at least 2 weeks after the previous minor or major, and a patch at least 1 day after any release (details in [AGENT_GUIDE.md](AGENT_GUIDE.md), "Versioning & Release Cadence"). For new versions, the feature spec goes in `UPDATE_vX.Y.Z.md`. When the work is done, add the matching section to `CHANGELOG.md`, bump the version in `package.json`, and add the player-facing notes for that version at the top of `src/constants/patchNotes.ts` (shown in "What's New").
+Ideas for future versions live in [ROADMAP.md](ROADMAP.md). Versions follow semver, with a minimum time before each release so it can be verified: a major at least 3 months after the previous major, a minor at least 2 weeks after the previous minor or major, and a patch at least 1 day after any release (details in [AGENT_GUIDE.md](AGENT_GUIDE.md), "Versioning & Release Cadence"). For new versions, the feature spec goes in `docs/updates/UPDATE_vX.Y.Z.md`. When the work is done, add the matching section to `CHANGELOG.md`, bump the version in `package.json`, and add the player-facing notes for that version at the top of `src/constants/patchNotes.ts` (shown in "What's New").

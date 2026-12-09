@@ -12,6 +12,7 @@ import { Card } from '../ui/Card';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
 import { LanguageToggle } from '../ui/LanguageToggle';
+import { CHARACTER_IDS } from '../../constants/characters';
 
 function ErrorNote({ error }: { error: TranslationKey | null }) {
   const { t } = useLanguage();
@@ -89,7 +90,7 @@ export function OnboardingScreen() {
           <p className="text-base text-wood-600">{t('onboarding.createHint')}</p>
           <p className="text-base font-extrabold uppercase text-wood-700">{t('onboarding.pickCharacter')}</p>
           <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={t('onboarding.pickCharacter')}>
-            {(['husband', 'wife'] as CharacterId[]).map((id) => {
+            {CHARACTER_IDS.map((id) => {
               const selected = character === id;
               return (
                 <button

@@ -1,5 +1,6 @@
 import type { CharacterId, TaskLog } from '../types';
 import { involves } from './streaks';
+import { spouseOf } from '../constants/characters';
 
 /** One character's results on one quest over a period. */
 export interface QuestTally {
@@ -31,7 +32,7 @@ function add(tally: QuestTally, log: TaskLog, id: CharacterId) {
  * "Both" completions count for each partner with their own share of the rewards.
  */
 export function questHistory(logs: TaskLog[], characterId: CharacterId, startDate: string, endDate: string): QuestHistoryEntry[] {
-  const partnerId: CharacterId = characterId === 'husband' ? 'wife' : 'husband';
+  const partnerId: CharacterId = spouseOf(characterId);
   const byTask = new Map<string, QuestHistoryEntry>();
   for (const log of logs) {
     if (log.date < startDate || log.date > endDate) continue;

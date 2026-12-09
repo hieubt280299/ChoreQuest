@@ -15,6 +15,7 @@ import {
 } from 'firebase/auth';
 import type { LanguageCode } from '../types';
 import type { TranslationKey } from '../utils/i18n';
+import { errorCode } from '../utils/errorCode';
 
 export const GOOGLE_PROVIDER_ID = GoogleAuthProvider.PROVIDER_ID;
 export const PASSWORD_PROVIDER_ID = 'password';
@@ -63,12 +64,8 @@ const GOOGLE_ERROR_KEYS: Record<string, TranslationKey> = {
 const CANCELLED_CODES = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']);
 const POPUP_UNAVAILABLE_CODES = new Set(['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment']);
 
-export function authErrorCode(err: unknown): string {
-  return err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
-}
-
 export function authErrorKey(err: unknown): TranslationKey {
-  const code = authErrorCode(err);
+  const code = errorCode(err);
   console.warn('ChoreQuest: auth failed', code || err);
   return AUTH_ERROR_KEYS[code] ?? 'auth.error';
 }
@@ -79,7 +76,7 @@ export function authErrorKey(err: unknown): TranslationKey {
  * and the player stays on one uid (data is keyed by uid, so nothing has to move).
  */
 export function resolveGoogleError(err: unknown): GoogleResult {
-  const code = authErrorCode(err);
+  const code = errorCode(err);
   if (CANCELLED_CODES.has(code)) return { kind: 'cancelled' };
   if (code === 'auth/account-exists-with-different-credential') {
     const credential = GoogleAuthProvider.credentialFromError(err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]);
@@ -140,7 +137,7 @@ async function popupOrRedirect(popup: () => Promise<unknown>, redirect: () => Pr
     await popup();
     return { kind: 'done' };
   } catch (err) {
-    return POPUP_UNAVAILABLE_CODES.has(authErrorCode(err)) ? leave() : resolveGoogleError(err);
+    return POPUP_UNAVAILABLE_CODES.has(errorCode(err)) ? leave() : resolveGoogleError(err);
   }
 }
 

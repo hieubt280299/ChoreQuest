@@ -22,6 +22,32 @@ export interface VersionConfig {
  */
 export const PATCH_NOTES: VersionConfig[] = [
   {
+    version: '1.10.0',
+    date: '2026-12-09',
+    notes: {
+      features: {
+        en: [
+          'New theme: Christmas Eve. Snow, twinkling lights and a cozy cabin.',
+          'New outfits: Toymaker and Snow Fairy, dressed like Santa.',
+          'Christmas wheel: candy-cane rim and snowy slices with the Christmas Eve theme.',
+          'Free Christmas look: wear the new theme and outfits from 16/12 to 25/12!',
+          'Holiday break: moderators can start the next Chronicle later. Gold, XP and streaks wait for you.',
+        ],
+        vi: [
+          'Giao diện mới: Đêm Giáng Sinh. Tuyết rơi, đèn nháy và căn nhà gỗ ấm cúng.',
+          'Trang phục mới: Thợ làm đồ chơi và Tiên tuyết, phong cách Ông già Noel.',
+          'Vòng quay Giáng Sinh: viền kẹo gậy và ô tuyết trắng khi dùng giao diện Đêm Giáng Sinh.',
+          'Diện đồ Giáng Sinh miễn phí: mặc giao diện và trang phục mới từ 16/12 đến 25/12!',
+          'Nghỉ lễ: người quản lý có thể cho Mùa sau bắt đầu muộn hơn. Vàng, EXP và chuỗi được giữ nguyên.',
+        ],
+      },
+      fixes: {
+        en: ['Fixed the Wheel of Fortune sometimes showing without its colours on phones.'],
+        vi: ['Đã sửa lỗi Vòng quay may mắn đôi khi bị mất màu nền trên điện thoại.'],
+      },
+    },
+  },
+  {
     version: '1.9.0',
     date: '2026-11-25',
     notes: {

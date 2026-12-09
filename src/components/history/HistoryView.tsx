@@ -17,8 +17,8 @@ import { Icon } from '../ui/Icon';
 import { PageHeader } from '../ui/PageHeader';
 import { PastChronicles } from './PastChronicles';
 import { CATEGORY_ICONS } from '../tasks/TaskCard';
+import { CHARACTER_IDS, spouseOf } from '../../constants/characters';
 
-const other = (id: CharacterId): CharacterId => (id === 'husband' ? 'wife' : 'husband');
 /** Quests listed before "Show all quests". */
 const TOP_QUESTS = 5;
 
@@ -67,9 +67,10 @@ export function HistoryView() {
   const [player, setPlayer] = useState<CharacterId>(activeCharacter);
   const [openTask, setOpenTask] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const partner = other(player);
+  const partner = spouseOf(player);
   const { chronicle } = state;
-  const end = today < chronicle.endDate ? today : chronicle.endDate;
+  // Up to today; during a break the new chronicle hasn't started, so its range is just its first day (nothing yet).
+  const end = today < chronicle.startDate ? chronicle.startDate : today < chronicle.endDate ? today : chronicle.endDate;
 
   const entries = useMemo(() => questHistory(state.logs, player, chronicle.startDate, end), [state.logs, player, chronicle.startDate, end]);
   const counts = useMemo(
@@ -89,7 +90,7 @@ export function HistoryView() {
       />
 
       <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={t('profile.playingAs')}>
-        {(['husband', 'wife'] as CharacterId[]).map((id) => {
+        {CHARACTER_IDS.map((id) => {
           const selected = player === id;
           return (
             <button

@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { SongId } from '../constants/chiptuneSong';
 import { audioSupported, ChiptuneEngine } from '../utils/chiptune';
+import { localDateKey } from '../utils/calculations';
+import { activeTrial } from '../utils/trials';
+import { readJson, writeStorage } from '../utils/storage';
 
 // Audio preferences + the chiptune engine. Named AudioSettingsContext internally so it never
 // shadows the browser's own window.AudioContext.
@@ -20,18 +24,14 @@ const clamp01 = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
 
 function readSettings(): AudioSettings {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<AudioSettings> | null;
-    if (!raw || typeof raw !== 'object') return DEFAULTS;
-    return {
-      isMuted: typeof raw.isMuted === 'boolean' ? raw.isMuted : DEFAULTS.isMuted,
-      bgmEnabled: typeof raw.bgmEnabled === 'boolean' ? raw.bgmEnabled : DEFAULTS.bgmEnabled,
-      bgmVolume: clamp01(raw.bgmVolume, DEFAULTS.bgmVolume),
-      sfxVolume: clamp01(raw.sfxVolume, DEFAULTS.sfxVolume),
-    };
-  } catch {
-    return DEFAULTS;
-  }
+  const raw = readJson(STORAGE_KEY) as Partial<AudioSettings> | null;
+  if (!raw || typeof raw !== 'object') return DEFAULTS;
+  return {
+    isMuted: typeof raw.isMuted === 'boolean' ? raw.isMuted : DEFAULTS.isMuted,
+    bgmEnabled: typeof raw.bgmEnabled === 'boolean' ? raw.bgmEnabled : DEFAULTS.bgmEnabled,
+    bgmVolume: clamp01(raw.bgmVolume, DEFAULTS.bgmVolume),
+    sfxVolume: clamp01(raw.sfxVolume, DEFAULTS.sfxVolume),
+  };
 }
 
 interface AudioContextValue extends AudioSettings {
@@ -49,6 +49,9 @@ interface AudioContextValue extends AudioSettings {
   playWheelWinSFX: (tier: 0 | 1 | 2) => void;
   playWheelMissSFX: () => void;
   playJackpotSFX: () => void;
+  /** Demo only: seasonal songs played now, whatever the date (null: the trial's or the usual loop). */
+  songPreview: SongId[] | null;
+  setSongPreview: (songs: SongId[] | null) => void;
 }
 
 const AudioSettingsContext = createContext<AudioContextValue | null>(null);
@@ -77,16 +80,24 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   settingsRef.current = settings;
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-      // Storage unavailable (private mode / quota); settings still work for this session.
-    }
+    // Storage unavailable (private mode / quota): settings still work for this session.
+    writeStorage(STORAGE_KEY, JSON.stringify(settings));
   }, [settings]);
 
   useEffect(() => engine.setMuted(settings.isMuted), [settings.isMuted]);
   useEffect(() => engine.setBgmVolume(settings.bgmVolume), [settings.bgmVolume]);
   useEffect(() => engine.setSfxVolume(settings.sfxVolume), [settings.sfxVolume]);
+
+  // A cosmetic trial brings its own music (Jingle Bells at Christmas); checked each minute so it starts and stops on its
+  // days even while the app stays open. Trials depend on the date only, so no game data is needed here.
+  const [today, setToday] = useState(localDateKey);
+  useEffect(() => {
+    const id = window.setInterval(() => setToday(localDateKey()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  // The demo can preview a seasonal song (Settings → Sound); it isn't saved.
+  const [songPreview, setSongPreview] = useState<SongId[] | null>(null);
+  useEffect(() => engine.setPlaylist(songPreview ?? activeTrial(today)?.music ?? ['brickroad']), [today, songPreview]);
 
   // Background loop runs only once audio is unlocked, sound is on and music is enabled.
   useEffect(() => {
@@ -143,9 +154,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       setBgmEnabled: (bgmEnabled) => setSettings((prev) => ({ ...prev, bgmEnabled })),
       setBgmVolume: (volume) => setSettings((prev) => ({ ...prev, bgmVolume: clamp01(volume, prev.bgmVolume) })),
       setSfxVolume: (volume) => setSettings((prev) => ({ ...prev, sfxVolume: clamp01(volume, prev.sfxVolume) })),
+      songPreview,
+      setSongPreview,
       ...sfx,
     }),
-    [settings, setMuted],
+    [settings, setMuted, songPreview],
   );
 
   return <AudioSettingsContext.Provider value={value}>{children}</AudioSettingsContext.Provider>;
