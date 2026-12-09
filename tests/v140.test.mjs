@@ -74,17 +74,15 @@ check('Golden jackpot pays (500 + pot) x 2 and empties the pot', () => {
   assert.equal(r.state.wheel.jackpotBonus, 0);
 });
 
-check('level-up: 1 Golden Ticket per new level, plus Fortune\'s Favor Normal Tickets per level', () => {
+check('level-up: 1 Golden Ticket per new level (v1.11: Fortune\'s Favor no longer adds Normal Tickets)', () => {
   let s = m.createInitialState(today);
   s = withChar(s, 'husband', { skills: [{ skillId: 'fortunes-favor', level: 3 }] });
   const xp = m.XP_CURVE[0] + m.XP_CURVE[1]; // level 1 -> 3
   const { characters, levelUps } = m.grantRewards(s.characters, { husband: { xp, gold: 0 }, wife: { xp: 0, gold: 0 } });
-  const perLevel = m.fortunesFavorTickets(s.characters.husband);
-  assert.ok(perLevel > 0);
   assert.equal(characters.husband.goldenTickets, 2);
-  assert.equal(characters.husband.tickets, 2 * perLevel, "Fortune's Favor's tickets for each of the 2 levels");
+  assert.equal(characters.husband.tickets, s.characters.husband.tickets, "no Normal Tickets from Fortune's Favor");
   assert.equal(levelUps[0].goldenTickets, 2);
-  assert.equal(levelUps[0].tickets, 2 * perLevel);
+  assert.equal('tickets' in levelUps[0], false);
 });
 
 check("Fortune's Favor: no tickets at a new Chronicle (v1.9: level-ups only)", () => {

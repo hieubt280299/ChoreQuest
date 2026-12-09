@@ -1,6 +1,7 @@
 import { Crown, Flag, Gift, Trophy } from 'pixelarticons/react';
 import { useMemo, useState } from 'react';
 import { useGame } from '../../context/GameContext';
+import { cardEvents } from '../../utils/bossCards';
 import { useLanguage } from '../../context/LanguageContext';
 import type { GameEvent, TaskLog } from '../../types';
 import {
@@ -51,9 +52,10 @@ export function CalendarView() {
   }, [state.logs]);
   const eventsByDay = useMemo(() => {
     const map = new Map<string, GameEvent[]>();
-    for (const event of state.events) map.set(event.date, [...(map.get(event.date) ?? []), event]);
+    // Reward card gold (v1.11) is rebuilt from the boss weeks: it's never stored as an event.
+    for (const event of [...state.events, ...cardEvents(state.raids)]) map.set(event.date, [...(map.get(event.date) ?? []), event]);
     return map;
-  }, [state.events]);
+  }, [state.events, state.raids]);
   // Best day: the most quest gold earned in one day (like the day's MVP, wheel and interest gold don't
   // count), once there are at least two active days to compare.
   const bestDay = useMemo(() => {

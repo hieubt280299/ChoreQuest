@@ -22,8 +22,8 @@ check('level 1 -> 3 grants 2 Golden Tickets and 2 skill points; marker moves to 
   assert.equal(characters.husband.tickets, 0, 'no Normal Tickets without Fortune\'s Favor');
   assert.equal(characters.husband.ticketLevel, 3);
   assert.deepEqual(
-    { goldenTickets: levelUps[0].goldenTickets, tickets: levelUps[0].tickets, skillPoints: levelUps[0].skillPoints, from: levelUps[0].from, to: levelUps[0].to },
-    { goldenTickets: 2, tickets: 0, skillPoints: 2, from: 1, to: 3 },
+    { goldenTickets: levelUps[0].goldenTickets, skillPoints: levelUps[0].skillPoints, from: levelUps[0].from, to: levelUps[0].to },
+    { goldenTickets: 2, skillPoints: 2, from: 1, to: 3 },
   );
 });
 

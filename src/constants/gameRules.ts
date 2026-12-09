@@ -235,7 +235,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.teamPlayer.desc',
     icon: 'hearts',
     maxLevel: 4,
-    effect: { kind: 'together', xp: levels(0.2, 0.4, 0.6, 0.8), gold: levels(0.2, 0.4, 0.6, 0.8) },
+    // v1.11: 30/60/90/120% (was 20/40/60/80%): only 13% of quests are done together.
+    effect: { kind: 'together', xp: levels(0.3, 0.6, 0.9, 1.2), gold: levels(0.3, 0.6, 0.9, 1.2) },
   },
   {
     id: 'iron-will',
@@ -243,7 +244,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.ironWill.desc',
     icon: 'shirt',
     maxLevel: 4,
-    effect: { kind: 'category', categories: ['laundry'], xp: levels(0.25, 0.45, 0.65, 0.85), gold: levels(0.25, 0.45, 0.65, 0.85) },
+    // v1.11: gold 25/50/75/100%, XP 30/60/90/120% (both were 25/45/65/85%).
+    effect: { kind: 'category', categories: ['laundry'], xp: levels(0.3, 0.6, 0.9, 1.2), gold: levels(0.25, 0.5, 0.75, 1) },
   },
   {
     // Errand Runner (was Shop Savvy, which covered shopping only); the id is kept so learned levels carry over.
@@ -285,9 +287,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.fortunesFavor.desc',
     icon: 'ticket',
     maxLevel: 4,
-    // `values`: Normal Tickets at each level-up (v1.9: 2 at every level, none at a new chronicle); `gold`: extra
-    // gold on Wheel of Fortune prizes won with a Normal Ticket.
-    effect: { kind: 'chronicle_tickets', values: levels(2, 2, 2, 2), gold: levels(0.2, 0.4, 0.6, 0.8) },
+    // Extra gold on Wheel of Fortune prizes won with a Normal Ticket. Its 2 Normal Tickets per level-up went in v1.11.
+    effect: { kind: 'spin_gold', gold: levels(0.2, 0.4, 0.6, 0.8) },
   },
   {
     id: 'gold-interest',
@@ -325,6 +326,24 @@ export const SKILL_POOL: SkillDefinition[] = [
     maxLevel: 4,
     effect: { kind: 'gold_position', gold: levels(0.06, 0.12, 0.18, 0.24), xp: levels(0.1, 0.2, 0.3, 0.4) },
   },
+  {
+    // v1.11: every quest done Monday to Friday (the quest's date, so a late entry counts for its own day).
+    id: 'weekday-warrior',
+    nameKey: 'skill.weekdayWarrior.name',
+    descriptionKey: 'skill.weekdayWarrior.desc',
+    icon: 'weekday',
+    maxLevel: 4,
+    effect: { kind: 'day_of_week', days: [1, 2, 3, 4, 5], xp: levels(0.07, 0.13, 0.2, 0.26), gold: levels(0.07, 0.13, 0.2, 0.26) },
+  },
+  {
+    // v1.11: every quest done on Saturday or Sunday.
+    id: 'weekend-hero',
+    nameKey: 'skill.weekendHero.name',
+    descriptionKey: 'skill.weekendHero.desc',
+    icon: 'weekend',
+    maxLevel: 4,
+    effect: { kind: 'day_of_week', days: [6, 0], xp: levels(0.12, 0.24, 0.36, 0.48), gold: levels(0.12, 0.24, 0.36, 0.48) },
+  },
 ];
 
 /** Hall of Fame pays at every this-many MVP days in a chronicle. */
@@ -358,12 +377,6 @@ export const SKILL_MIGRATIONS: Record<string, string> = {
   'lucky-charm': 'steady-worker',
 };
 
-/** Normal Tickets Fortune's Favor gives this character at each level-up (0 if not learned). */
-export function fortunesFavorTickets(character: Pick<Character, 'skills'>): number {
-  const favor = SKILL_POOL.find((skill) => skill.id === 'fortunes-favor');
-  return favor ? skillEffectValue(favor, skillLevel(character, favor.id)) : 0;
-}
-
 /** Most gold Gold Interest pays a character in one day at a skill level (0 when not learned). */
 export function dailyInterestCap(level: number): number {
   const interest = SKILL_POOL.find((skill) => skill.id === 'gold-interest');
@@ -387,4 +400,68 @@ export const SKILL_REFUND_VERSION = '1.8.0';
 
 export function createDefaultCharacter(id: CharacterId, name: string): Character {
   return { id, name, xp: 0, gold: 0, skills: [], tickets: 0, goldenTickets: 0, ticketLevel: 1, mvpDays: 0 };
+}
+
+// ---------------------------------------------------------------------------
+// Boss reward cards (v1.11)
+// ---------------------------------------------------------------------------
+
+/** What one reward card pays. Tickets and Streak Shields come whole, so a little gold evens out the rounding. */
+export interface CardReward {
+  goldenTickets?: number;
+  tickets?: number;
+  gold?: number;
+  xp?: number;
+  shields?: number;
+}
+
+export type BossCardKind = 'top' | 'golden' | 'bigGold' | 'tickets' | 'gold' | 'ticket' | 'xp' | 'shield' | 'small';
+
+/** The 12 cards (kind and copies) every grid has; only the amounts grow with the boss level. */
+const DECK_COPIES: [BossCardKind, number][] = [
+  ['top', 1],
+  ['golden', 1],
+  ['bigGold', 1],
+  ['tickets', 1],
+  ['gold', 2],
+  ['ticket', 2],
+  ['xp', 2],
+  ['shield', 1],
+  ['small', 1],
+];
+
+/** Each card kind's reward at boss levels 1–5. */
+const CARD_REWARDS: Record<BossCardKind, CardReward[]> = {
+  top: [{ goldenTickets: 2 }, { goldenTickets: 3 }, { goldenTickets: 4 }, { goldenTickets: 5 }, { goldenTickets: 6 }],
+  golden: [{ goldenTickets: 1 }, { goldenTickets: 1, gold: 20 }, { goldenTickets: 2 }, { goldenTickets: 2, gold: 20 }, { goldenTickets: 3 }],
+  bigGold: [{ gold: 60 }, { gold: 90 }, { gold: 120 }, { gold: 150 }, { gold: 180 }],
+  tickets: [{ tickets: 2 }, { tickets: 3 }, { tickets: 4 }, { tickets: 5 }, { tickets: 6 }],
+  gold: [{ gold: 30 }, { gold: 45 }, { gold: 60 }, { gold: 75 }, { gold: 90 }],
+  ticket: [{ tickets: 1 }, { tickets: 1, gold: 10 }, { tickets: 2 }, { tickets: 2, gold: 10 }, { tickets: 3 }],
+  xp: [{ xp: 40 }, { xp: 60 }, { xp: 80 }, { xp: 100 }, { xp: 120 }],
+  shield: [{ shields: 1 }, { shields: 1, gold: 10 }, { shields: 2 }, { shields: 2, gold: 10 }, { shields: 3 }],
+  small: [{ gold: 5 }, { gold: 5 }, { gold: 10 }, { gold: 10 }, { gold: 15 }],
+};
+
+export interface BossCard {
+  kind: BossCardKind;
+  reward: CardReward;
+}
+
+/** The deck at each boss level (index 0 = level 1), before the seeded shuffle. */
+export const BOSS_DECKS: BossCard[][] = [0, 1, 2, 3, 4].map((level) =>
+  DECK_COPIES.flatMap(([kind, copies]) => Array.from({ length: copies }, () => ({ kind, reward: CARD_REWARDS[kind][level] }))),
+);
+
+/**
+ * What a card is worth in gold, to balance the decks: a Normal Ticket's average Wheel prize at the base jackpot (17), a
+ * Golden Ticket's (37: double gold, a miss refunds a Normal Ticket), 2 XP = 1 gold, a Streak Shield 30.
+ */
+export const CARD_GOLD_VALUE = { tickets: 17, goldenTickets: 37, xp: 0.5, shields: 30, gold: 1 } as const;
+
+export function cardGoldValue(reward: CardReward): number {
+  return (Object.keys(CARD_GOLD_VALUE) as (keyof CardReward)[]).reduce(
+    (sum, key) => sum + (reward[key] ?? 0) * CARD_GOLD_VALUE[key],
+    0,
+  );
 }

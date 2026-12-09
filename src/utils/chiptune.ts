@@ -536,6 +536,45 @@ export class ChiptuneEngine {
     }
   }
 
+  /**
+   * Boss victory (v1.11): a low "boss down" stomp, a snare roll, then a heroic minor-to-major march (A minor rising into
+   * C major) over a held chord. Distinct from the level-up arpeggio, the mastery march and the jackpot.
+   */
+  playBossVictory(delay = 0) {
+    if (!this.sfxReady()) return;
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + 0.01 + delay;
+    // The boss falls: two heavy low thuds sliding down.
+    this.tone({ bus: this.sfxBus, wave: 'triangle', midi: noteToMidi('E3'), when: t, dur: 0.22, gain: 0.35, slideTo: noteToMidi('A2') });
+    this.tone({ bus: this.sfxBus, wave: 'triangle', midi: noteToMidi('C3'), when: t + 0.24, dur: 0.3, gain: 0.35, slideTo: noteToMidi('E2') });
+    const roll = this.snareRollAt(t + 0.55);
+    const march: [string, number, number][] = [
+      ['A4', 0, 0.12],
+      ['C5', 0.15, 0.12],
+      ['E5', 0.3, 0.12],
+      ['A5', 0.45, 0.28],
+      ['G5', 0.78, 0.12],
+      ['E5', 0.93, 0.12],
+      ['G5', 1.08, 0.12],
+      ['C6', 1.23, 0.5],
+    ];
+    for (const [note, at, dur] of march) {
+      this.tone({ bus: this.sfxBus, wave: this.waves.pulse50, midi: noteToMidi(note), when: roll + at, dur, gain: 0.18 });
+    }
+    this.tone({ bus: this.sfxBus, wave: 'triangle', midi: noteToMidi('A2'), when: roll, dur: 0.7, gain: 0.3 });
+    this.tone({ bus: this.sfxBus, wave: 'triangle', midi: noteToMidi('G2'), when: roll + 0.78, dur: 0.4, gain: 0.3 });
+    const hold = roll + 1.23;
+    ['C6', 'E6', 'G6'].forEach((note) =>
+      this.tone({ bus: this.sfxBus, wave: this.waves.pulse25, midi: noteToMidi(note), when: hold, dur: 1.3, gain: 0.1, vibrato: true }),
+    );
+    this.tone({ bus: this.sfxBus, wave: 'triangle', midi: noteToMidi('C3'), when: hold, dur: 1.3, gain: 0.35 });
+
+    if (this.timer !== undefined) {
+      this.bgmBus.gain.setTargetAtTime(this.bgmVolume * 0.15, t, 0.05);
+      this.bgmBus.gain.setTargetAtTime(this.bgmVolume, hold + 1.5, 0.4);
+    }
+  }
+
   /** Quick snare roll on the effects bus; returns when it ends. */
   private snareRollAt(when: number): number {
     const ctx = this.ctx!;

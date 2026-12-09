@@ -49,6 +49,8 @@ interface AudioContextValue extends AudioSettings {
   playWheelWinSFX: (tier: 0 | 1 | 2) => void;
   playWheelMissSFX: () => void;
   playJackpotSFX: () => void;
+  /** A beaten boss's fanfare (v1.11). */
+  playBossVictorySFX: () => void;
   /** Demo only: seasonal songs played now, whatever the date (null: the trial's or the usual loop). */
   songPreview: SongId[] | null;
   setSongPreview: (songs: SongId[] | null) => void;
@@ -68,6 +70,7 @@ const sfx = {
   playWheelWinSFX: (tier: 0 | 1 | 2) => engine.playWheelWin(tier),
   playWheelMissSFX: () => engine.playWheelMiss(),
   playJackpotSFX: () => engine.playJackpot(),
+  playBossVictorySFX: () => engine.playBossVictory(),
 };
 
 /** Elements that get the retro click tick. */

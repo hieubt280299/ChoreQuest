@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import type { CharacterId, LevelUpReward } from '../types';
 import { getLevelFromXp, goldForLevelRange, skillPointsEarned } from '../utils/calculations';
-import { fortunesFavorTickets } from '../constants/gameRules';
 import { useThemeScope } from './useTheme';
 import { readStorage, writeStorage } from '../utils/storage';
 
@@ -65,7 +64,6 @@ export function useOwnLevelUp(characterId: CharacterId): { pending: LevelUpRewar
           to: level,
           bonusGold: goldForLevelRange(from, level),
           goldenTickets: level - from,
-          tickets: (level - from) * fortunesFavorTickets(state.characters[characterId]),
           skillPoints: skillPointsEarned(level) - skillPointsEarned(from),
         }
       : null;

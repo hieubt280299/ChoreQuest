@@ -1,0 +1,611 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as m from './.build/logic.mjs';
+
+// v1.11.0 "Boss Raid": the Weekly Boss Raid, shared reward cards, Streak Shields, Weekday Warrior and Weekend Hero, and
+// a skill rebalance. Named v1_11_0, not v1110: `npm test -- v111` matches file names by substring.
+let passed = 0;
+const check = (label, fn) => { fn(); passed += 1; console.log('ok -', label); };
+const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+let n = 0;
+/** A quest log; `extra` overrides (baseXp, category, group, lucky, late, timestamp…). */
+const log = (date, by, extra = {}) => {
+  n += 1;
+  return {
+    id: `l${n}`, taskId: extra.taskId ?? `t${n}`, date, completedBy: by, timestamp: Date.parse(`${date}T10:00:00`) + n * 1000,
+    xpAwarded: { husband: 0, wife: 0 }, goldAwarded: { husband: 0, wife: 0 }, baseXp: 100, baseGold: 10, category: 'general', group: 'main', ...extra,
+  };
+};
+const WEEK = '2026-12-28'; // a Monday (the first boss week)
+const day = (offset) => m.addDays(WEEK, offset);
+/** A game whose first chronicle started on 2026-12-01 (it runs to 2026-12-31), with these logs and boss weeks. */
+const game = (logs = [], raids = [], extra = {}) => ({ ...m.createInitialState('2026-12-01'), logs, raids, ...extra });
+const raid = (boss, maxHp = 1000, extra = {}) => ({ week: WEEK, boss, level: 1, maxHp, ...extra });
+const close = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} vs ${expected}`);
+
+// --- Schedule ----------------------------------------------------------------------------------------------------
+check('boss weeks run Monday to Sunday', () => {
+  assert.equal(m.weekStart('2026-12-28'), WEEK);
+  assert.equal(m.weekStart('2027-01-03'), WEEK, 'Sunday belongs to the week before');
+  assert.equal(m.weekStart('2027-01-04'), '2027-01-04');
+});
+
+check('rotation: Dust Dragon → Twins → Ogre → Goblin; in winter the Snow Golem joins at the front', () => {
+  assert.equal(m.nextBossAfter(null, '2026-12-28'), 'golem', 'winter starts with the Golem');
+  assert.equal(m.nextBossAfter(null, '2027-03-01'), 'dragon');
+  assert.equal(m.nextBossAfter('golem', '2027-01-04'), 'dragon');
+  assert.equal(m.nextBossAfter('dragon', '2027-01-11'), 'twins');
+  assert.equal(m.nextBossAfter('twins', '2027-01-18'), 'ogre');
+  assert.equal(m.nextBossAfter('ogre', '2027-01-25'), 'goblin');
+  assert.equal(m.nextBossAfter('goblin', '2027-02-01'), 'golem', 'February is winter');
+  assert.equal(m.nextBossAfter('goblin', '2027-03-01'), 'dragon', 'no Golem in March');
+  assert.equal(m.nextBossAfter('goblin', '2027-11-29'), 'dragon', 'a week starting in November is not winter');
+});
+
+check('the first boss: the Snow Golem on 2026-12-28 at level 1; a newer household on the first Monday after it began', () => {
+  const settled = m.advanceDays(game(), '2026-12-28');
+  assert.equal(settled.raids.length, 1);
+  assert.deepEqual({ ...settled.raids[0], maxHp: undefined }, { week: WEEK, boss: 'golem', level: 1, maxHp: undefined });
+  assert.equal(m.advanceDays(game(), '2026-12-27').raids.length, 0, 'nothing before');
+  assert.equal(m.firstBossWeek(m.createInitialState('2027-03-03')), '2027-03-08');
+  assert.equal(m.firstBossWeek(m.createInitialState('2027-03-08')), '2027-03-15', 'the first Monday after, not the day it began');
+});
+
+check('beaten: the next boss comes one level higher (5 stays 5); escaped: a quiet week, then one level lower', () => {
+  assert.equal(m.levelAfter({ level: 2, result: { outcome: 'won' } }), 3);
+  assert.equal(m.levelAfter({ level: 5, result: { outcome: 'won' } }), 5);
+  assert.equal(m.levelAfter({ level: 3, result: { outcome: 'escaped' } }), 2);
+  assert.equal(m.levelAfter({ level: 1, result: { outcome: 'escaped' } }), 1);
+  assert.equal(m.levelAfter({ level: 3, result: { outcome: 'left' } }), 3, 'a boss that left keeps the level');
+  // An escape: no quests at all for the Golem's week.
+  const start = { ...game(), raids: [{ week: WEEK, boss: 'golem', level: 3, maxHp: 500 }] };
+  const quiet = m.advanceDays(start, '2027-01-05');
+  assert.equal(quiet.raids[1].result.outcome, 'escaped');
+  assert.deepEqual(quiet.raids[0], { week: '2027-01-04', rest: true });
+  const after = m.advanceDays(quiet, '2027-01-11');
+  assert.equal(after.raids[0].boss, 'dragon', 'the order goes on from where it was');
+  assert.equal(after.raids[0].level, 2);
+});
+
+check('catching up: missed weeks are settled one by one', () => {
+  const settled = m.advanceDays(game(), '2027-01-20');
+  // Golem (escaped) → quiet week → Dragon (escaped) → quiet week.
+  assert.deepEqual(settled.raids.map((item) => [item.week, item.boss ?? 'rest', item.level ?? null, item.result?.outcome ?? null]), [
+    ['2027-01-18', 'rest', null, null],
+    ['2027-01-11', 'dragon', 1, 'escaped'],
+    ['2027-01-04', 'rest', null, null],
+    [WEEK, 'golem', 1, 'escaped'],
+  ]);
+  assert.equal(m.advanceDays(settled, '2027-01-20'), settled, 'settled once');
+});
+
+// --- HP --------------------------------------------------------------------------------------------------------------
+check('usual week: the average of the last 4 boss weeks, with this boss\'s weakness, Lucky and Both, not its strength', () => {
+  assert.equal(m.usualWeek(game(), 'dragon', WEEK), 500, 'no quests yet: 500');
+  const logs = [
+    log(day(-7), 'wife', { baseXp: 100 }), // week of 12-21: 100
+    log(day(-14), 'husband', { baseXp: 100, category: 'cleaning' }), // 12-14: weak ×2 = 200
+    log(day(-21), 'both', { baseXp: 100, lucky: true }), // 12-07: ×2 ×1.5 = 300
+    log(day(-28), 'wife', { baseXp: 400 }), // 11-30: 400
+    log(day(-35), 'wife', { baseXp: 9999 }), // a 5th week back: not counted
+  ];
+  close(m.usualWeek(game(logs), 'dragon', WEEK), (100 + 200 + 300 + 400) / 4, 'average');
+  close(m.usualWeek(game(logs.slice(0, 2)), 'dragon', WEEK), 150, 'weeks before the first quest are skipped');
+  const late = [log(day(-7), 'wife', { baseXp: 100 }), log(day(-6), 'wife', { baseXp: 500, late: true })];
+  close(m.usualWeek(game(late), 'golem', WEEK), 100, 'late quests don\'t count');
+});
+
+check('max HP = round(75% × usual week × factor × level HP), fixed when the boss arrives', () => {
+  const state = game([log(day(-7), 'wife', { baseXp: 1000 })]);
+  for (const boss of ['golem', 'dragon', 'twins', 'ogre', 'goblin']) {
+    m.BOSS_LEVEL_HP.forEach((share, index) => {
+      // The log is a General quest: the goblin's weakness, so it counts double there.
+      const usual = 1000 * (boss === 'goblin' ? 2 : 1);
+      assert.equal(m.bossMaxHp(state, boss, index + 1, WEEK), Math.round(0.75 * usual * m.BOSS_FACTOR[boss] * share), `${boss} L${index + 1}`);
+    });
+  }
+  assert.deepEqual(m.BOSS_FACTOR, { golem: 0.92, dragon: 0.92, twins: 0.7, ogre: 0.98, goblin: 0.64 });
+});
+
+// --- Damage ----------------------------------------------------------------------------------------------------------
+check('damage = base XP × 2 on the weakness × 2 Lucky × 1.5 Both; late quests and hearts deal none', () => {
+  assert.equal(m.bossDamage({ baseXp: 40, category: 'cleaning', completedBy: 'wife' }, 'dragon'), 80);
+  assert.equal(m.bossDamage({ baseXp: 40, category: 'general', lucky: true, completedBy: 'both' }, 'dragon'), 120);
+  assert.equal(m.bossDamage({ baseXp: 40, group: 'heavy', completedBy: 'husband' }, 'golem'), 80, 'the Golem is weak to Heavy quests');
+  assert.equal(m.bossDamage({ baseXp: 40, category: 'general', completedBy: 'husband' }, 'goblin'), 80, 'Shopping and General');
+  const lateLog = log(day(0), 'wife', { late: true });
+  const fight = m.bossFight(game([lateLog]), raid('dragon'), day(1));
+  assert.equal(fight.hp, 1000);
+  assert.equal(fight.hits[lateLog.id], undefined);
+  const withHeart = { ...game(), hearts: [{ id: 'h', from: 'wife', to: 'husband', date: day(0), timestamp: 1 }] };
+  assert.equal(m.bossFight(withHeart, raid('dragon'), day(1)).hp, 1000);
+});
+
+check('hits land day by day, then in time order; an undo heals the boss; a Fix moves the damage', () => {
+  const heavy = log(day(1), 'wife', { group: 'heavy', baseXp: 50, timestamp: Date.parse(`${day(1)}T09:00:00`) });
+  const plain = log(day(1), 'husband', { baseXp: 100, timestamp: Date.parse(`${day(1)}T08:00:00`) });
+  // Tuesday: 2 frost layers; the plain quest lands first (−20%), then the heavy one melts the frost.
+  const fight = m.bossFight(game([heavy, plain]), raid('golem'), day(2));
+  close(fight.hits[plain.id].damage, 80, 'plain');
+  close(fight.hits[heavy.id].damage, 100, 'heavy');
+  // A wrong clock can't move a hit to another day: a Tuesday log stamped on Monday still lands on Tuesday.
+  const early = log(day(1), 'wife', { baseXp: 100, timestamp: Date.parse(`${day(0)}T01:00:00`) });
+  close(m.bossFight(game([early]), raid('golem'), day(2)).hits[early.id].damage, 80, 'Tuesday frost');
+  const undone = m.bossFight(game([heavy]), raid('golem'), day(2));
+  assert.ok(undone.hp > fight.hp, 'undo heals');
+  const fixed = m.bossFight(game([{ ...plain, completedBy: 'wife' }]), raid('golem'), day(2));
+  assert.equal(fixed.damageBy.husband, 0);
+  assert.ok(fixed.damageBy.wife > 0);
+});
+
+// --- Strengths -------------------------------------------------------------------------------------------------------
+check('Snow Golem: a frost layer each midnight (max 5), −10% each; a Heavy quest melts them first', () => {
+  const logs = [
+    log(day(0), 'husband', { baseXp: 100 }), // frost 1: 90
+    log(day(1), 'husband', { group: 'heavy', baseXp: 50 }), // frost 2 → melted: 100
+    log(day(1), 'wife', { baseXp: 100 }), // frost 0: 100
+    log(day(2), 'wife', { baseXp: 100 }), // frost 1: 90
+  ];
+  const fight = m.bossFight(game(logs), raid('golem'), day(2));
+  close(fight.hp, 1000 - 90 - 100 - 100 - 90, 'hp');
+  assert.equal(fight.frost, 1);
+  assert.equal(m.bossFight(game(), raid('golem'), day(6)).frost, 5, 'up to 5');
+});
+
+check('Dust Dragon: the shield faces last week\'s top damage dealer on Monday (tie: the wife), then switches daily', () => {
+  assert.equal(m.bossFight(game(), raid('dragon'), day(0)).shieldFaces, 'wife', 'a tie faces the wife');
+  const lastWeek = [log(day(-7), 'husband', { baseXp: 300 }), log(day(-6), 'wife', { baseXp: 100 })];
+  const mon = log(day(0), 'husband', { baseXp: 100 });
+  const tue = log(day(1), 'husband', { baseXp: 100 });
+  const both = log(day(1), 'both', { baseXp: 100 });
+  const fight = m.bossFight(game([...lastWeek, mon, tue, both]), raid('dragon'), day(1));
+  close(fight.hits[mon.id].damage, 50, 'shielded Monday');
+  close(fight.hits[tue.id].damage, 125, 'exposed Tuesday');
+  // A Both quest counts half for each side: 150 base → 75 × 1.25 (husband, exposed) + 75 × 0.5 (wife, shielded).
+  close(fight.hits[both.id].damage, Math.round(75 * 1.25 + 75 * 0.5), 'both');
+  assert.equal(fight.shieldFaces, 'wife');
+});
+
+check('Mold Slime Twins: hits split, A heals B (Mon/Wed/Fri nights), B shields A (Tue/Thu/Sat), no spill, enrage', () => {
+  const half = 200;
+  const mon = log(day(0), 'wife', { baseXp: 100 }); // 50 each: A 150, B 150; Monday night: B +40 → 190
+  const fight1 = m.bossFight(game([mon]), raid('twins', 400), day(1));
+  close(fight1.twins.a, 150, 'A');
+  close(fight1.twins.b, 190, 'B healed by 20% of its max');
+  assert.equal(fight1.twinShield, true, 'Tuesday: B shields A');
+  // Tuesday: A takes −20%. A 400-XP hit kills B (200), A takes 160; the rest is lost.
+  const big = log(day(1), 'wife', { baseXp: 400 });
+  const enraged = log(day(1), 'husband', { baseXp: 25 }); // A alone: −20% → 20
+  const wed = log(day(2), 'wife', { baseXp: 100 }); // Wednesday midnight: A +40; hit 80
+  const fight2 = m.bossFight(game([big, enraged, wed]), raid('twins', 400), day(1));
+  close(fight2.twins.b, 0, 'B down');
+  close(fight2.twins.a, half - 160 - 20, 'A enraged');
+  assert.equal(fight2.hits[big.id].damage, 360);
+  const fight3 = m.bossFight(game([big, enraged, wed]), raid('twins', 400), day(2));
+  // Wednesday: A 20 + 40 (enrage heal) = 60, the 80 hit kills it.
+  assert.equal(fight3.defeated, true);
+  assert.deepEqual(fight3.lastHit, ['wife']);
+  assert.equal(fight3.hits[wed.id].damage, 60);
+});
+
+check('Hungry Ogre: a new totem each midnight (max 3); Both and every 6th solo quest break the oldest; Wind seeded', () => {
+  assert.equal(m.bossFight(game(), raid('ogre'), day(0)).totems.length, 1);
+  const three = m.bossFight(game(), raid('ogre'), day(4)).totems;
+  assert.deepEqual([...three].sort(), ['healing', 'shield', 'wind']);
+  const before = m.bossFight(game(), raid('ogre'), day(2)).totems;
+  const both = log(day(2), 'both', { baseXp: 10 });
+  assert.deepEqual(m.bossFight(game([both]), raid('ogre'), day(2)).totems, before.slice(1), 'Both breaks the oldest');
+  const solos = Array.from({ length: 6 }, () => log(day(0), 'wife', { baseXp: 1 }));
+  assert.deepEqual(m.bossFight(game(solos.slice(0, 5)), raid('ogre'), day(0)).totems.length, 1);
+  assert.deepEqual(m.bossFight(game(solos), raid('ogre'), day(0)).totems, [], 'the 6th solo quest breaks it');
+  // Wind: a miss is picked from the log id, the same on every device.
+  const wind = ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08']
+    .map((week) => ({ week, totems: m.bossFight(game(), { ...raid('ogre'), week }, week).totems }))
+    .find((item) => item.totems[0] === 'wind');
+  assert.ok(wind, 'a week whose first totem is Wind');
+  for (let index = 0; index < 8; index += 1) {
+    const hit = log(wind.week, 'husband', { baseXp: 100 });
+    const fight = m.bossFight(game([hit]), { ...raid('ogre'), week: wind.week }, wind.week);
+    assert.equal(!!fight.hits[hit.id].missed, m.seededUnit(`${hit.id}|wind`) < 0.5);
+    assert.equal(fight.hits[hit.id].damage, fight.hits[hit.id].missed ? 0 : 100);
+  }
+});
+
+check('Hungry Ogre: the Shield totem halves damage, the Healing totem heals 5% of max HP each night', () => {
+  const weeks = Array.from({ length: 30 }, (_, index) => m.addDays('2027-01-04', 7 * index));
+  const first = (totem) => weeks.find((week) => m.bossFight(game(), { ...raid('ogre'), week }, week).totems[0] === totem);
+  const shieldWeek = first('shield');
+  const hit = log(shieldWeek, 'husband', { baseXp: 100 });
+  assert.equal(m.bossFight(game([hit]), { ...raid('ogre'), week: shieldWeek }, shieldWeek).hits[hit.id].damage, 50);
+  const healWeek = first('healing');
+  const blow = log(healWeek, 'husband', { baseXp: 200 });
+  close(m.bossFight(game([blow]), { ...raid('ogre'), week: healWeek }, m.addDays(healWeek, 1)).hp, 1000 - 200 + 50, 'healed');
+});
+
+check('Clutter Goblin: 2 guards each midnight (max 4, 4–6% each); hits split, no spill; weakness hits go straight to it', () => {
+  const mon = m.bossFight(game(), raid('goblin'), day(0));
+  assert.equal(mon.guards.length, 2);
+  for (const guard of mon.guards) assert.ok(guard >= 40 && guard <= 60, `guard ${guard}`);
+  assert.equal(m.bossFight(game(), raid('goblin'), day(3)).guards.length, 4, 'capped at 4');
+  const split = log(day(0), 'wife', { baseXp: 30, category: 'cleaning' });
+  const fight = m.bossFight(game([split]), raid('goblin'), day(0));
+  close(fight.hp, 990, 'a third to the goblin');
+  fight.guards.forEach((guard, index) => close(guard, mon.guards[index] - 10, `guard ${index}`));
+  const weak = log(day(0), 'wife', { baseXp: 50, category: 'shopping' });
+  close(m.bossFight(game([weak]), raid('goblin'), day(0)).hp, 900, 'weakness bypasses the guards');
+  const crush = log(day(0), 'wife', { baseXp: 300, category: 'laundry' });
+  const crushed = m.bossFight(game([crush]), raid('goblin'), day(0));
+  assert.equal(crushed.guards.length, 0, 'guards die');
+  close(crushed.hp, 900, 'the goblin takes only its share: the rest is lost');
+});
+
+// --- Result ----------------------------------------------------------------------------------------------------------
+check('the win is recorded by the quest that drops the boss (via settle), with the last hit; a win is final', () => {
+  const kill = log(day(2), 'both', { baseXp: 1000 });
+  const before = game([log(day(0), 'wife', { baseXp: 10 })], [raid('dragon', 100)]);
+  assert.equal(m.advanceDays(before, day(2)).raids[0].result, undefined);
+  const won = m.advanceDays({ ...before, logs: [kill, ...before.logs] }, day(2));
+  assert.equal(won.raids[0].result.outcome, 'won');
+  assert.equal(won.raids[0].result.at, kill.timestamp);
+  assert.deepEqual(won.raids[0].result.lastHit, ['husband', 'wife'], 'a Both quest: both players');
+  const undone = m.advanceDays({ ...won, logs: won.logs.filter((item) => item.id !== kill.id) }, day(3));
+  assert.equal(undone.raids[0].result.outcome, 'won', 'undoing afterwards doesn\'t bring it back');
+  const solo = m.advanceDays(game([log(day(0), 'husband', { baseXp: 999 })], [raid('dragon', 100)]), day(0));
+  assert.deepEqual(solo.raids[0].result.lastHit, ['husband']);
+});
+
+check('settle records a win a v1.10 phone saved; advanceDays is the same object when nothing is due', () => {
+  const state = m.advanceDays(game([], [raid('golem', 100)]), day(1));
+  assert.equal(m.advanceDays(state, day(1)), state);
+  const saved = { ...state, logs: [log(day(1), 'wife', { baseXp: 500, group: 'heavy' })] };
+  assert.equal(m.advanceDays(saved, day(1)).raids[0].result.outcome, 'won');
+});
+
+check('the quest toast shows the hit', () => {
+  const hit = log(day(0), 'wife', { baseXp: 40, category: 'cleaning' });
+  const state = game([hit], [raid('dragon')]);
+  assert.deepEqual(m.bossHitFor(state, hit, day(0)), { damage: 40 }, 'weak ×2, shielded ×0.5');
+  assert.equal(m.bossHitFor(game([hit]), hit, day(0)), null, 'no boss, no hit');
+});
+
+// --- Breaks (v1.10) --------------------------------------------------------------------------------------------------
+// Chronicle 1 ends on Thursday 2026-12-31; the next starts on Thursday 2027-01-07 (a break from Friday to Wednesday).
+const withBreak = (state) => ({ ...state, chooseNextStart: true, nextChronicleStart: { after: 1, date: '2027-01-07' } });
+
+check('no boss raids during a break: a fight ends before it, and a week that starts in one has no boss', () => {
+  const state = withBreak(game());
+  assert.equal(m.fightLastDay(state, WEEK), '2026-12-31');
+  assert.equal(m.isBreakDay(state, '2027-01-04'), true);
+  // HP × Chronicle days ÷ 7: Monday to Thursday.
+  const full = m.bossMaxHp(game([log(day(-7), 'wife', { baseXp: 1000 })]), 'golem', 1, WEEK);
+  const short = m.bossMaxHp(withBreak(game([log(day(-7), 'wife', { baseXp: 1000 })])), 'golem', 1, WEEK);
+  assert.equal(short, Math.round((0.75 * 1000 * 0.92 * 4) / 7));
+  assert.ok(short < full);
+  // The Golem isn't beaten by Thursday: it leaves (no escape, level kept), the break week has no boss, the order goes on.
+  const settled = m.advanceDays(withBreak(game([], [{ ...raid('golem', 500), level: 3 }])), '2027-01-12');
+  assert.deepEqual(settled.raids.map((item) => [item.week, item.boss, item.level, item.result?.outcome ?? null]), [
+    ['2027-01-11', 'dragon', 3, null],
+    [WEEK, 'golem', 3, 'left'],
+  ]);
+});
+
+check('a break planned after the boss arrived still ends the fight early', () => {
+  const arrived = m.advanceDays(game(), WEEK);
+  assert.equal(m.fightLastDay(arrived, WEEK), day(6));
+  const later = m.advanceDays(withBreak(arrived), '2027-01-02');
+  assert.equal(later.raids[0].result.outcome, 'left');
+});
+
+check('a usual week is counted per Chronicle day; weeks with no Chronicle day are skipped', () => {
+  // A break from 2027-01-01 to 01-13: the week of 01-04 is all break; the weeks of 12-28 and 01-11 have 4 Chronicle days.
+  const logs = [log('2026-12-28', 'wife', { baseXp: 400 }), log('2026-12-21', 'wife', { baseXp: 700 })];
+  const state = { ...game(logs), chooseNextStart: true, nextChronicleStart: { after: 1, date: '2027-01-14' } };
+  close(m.usualWeek(state, 'dragon', '2027-01-18'), (0 + (400 / 4) * 7 + 700) / 3, 'per Chronicle day, the all-break week skipped');
+});
+
+// --- Reward cards ----------------------------------------------------------------------------------------------------
+const wonRaid = (lastHit = ['wife'], extra = {}) => raid('dragon', 100, { result: { outcome: 'won', at: 1, lastHit }, ...extra });
+
+check('the deck: 12 cards, the same at every level with bigger amounts; averages 1x to 3x (±1%)', () => {
+  const average = (level) => m.BOSS_DECKS[level - 1].reduce((sum, card) => sum + m.cardGoldValue(card.reward), 0) / 12;
+  for (const level of [1, 2, 3, 4, 5]) {
+    assert.equal(m.BOSS_DECKS[level - 1].length, 12);
+    const ratio = average(level) / average(1);
+    assert.ok(Math.abs(ratio - (1 + 0.5 * (level - 1))) <= 0.01 * (1 + 0.5 * (level - 1)), `L${level}: ${ratio}`);
+  }
+  close(Math.round(average(1)), 31, 'level 1 ≈ 31 gold');
+  assert.equal(m.CARD_GOLD_VALUE.tickets, 17);
+  assert.equal(m.CARD_GOLD_VALUE.goldenTickets, 37);
+});
+
+check('the grid is shuffled from the week and the boss: reopening never reshuffles', () => {
+  const deck = m.cardDeck(wonRaid());
+  assert.deepEqual(m.cardDeck(wonRaid()), deck);
+  assert.notDeepEqual(m.cardDeck({ ...wonRaid(), week: '2027-01-04' }).map((card) => card.kind), deck.map((card) => card.kind));
+  const kinds = (cards) => cards.map((card) => card.kind).sort();
+  assert.deepEqual(kinds(deck), kinds(m.BOSS_DECKS[0]));
+});
+
+check('flips: 2 each, 3 for the last hitter; a card already taken is refused; every card turns over at the end', () => {
+  let state = game([], [wonRaid(['wife'])]);
+  assert.equal(m.flipsLeft(state.raids[0], 'wife'), 3);
+  assert.equal(m.flipsLeft(state.raids[0], 'husband'), 2);
+  state = m.flipCardOnState(state, 'wife', 0, day(1), 1);
+  assert.equal(m.flipCardOnState(state, 'husband', 0, day(1), 2), 'raid.error.cardTaken');
+  for (const [who, index] of [['wife', 1], ['wife', 2], ['husband', 3]]) state = m.flipCardOnState(state, who, index, day(1), 3);
+  assert.equal(m.flipCardOnState(state, 'wife', 5, day(1), 4), 'raid.error.noFlips');
+  assert.equal(m.gridRevealed(state.raids[0]), false, 'waiting for the husband');
+  state = m.flipCardOnState(state, 'husband', 4, day(1), 5);
+  assert.equal(m.gridRevealed(state.raids[0]), true);
+  assert.equal(m.openGrid(state), state.raids[0], 'still open to look at until the next boss');
+  assert.equal(m.flipCardOnState(game([], [raid('dragon')]), 'wife', 0, day(1), 1), 'raid.error.noCards');
+});
+
+check('rewards: tickets, Golden Tickets, Streak Shields as they are; gold and XP like a quest, kept on the flip', () => {
+  const base = game([], [wonRaid()]);
+  const deck = m.cardDeck(base.raids[0]);
+  for (const [index, card] of deck.entries()) {
+    const next = m.flipCardOnState(base, 'wife', index, day(1), 99);
+    const before = base.characters.wife;
+    const after = next.characters.wife;
+    const flip = next.raids[0].flips[0];
+    assert.equal(after.tickets - before.tickets, card.reward.tickets ?? 0, card.kind);
+    assert.equal(after.goldenTickets - before.goldenTickets, card.reward.goldenTickets ?? 0, card.kind);
+    assert.equal(next.streakShields.wife, card.reward.shields ?? 0, card.kind);
+    assert.equal(flip.gold ?? 0, card.reward.gold ?? 0, card.kind);
+    assert.equal(flip.xp ?? 0, card.reward.xp ?? 0, card.kind);
+    assert.equal(after.xp - before.xp, card.reward.xp ?? 0, card.kind);
+    assert.equal(after.gold - before.gold, card.reward.gold ?? 0, `${card.kind} (no level-up at 40 XP)`);
+    assert.deepEqual({ by: flip.by, date: flip.date, at: flip.at }, { by: 'wife', date: day(1), at: 99 });
+  }
+});
+
+check('XP cards pay owed XP first, and a level-up pays its gold, replayed by the gold race', () => {
+  const xpIndex = m.cardDeck(wonRaid()).findIndex((card) => card.kind === 'xp');
+  const almost = m.XP_CURVE[0] - 10;
+  let state = game([], [wonRaid()]);
+  state = { ...state, characters: { ...state.characters, wife: { ...state.characters.wife, xp: almost } } };
+  const flipped = m.flipCardOnState(state, 'wife', xpIndex, day(1), Date.parse(`${day(1)}T12:00:00`));
+  assert.equal(m.getLevelFromXp(flipped.characters.wife.xp), 2);
+  assert.equal(flipped.characters.wife.gold, m.STANDARD_LEVEL_GOLD, 'level-up gold');
+  const result = { startDate: '2026-12-01', endDate: '2026-12-31' };
+  const race = m.goldRace(result, flipped.logs, [...flipped.events, ...m.cardEvents(flipped.raids)], { husband: 0, wife: flipped.characters.wife.xp });
+  assert.ok(m.raceMatchesGold(race, { husband: 0, wife: flipped.characters.wife.gold }));
+  const goldIndex = m.cardDeck(wonRaid()).findIndex((card) => card.kind === 'bigGold');
+  const rich = m.flipCardOnState(game([], [wonRaid()]), 'husband', goldIndex, day(1), 5);
+  const race2 = m.goldRace(result, [], m.cardEvents(rich.raids), { husband: 0, wife: 0 });
+  assert.equal(race2.husband.at(-1), 60, 'card gold in the race');
+  assert.equal(m.goldRace(result, [], [], { husband: 0, wife: 0 }).husband.at(-1), 0, 'without the cards it would not match');
+});
+
+check('when the next boss arrives, flips left are made at random (seeded, auto) and paid', () => {
+  const state = m.flipCardOnState(game([], [wonRaid(['husband'])]), 'husband', 0, day(1), 1);
+  const next = m.advanceDays(state, '2027-01-04');
+  assert.deepEqual([next.raids[0].boss, next.raids[0].level], ['twins', 2], 'the next boss, one level higher');
+  const grid = next.raids[1];
+  assert.equal(m.gridRevealed(grid), true);
+  const auto = grid.flips.filter((flip) => flip.auto);
+  assert.equal(auto.length, 2 + 2);
+  for (const flip of auto) assert.equal(flip.date, '2027-01-04');
+  assert.equal(new Set(grid.flips.map((flip) => flip.index)).size, grid.flips.length, 'no card twice');
+  assert.deepEqual(m.advanceDays(state, '2027-01-04').raids[1].flips, grid.flips, 'the same on every device');
+  assert.equal(m.openGrid(next), null, 'the old grid closes');
+});
+
+check('auto flips after a rollover are dated in the running chronicle', () => {
+  // Chronicle 1 now ends on Tuesday 2027-01-05, and the next boss arrived on Monday 01-04 (still chronicle 1). Nobody
+  // opens the app until 01-13: the flips are dated Day 1 of chronicle 2, where their gold now counts.
+  const state = m.setEndDateOnState(game([], [wonRaid(['wife'])]), '2027-01-05');
+  const next = m.advanceDays(state, '2027-01-13');
+  assert.equal(next.chronicle.startDate, '2027-01-06');
+  const grid = next.raids.find((item) => item.week === WEEK);
+  assert.equal(grid.flips.length, 5);
+  for (const flip of grid.flips) assert.equal(flip.date, '2027-01-06');
+  const gold = grid.flips.reduce((sum, flip) => sum + (flip.gold ?? 0), 0);
+  const race = m.goldRace({ startDate: next.chronicle.startDate, endDate: '2027-01-13' }, next.logs, [...next.events, ...m.cardEvents(next.raids)], {
+    husband: next.characters.husband.xp, wife: next.characters.wife.xp,
+  });
+  assert.ok(m.raceMatchesGold(race, { husband: next.characters.husband.gold, wife: next.characters.wife.gold }), `race ${gold}`);
+});
+
+check('cards can\'t be flipped during a break, and wait for Day 1', () => {
+  const won = withBreak(game([], [wonRaid()]));
+  const onBreak = m.advanceDays(won, '2027-01-02');
+  assert.equal(m.flipCardOnState(onBreak, 'wife', 0, '2027-01-02', 1), 'break.error.closed');
+  assert.ok(m.openGrid(onBreak), 'still open');
+  const dayOne = m.advanceDays(onBreak, '2027-01-07');
+  assert.equal(typeof m.flipCardOnState(dayOne, 'wife', 0, '2027-01-07', 2), 'object', 'Day 1: flips again');
+});
+
+// --- Streak Shield ---------------------------------------------------------------------------------------------------
+const TODAY = '2027-01-14';
+const streakGame = (extra = {}) => {
+  const base = m.advanceDays(m.createInitialState('2027-01-07'), TODAY);
+  const logs = [-3, -2, -1].map((offset) => log(m.addDays(TODAY, offset), 'wife', { taskId: 'dishes' }));
+  return { ...base, logs, tasks: [{ id: 'dishes', nameKey: 'task.dishes', xp: 10, gold: 10, category: 'cooking', group: 'main', enabled: true }], ...extra };
+};
+
+check('Streak Shield: keeps every 3+ day streak not done yet today; one a day; can\'t be used without one', () => {
+  const state = streakGame();
+  assert.deepEqual(m.shieldableStreaks(state, 'wife', TODAY), [{ taskId: 'dishes', days: 3 }]);
+  assert.equal(m.shieldStreaksOnState(state, 'wife', TODAY), 'shield.error.none');
+  const owned = { ...state, streakShields: { husband: 0, wife: 2 } };
+  const used = m.shieldStreaksOnState(owned, 'wife', TODAY);
+  assert.deepEqual(used.shieldsUsed, [{ characterId: 'wife', date: TODAY, taskIds: ['dishes'] }]);
+  assert.equal(used.streakShields.wife, 1);
+  assert.equal(m.shieldStreaksOnState(used, 'wife', TODAY), 'shield.error.usedToday');
+  assert.equal(m.shieldStreaksOnState({ ...owned, logs: [] }, 'wife', TODAY), 'shield.error.nothingToKeep');
+  assert.equal(m.shieldStreaksOnState(owned, 'husband', TODAY), 'shield.error.none');
+});
+
+check('a kept streak doesn\'t grow that day and goes on from the next; no Streak Freeze is spent on a shielded day', () => {
+  const owned = { ...streakGame(), streakShields: { husband: 0, wife: 1 } };
+  const used = m.shieldStreaksOnState(owned, 'wife', TODAY);
+  const tomorrow = m.addDays(TODAY, 1);
+  const index = m.streakIndexOf(used);
+  assert.equal(m.currentStreak(index, 'dishes', 'wife', tomorrow).days, 3, 'kept, not grown');
+  assert.equal(m.streakIfCompletedOn(index, 'dishes', 'wife', tomorrow), 4, 'goes on');
+  assert.equal(m.currentStreak(m.streakIndexOf(owned), 'dishes', 'wife', tomorrow).days, 0, 'without it: broken');
+  const settledWith = m.settleStreakFreezes({ ...used, freezesSettledOn: m.addDays(TODAY, -1) }, TODAY);
+  assert.equal(settledWith.freezes.length, 0, 'no Freeze spent');
+  const settledWithout = m.settleStreakFreezes({ ...owned, freezesSettledOn: m.addDays(TODAY, -1) }, TODAY);
+  assert.equal(settledWithout.freezes.length, 1, 'a Freeze without the shield');
+});
+
+check('Streak Shield: refused during a break; saved and loaded with the household', () => {
+  const state = withBreak(game([], [], { streakShields: { husband: 1, wife: 0 } }));
+  assert.equal(m.shieldStreaksOnState(m.advanceDays(state, '2027-01-02'), 'husband', '2027-01-02'), 'break.error.closed');
+});
+
+// --- Weekday Warrior and Weekend Hero ----------------------------------------------------------------------------
+check('Weekday Warrior (Mon–Fri) and Weekend Hero (Sat–Sun): XP and gold by the quest\'s own day', () => {
+  const skill = (id) => m.SKILL_POOL.find((item) => item.id === id);
+  assert.deepEqual(skill('weekday-warrior').effect, { kind: 'day_of_week', days: [1, 2, 3, 4, 5], xp: [0.07, 0.13, 0.2, 0.26], gold: [0.07, 0.13, 0.2, 0.26] });
+  assert.deepEqual(skill('weekend-hero').effect, { kind: 'day_of_week', days: [6, 0], xp: [0.12, 0.24, 0.36, 0.48], gold: [0.12, 0.24, 0.36, 0.48] });
+  const s = m.createInitialState('2027-01-04');
+  const chars = { ...s.characters, wife: { ...s.characters.wife, skills: [{ skillId: 'weekday-warrior', level: 4 }, { skillId: 'weekend-hero', level: 4 }] } };
+  const base = { xp: 100, gold: 100, category: 'general', group: 'main' };
+  const on = (date, by = 'wife') => m.computeRewardBreakdown(base, by, chars, m.SKILL_POOL, {}, {}, date).wife;
+  close(on('2027-01-04').xp, 126, 'Monday');
+  close(on('2027-01-08').gold, 126, 'Friday');
+  close(on('2027-01-09').xp, 148, 'Saturday');
+  close(on('2027-01-10').gold, 148, 'Sunday');
+  close(on('2027-01-09', 'both').xp, 74, 'Both: on the base share');
+  close(m.computeRewardBreakdown(base, 'wife', chars, m.SKILL_POOL).wife.xp, 100, 'no date, no bonus');
+  // A late entry belongs to its own day (yesterday, Sunday): late rules on top, 0 XP and half gold.
+  const late = m.lateRewardBreakdown(m.computeRewardBreakdown(base, 'wife', chars, m.SKILL_POOL, {}, {}, '2027-01-10')).wife;
+  assert.deepEqual([late.xp, late.gold], [0, 74]);
+  assert.match(source('src/context/GameContext.tsx'), /partnerStreaks\(index, entry\.taskId, completer, entry\.date\),\r?\n\s+entry\.date,/);
+  for (const language of ['en', 'vi']) {
+    for (const key of ['skill.weekdayWarrior.name', 'skill.weekdayWarrior.desc', 'skill.weekendHero.name', 'skill.weekendHero.desc']) {
+      assert.ok(m.translations[language][key], `${language} ${key}`);
+    }
+  }
+  assert.equal(m.translations.vi['skill.weekdayWarrior.name'], 'Chiến binh ngày thường');
+  assert.equal(m.translations.vi['skill.weekendHero.name'], 'Anh hùng cuối tuần');
+  assert.deepEqual(m.SKILL_FILTERS.filter((filter) => m.matchesSkillFilter(skill('weekend-hero'), filter)), ['all', 'general']);
+});
+
+// --- Rebalance -------------------------------------------------------------------------------------------------------
+check('rebalance: Fortune\'s Favor pays no level-up tickets; Laundry Pro splits XP and gold; Team Player stronger', () => {
+  const skill = (id) => m.SKILL_POOL.find((item) => item.id === id);
+  assert.deepEqual(skill('fortunes-favor').effect, { kind: 'spin_gold', gold: [0.2, 0.4, 0.6, 0.8] });
+  assert.equal(m.fortunesFavorTickets, undefined);
+  assert.deepEqual([skill('iron-will').effect.xp, skill('iron-will').effect.gold], [[0.3, 0.6, 0.9, 1.2], [0.25, 0.5, 0.75, 1]]);
+  assert.deepEqual(skill('team-player').effect.xp, [0.3, 0.6, 0.9, 1.2]);
+  assert.deepEqual(skill('team-player').effect.gold, [0.3, 0.6, 0.9, 1.2]);
+  assert.deepEqual(skill('zen-housekeeper').effect.xp, [0.16, 0.24, 0.32, 0.4], 'Fast Learner kept');
+  assert.equal(m.SKILL_REFUND_VERSION, '1.8.0', 'no refund');
+  assert.match(m.translations.en['skill.ironWill.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
+  assert.match(m.translations.vi['skill.ironWill.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
+  for (const language of ['en', 'vi']) {
+    assert.match(m.translations[language]['skill.fortunesFavor.desc'], /\{\{normalTickets\}\}/);
+    assert.doesNotMatch(m.translations[language]['skill.fortunesFavor.desc'], /\{\{values\}\}/);
+  }
+});
+
+// --- Save and load ---------------------------------------------------------------------------------------------------
+check('boss weeks, Streak Shields owned and used are saved in new fields and load back; malformed ones are dropped', () => {
+  const flipped = m.flipCardOnState(game([], [wonRaid()]), 'wife', 0, day(1), 7);
+  const state = { ...flipped, streakShields: { husband: 2, wife: 0 }, shieldsUsed: [{ characterId: 'husband', date: day(1), taskIds: ['a'] }] };
+  const doc = m.toHouseholdSections(state);
+  assert.deepEqual(doc.game.raids, state.raids);
+  const loaded = m.fromHouseholdDoc(doc, day(1), false);
+  assert.deepEqual(loaded.raids, state.raids);
+  assert.deepEqual(loaded.streakShields, state.streakShields);
+  assert.deepEqual(loaded.shieldsUsed, state.shieldsUsed);
+  const patch = m.householdPatch(game(), state);
+  for (const path of ['game.raids', 'game.streakShields', 'game.shieldsUsed']) assert.ok(path in patch, path);
+  assert.ok(!('game.characters.husband' in m.householdPatch(state, { ...state, raids: [] })), 'raids never ride on a character');
+  const messy = {
+    ...doc,
+    game: {
+      ...doc.game,
+      raids: [
+        { week: 'soon', boss: 'golem', level: 1, maxHp: 5 },
+        { week: WEEK, boss: 'kraken', level: 1, maxHp: 5 },
+        { week: WEEK, boss: 'golem', level: 9, maxHp: 5 },
+        { week: '2027-01-04', rest: true },
+        { week: WEEK, boss: 'golem', level: 2, maxHp: 50, result: { outcome: 'won', lastHit: ['wife', 'cat'] }, flips: [{ index: 99, by: 'wife', at: 1, date: WEEK }, { index: 3, by: 'wife', at: 1, date: WEEK, gold: 30 }] },
+      ],
+      streakShields: { husband: -1, wife: 2.7 },
+      shieldsUsed: [{ characterId: 'cat', date: WEEK, taskIds: [] }, { characterId: 'wife', date: WEEK, taskIds: ['x', 7] }],
+    },
+  };
+  const clean = m.fromHouseholdDoc(messy, day(1), false);
+  assert.deepEqual(clean.raids, [
+    { week: '2027-01-04', rest: true },
+    { week: WEEK, boss: 'golem', level: 2, maxHp: 50, result: { outcome: 'won', lastHit: ['wife'] }, flips: [{ index: 3, by: 'wife', at: 1, date: WEEK, gold: 30 }] },
+  ]);
+  assert.deepEqual(clean.streakShields, { husband: 0, wife: 2 });
+  assert.deepEqual(clean.shieldsUsed, [{ characterId: 'wife', date: WEEK, taskIds: ['x'] }]);
+});
+
+check('events of a type this version doesn\'t know are kept; card events are never stored', () => {
+  const shop = { id: 'buy-1', type: 'shop', characterId: 'wife', date: WEEK, timestamp: 1, gold: -20 };
+  const card = { id: 'card-1', type: 'card', characterId: 'wife', date: WEEK, timestamp: 1, gold: 20, xp: 0 };
+  const doc = m.toHouseholdSections(game());
+  const loaded = m.fromHouseholdDoc({ ...doc, game: { ...doc.game, events: [shop, card] } }, day(1), false);
+  assert.deepEqual(loaded.events, [shop]);
+});
+
+check('the Boss Raid has every text in English and Vietnamese', () => {
+  const keys = Object.keys(m.translations.en).filter((key) => /^(boss|raid|shield)\./.test(key) || key === 'settings.demoBoss');
+  assert.ok(keys.length > 60);
+  for (const key of keys) assert.ok(m.translations.vi[key], `vi ${key}`);
+  assert.equal(m.translations.en['raid.error.cardTaken'], 'Your partner just took that card. Pick another.');
+  assert.equal(m.translations.vi['raid.error.cardTaken'], 'Người ấy vừa lật thẻ này. Chọn thẻ khác nhé.');
+  assert.equal(m.translations.vi['shield.noUndo'], 'Đã dùng thì không lấy lại được.');
+  assert.deepEqual(['golem', 'dragon', 'twins', 'ogre', 'goblin'].map((boss) => m.translations.vi[`boss.${boss}`]), [
+    'Người tuyết', 'Rồng bụi', 'Song sinh nấm mốc', 'Yêu tinh đói bụng', 'Yêu tinh bừa bộn',
+  ]);
+});
+
+check('boss sprites fit their grids and use the shared palette', () => {
+  const sprites = source('src/assets/bossSprites.ts');
+  const blocks = [...sprites.matchAll(/export const (\w+): Sprite = \[([\s\S]*?)\];/g)];
+  assert.deepEqual(blocks.map((block) => block[1]), ['GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN', 'GUARD', 'TOTEM_HEALING', 'TOTEM_WIND', 'TOTEM_SHIELD', 'FROST']);
+  const rows = (name) => [...blocks.find((block) => block[1] === name)[2].matchAll(/'([^']*)'/g)].map((row) => row[1]);
+  for (const [name] of blocks.map((block) => [block[1]])) {
+    const grid = rows(name);
+    assert.equal(new Set(grid.map((row) => row.length)).size, 1, `${name}: rows of one width`);
+    for (const pixel of grid.join('')) assert.ok(pixel === '.' || m.PIXEL_PALETTE[pixel], `${name}: unknown pixel ${pixel}`);
+  }
+  assert.deepEqual([rows('FROST').length, rows('FROST')[0].length], [rows('GOLEM').length, rows('GOLEM')[0].length], 'the frost fits the Golem');
+  // A beaten boss topples over once, around its middle; never with reduced motion or low graphics.
+  const css = source('src/index.css');
+  assert.match(css, /\.boss-fall \{[^}]*transform-origin: 50% 50%/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.boss-fall \{\s*animation: none;/);
+});
+
+check('push: a fresh win is announced to the partner once per boss week', () => {
+  const now = Date.parse('2026-12-30T20:00:00');
+  const household = (raids) => ({ memberIds: ['a', 'b'], members: {}, chronicle: {}, game: { characters: {}, raids } });
+  assert.deepEqual(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem', result: { outcome: 'won', at: now - 1000 } }]), now), { week: WEEK, boss: 'golem' });
+  assert.equal(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem', result: { outcome: 'won', at: now - 2 * 86_400_000 } }]), now), null, 'too old');
+  assert.equal(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem' }]), now), null, 'not beaten');
+  assert.equal(m.reminders.freshBossWin(household([{ week: '2027-01-04', rest: true }, { week: WEEK, boss: 'golem', result: { outcome: 'won', at: now } }]), now)?.boss, 'golem');
+  assert.deepEqual(m.reminders.bossMessage('vi', 'dragon'), { title: 'Rồng bụi đã gục! ⚔️', body: 'Lật thẻ thưởng nào.', tag: 'boss', url: '/' });
+  assert.equal(m.reminders.bossMessage('en', 'twins').title, 'Mold Slime Twins is down! ⚔️');
+  const api = source('api/boss.ts');
+  assert.match(api, /push\.lastBoss/);
+  assert.match(api, /partnerOf\(household, uid\)/);
+});
+
+check("version, What's New and CHANGELOG are 1.11.0", () => {
+  assert.equal(m.APP_VERSION, '1.11.0');
+  assert.equal(JSON.parse(source('package.json')).version, '1.11.0');
+  const lock = JSON.parse(source('package-lock.json'));
+  assert.equal(lock.version, '1.11.0');
+  assert.equal(lock.packages[''].version, '1.11.0');
+  const release = m.PATCH_NOTES[0];
+  assert.equal(release.version, '1.11.0');
+  assert.equal(release.date, '2026-12-26');
+  for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
+  assert.deepEqual(Object.keys(release.notes), ['features', 'skills'], 'balance split into Skills (no quest changes)');
+  for (const line of release.notes.skills.vi) assert.match(line, /^(Tăng|Giảm) sức mạnh: /);
+  assert.match(source('CHANGELOG.md'), /## \[1\.11\.0\] - 2026-12-26\r?\n\r?\nSpec: \[UPDATE_v1\.11\.0\.md\]/);
+});
+
+console.log(`${passed} checks passed`);

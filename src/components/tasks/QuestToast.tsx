@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Fire } from 'pixelarticons/react';
+import { Fire, Sword } from 'pixelarticons/react';
 import { useEffect } from 'react';
 import { COIN } from '../../assets/sprites';
 import { useGame } from '../../context/GameContext';
@@ -68,6 +68,13 @@ export function QuestToast({ onChange }: { onChange: (log: TaskLog) => void }) {
                   {(reward.streakGold?.[id] ?? 0) > 0 && <Icon as={Fire} size={12} className="text-brick-700" />}
                 </span>
               ))}
+              {/* What it did to this week's boss (v1.11). */}
+              {reward.bossHit && (
+                <span className="inline-flex items-center gap-1 text-sm font-extrabold text-brick-600">
+                  <Icon as={Sword} size={12} />
+                  {reward.bossHit.missed ? t('raid.miss') : t('raid.hit', { damage: reward.bossHit.damage })}
+                </span>
+              )}
             </div>
           </div>
           {fixable && (

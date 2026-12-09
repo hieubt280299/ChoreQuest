@@ -3,9 +3,11 @@
 Minor version, "Boss Raid": the Weekly Boss Raid with shared reward cards, Streak Shields, two new skills (Weekday Warrior, Weekend Hero), and a skill rebalance. No skill point refund (`SKILL_REFUND_VERSION` stays `1.8.0`).
 
 * **Release:** 2026-12-26 (allowed from 2026-12-23, two weeks after v1.10.0 on 2026-12-09).
-* **First boss:** the Snow Golem, on Monday 2026-12-28 (or the first Monday after a break, if Chronicle 4 starts later).
-* **Backward compatible:** all new household data lives in new fields (`game.raids`, `game.streakShields`, `game.shieldsUsed`), never on the characters, so a phone still on v1.10 can't drop it when it saves a character.
-    * A v1.10 phone would still pay a quest without the new skills or Streak Shields. Automatic updates (v1.7.1) move it to v1.11 on its next launch.
+* **First boss:** the Snow Golem, on Monday 2026-12-28 (unless that Monday is a break day between Chronicles; see Breaks).
+* **Backward compatible:** all new household data lives in new fields (`game.raids`, `game.streakShields`, `game.shieldsUsed`), never on the characters or in `game.events`, so a phone still on v1.10 can't drop it when it saves.
+    * v1.10 drops event types it doesn't know when it loads (`parseEvents`), and every spin saves `game.events` whole, so a new event type would be erased. That's why card rewards are kept on the flips (section 2).
+    * A v1.10 phone would still pay a quest without the new skills or Streak Shields, wouldn't record a boss win (a v1.11 phone's `settle` does), and could spend a Streak Freeze on a shielded day. Automatic updates (v1.7.1) move it to v1.11 on its next launch or resume.
+* **Forward compatible:** v1.11's `parseEvents` keeps events of a type it doesn't know (the UI ignores them) instead of dropping them, so a later minor version, such as the v2.1 item shop, can add one without this problem.
 
 ---
 
@@ -17,9 +19,10 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 
 * **Rotation:** Dust Dragon → Mold Slime Twins → Hungry Ogre → Clutter Goblin, repeating.
 * **Winter** (a boss week starting in December, January or February): the Snow Golem joins at the front: Golem → Dragon → Twins → Ogre → Goblin.
-* **The first boss** is the Snow Golem on 2026-12-28, at level 1 (if a break from v1.10.0 covers that whole week, the first Monday after it). A household created later meets its first boss on the first Monday after it was created, at level 1, starting from the front of the season's order.
+* **The first boss** is the Snow Golem on 2026-12-28, at level 1 (if that Monday is a break day, the first Monday after it that's a Chronicle day). A household created later meets its first boss on the first Monday after its first Chronicle began (the day it was created: `createdAt` isn't in the game state), at level 1, starting from the front of the season's order.
 * **Beaten:** the next boss arrives the next Monday, one level higher (5 stays 5).
 * **Escaped:** no boss next Monday (a quiet week). The boss after that comes one level lower (1 stays 1). The order goes on from where it was.
+* **Catching up:** if nobody opens the app for a while, `settle` goes through the missed weeks one by one (each boss won from the quest logs, or escaped), so the level and the order come out as if the app had been opened every day.
 
 #### Level and HP
 
@@ -39,7 +42,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 * A quest's damage = its `baseXp` (already scaled by Effort level) × 2 if the boss is weak to it × 2 if it's the Lucky Quest × 1.5 if done Both.
 * **Late quests deal no damage** and don't count toward a usual week, so a week is final at midnight on Sunday (the same reason Gold Interest counts on-time quests only).
 * **Only quests hit the boss.** Hearts, Wheel spins and other daily actions deal no damage.
-* **Hits land in time order** (`timestamp`), and the boss's state is worked out from the week's quest logs each time (`bossFight(state, week)`). So both phones always agree, an undo heals the boss, and a Fix (re-assign) moves the damage to the other player.
+* **Hits land day by day** (`log.date`), **then in time order** (`timestamp`), so a phone with a wrong clock can't move a hit to another day's strength. The boss's state is worked out from the week's quest logs each time (`bossFight(state, week)`). So both phones always agree, an undo heals the boss, and a Fix (re-assign) moves the damage to the other player.
 * **A win is final:** once the boss reaches 0 HP the win is recorded. Undoing quests afterwards doesn't bring it back.
 
 #### The roster
@@ -60,13 +63,13 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
     * *Counter:* a Heavy quest every day.
 * **Dust Dragon: Scale ward.**
     * Each day its shield faces one player: their hits deal ×0.5 and the other player's deal ×1.25.
-    * On Monday it faces whoever dealt more damage in the last boss week (in a quiet week, more base XP; on a tie, the wife). It switches every midnight.
+    * On Monday it faces whoever dealt more damage in the last boss week (in a quiet week or a week with no boss, more on-time base XP; on a tie, the wife). It switches every midnight.
     * A Both quest counts half for each side.
     * *Counter:* the exposed player does more that day.
 * **Mold Slime Twins: Twins** (an endurance fight).
     * Each twin has half the max HP. While both stand, every hit is split evenly between them.
     * A twin's share bigger than its HP just kills it; the rest is lost, as with the goblin's guards.
-    * **Twin A** heals B by 20% of B's max HP (never above max) at the end of Monday, Wednesday, Friday and Sunday.
+    * **Twin A** heals B by 20% of B's max HP (never above max) at the end of Monday, Wednesday and Friday. (A heal at the end of Sunday would come after the fight is over.)
     * **Twin B** shields A on Tuesday, Thursday and Saturday: A takes −20%.
     * When one falls, the other **enrages**: it takes −20% from every hit and heals 20% of its own max HP at every midnight.
 * **Hungry Ogre: Totems.**
@@ -84,17 +87,21 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 
 #### Breaks between Chronicles (v1.10.0)
 
-* **A boss week with no Chronicle day:** no boss. It's neither a win nor an escape, and the level and the order wait for the next boss.
-* **A boss week partly in a break:** its max HP × (Chronicle days in that week ÷ 7).
-* **A usual week** is counted per Chronicle day (damage ÷ Chronicle days × 7), so break days don't make the next boss smaller.
-* Reward cards from a boss beaten just before a break open again on Day 1; they still turn over when the next boss arrives.
+**No boss raids during a break** (decided 2026-12-09): a boss is never there on a break day.
+
+* **A boss arrives only on a Monday that's a Chronicle day.** A week that starts in a break has no boss. It's neither a win nor an escape, and the level and the order wait for the next boss.
+* **A break that begins during a boss week ends the fight** on the Chronicle's last day. A boss not beaten by then just leaves (`outcome: 'left'`): no win and no escape, so the level stays and the order goes on.
+    * This also covers a break planned after the boss arrived.
+* **Max HP** × (Chronicle days in the week ÷ 7), from the break already planned when the boss arrives.
+* **A usual week** is counted per Chronicle day (damage ÷ Chronicle days × 7), so break days don't make the next boss smaller. Weeks with no Chronicle day are skipped: the usual week comes from the last 4 boss weeks that have one.
+* **Reward cards** can't be flipped on break days (section 2, Flow).
 
 #### Win, escape and last hit
 
 * **Recording the result.** The win is recorded by the op that drops the boss to 0, and by `settle` as a safety net, so a quest saved by a v1.10 phone still counts. The record keeps `{ outcome: 'won', at, lastHit }`.
 * **Last hit:** whoever finished the quest that dropped the boss to 0 (both players for a Both quest). They get a 3rd flip on the reward cards. Twins: the quest that drops the last twin.
-* **Escape:** settled at the first `settle` after Sunday: `{ outcome: 'escaped' }`, the quiet week, then the level drop.
-* **Push:** the last hitter's phone calls a new `/api/boss` (modelled on `api/heart.ts`). The partner gets "{boss} is down! Flip your reward cards." / "{boss} đã gục! Lật thẻ thưởng nào."
+* **Escape:** settled at the first `settle` after Sunday: `{ outcome: 'escaped' }`, the quiet week, then the level drop. A fight ended early by a break settles as `{ outcome: 'left' }` instead (see Breaks).
+* **Push:** the phone that records the win (the last hitter's, or the one whose `settle` records it) calls a new `/api/boss` (modelled on `api/heart.ts`). The server announces only a fresh win stored in `game.raids`, once per boss week, to the other account. The partner gets "{boss} is down! Flip your reward cards." / "{boss} đã gục! Lật thẻ thưởng nào."
 
 #### Shown
 
@@ -116,7 +123,8 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 
 #### Saved data
 
-* **`game.raids: RaidWeek[]`**, newest first, the last 12 kept. `householdPatch` adds `'game.raids'`; `fromHouseholdDoc` drops malformed entries.
+* **`game.raids: RaidWeek[]`**, newest first, the last 18 kept: as long as the quest logs (120 days), so a Chronicle's gold race can still replay its card flips.
+* `householdPatch` and `toHouseholdSections` add `'game.raids'`, `'game.streakShields'` and `'game.shieldsUsed'`; `fromHouseholdDoc` drops malformed entries.
 
   ```ts
   type BossId = 'golem' | 'dragon' | 'twins' | 'ogre' | 'goblin';
@@ -126,12 +134,13 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
     boss?: BossId;
     level?: 1 | 2 | 3 | 4 | 5;
     maxHp?: number;
-    result?: { outcome: 'won' | 'escaped'; at?: number; lastHit?: CharacterId[] };
-    flips?: { index: number; by: CharacterId; at: number; auto?: true }[];
+    result?: { outcome: 'won' | 'escaped' | 'left'; at?: number; lastHit?: CharacterId[] };
+    // Each flip keeps the day and the gold and XP it paid, for the gold race (section 2).
+    flips?: { index: number; by: CharacterId; at: number; date: string; gold?: number; xp?: number; auto?: true }[];
   }
   ```
 
-* **Created by `settle`** (`advanceDays`) on the first open each Monday. Strength state (frost, shield side, twins, totems, guards) is never stored; `bossFight` works it out from the week's quest logs.
+* **Created by `settle`** (`advanceDays`, after the Chronicle rollover) on the first open of each boss week. Strength state (frost, shield side, twins, totems, guards) is never stored; `bossFight` works it out from the week's quest logs.
 
 #### Balance check (real data)
 
@@ -157,18 +166,22 @@ The household's 8 full weeks of play (2026-10-05 to 2026-11-29, export of 2026-1
 
 #### Flow
 
-1. **Victory:** whoever opens the app first after the win sees a victory screen (`BossVictoryModal`): a new chiptune fanfare (`bossVictory` in `utils/chiptune.ts`) and the boss falling. It's still with reduced motion or low graphics.
-2. **The grid:** 12 face-down pixel cards, 3 × 4 on phones and 4 × 3 on wider screens (`RewardCardsGrid`, built on v1.10.0's `MatchCard`). It's **shared**: one grid for the couple.
+1. **Victory:** each player sees a victory screen (`RewardCardsModal`, opened by `BossVictoryWatcher`) the first time they open the app after the win (the last hitter right away; remembered on the device by boss week): a new chiptune fanfare (`playBossVictory` in `utils/chiptune.ts`) and the boss falling. It's still with reduced motion or low graphics.
+    * **It never closes by itself** (decided 2026-12-09). The victory screen and the grid stay until closed, and the Boss card reopens them any time until the next boss arrives, even after every card is turned over.
+2. **The grid:** 12 face-down pixel cards, 3 × 4 on phones and 4 × 3 on wider screens (in `RewardCardsModal`, built on v1.10.0's `MatchCard`). It's **shared**: one grid for the couple.
     * The deck for the boss's level is shuffled with a Fisher–Yates seeded from the week and boss, so reopening the app never reshuffles.
-3. **Flips:** 2 each, 3 for a last hitter (`flipCardOnState(state, characterId, index)`).
+3. **Flips:** 2 each, 3 for a last hitter (`flipCardOnState(state, characterId, index, today, now)`: an op never reads the clock itself).
     * A flipped card turns face up for both, with the flipper's name, and its reward is paid right away.
     * If both tap the same card at once, the transaction rejects the second: "Your partner just took that card. Pick another." / "Người ấy vừa lật thẻ này. Chọn thẻ khác nhé." (`raid.error.cardTaken`).
-4. **Waiting:** after your flips, the screen says "Waiting for {partner}…" / "Đang chờ {partner}…" and shows their flips live. In a household where the partner hasn't joined yet, the grid turns over right after your own flips.
+4. **Waiting:** after your flips, the screen says "Waiting for {partner}…" / "Đang chờ {partner}…" and shows their flips live. There's always a partner to wait for: a household can only play once both have joined (`canPlay`), so no boss is beaten before that.
 5. **Reveal:** once neither player has flips left, every card turns over, and the ones nobody took are dimmed.
-6. **Break days (v1.10.0):** cards can't be flipped during a break, since they pay gold and XP; a grid from a boss beaten just before a break opens again on Day 1.
-7. **Expiry:** when the next boss arrives, any flips left are made at random (seeded from the week and the player, marked `auto`), paid, and the grid is revealed.
+6. **Expiry:** when the next boss arrives, any flips left are made at random (seeded from the week and the player, marked `auto`) and the grid is revealed.
+    * They're dated that Monday and paid after any Chronicle rollover that day, so their gold counts for the new Chronicle.
+    * If nobody opened the app until a later Chronicle, they're dated its Day 1 instead, and during a break they wait for Day 1, so their gold always lands in the running Chronicle.
+7. **Break days (v1.10.0):** cards can't be flipped during a break, since they pay gold and XP.
+    * A grid still open when a break begins stays open through it: the next boss can only arrive on a Monday that's a Chronicle day, so the cards can be flipped again from Day 1 until then.
 
-* The Boss card keeps a "Flip your cards" button until then, and the grid can be reopened from it until the next boss.
+* The Boss card keeps a "Flip your cards" button while you have flips left, then "See the reward cards", until the next boss arrives.
 
 #### The deck
 
@@ -194,11 +207,10 @@ The same 12 cards at every level, with bigger amounts. Tickets and freezes come 
 #### Paying the rewards
 
 * **Tickets:** onto the character's `tickets` / `goldenTickets`.
-* **Gold:** onto the character's `gold`, plus a new `CardEvent` in `events` (`type: 'card'`, `characterId`, `date`, `timestamp`, `gold`).
-    * `goldRace` must replay it, or the race won't end at the final gold and `raceMatchesGold` hides the chart.
-    * The gold counts for the Chronicle running on the flip's date.
-* **XP:** through `grantBonusXp` (`BonusXpEvent` source `'card'`): owed XP is paid back first, and level-ups pay as usual.
-* **Streak Shields:** onto `game.streakShields: Record<CharacterId, number>`, kept until used, across Chronicles (see section 3). They're kept outside the characters so a v1.9 phone can't drop them.
+* **Gold and XP:** through `grantRewards`, like a quest's. The gold goes onto the character's `gold` and counts for the Chronicle running on the flip's date. Owed XP is paid back first, and level-ups pay as usual.
+    * **Kept on the flip, not as events:** each flip records what it paid (`gold`, `xp`). A new `card` event, or an `xp` event with a new source, would be dropped by a v1.10 phone when it loads and erased by its next save of `game.events`.
+    * `goldRace` and the Chronicle snapshot (`snapshotChronicle`) replay the flips from `game.raids`, or the race won't end at the final gold and `raceMatchesGold` hides the chart.
+* **Streak Shields:** onto `game.streakShields: Record<CharacterId, number>`, kept until used, across Chronicles (see section 3). They're kept outside the characters so a v1.10 phone can't drop them.
 
 ---
 
@@ -222,9 +234,9 @@ An **active** Streak Freeze, won only from reward cards. You use it on a busy da
     * A kept streak doesn't grow and pays no streak gold that day, like a Freeze; it goes on from the next day.
     * Quests you still do that day count as usual.
     * On a shielded day with nothing done, no Streak Freeze is spent: `streakWouldBreak` sees the shield.
-* **Saved:** `game.shieldsUsed: { characterId, date, taskIds }[]`, pruned like freezes (`pruneLogs`); the count owned in `game.streakShields`.
+* **Saved:** `game.shieldsUsed: { characterId, date, taskIds }[]`, pruned like freezes (`pruneLogs` in `settle`); the count owned in `game.streakShields`.
 * **Streaks:** `buildStreakIndex` takes the used shields, and each (quest, player, date) in one is a kept day with no day off (`kept()`), like a frozen day but per quest.
-* **Op:** `useStreakShieldOnState(state, characterId, today)`. Errors: `shield.error.none`, `shield.error.usedToday`, `shield.error.nothingToKeep`, and `break.error.closed` on a break day.
+* **Op:** `shieldStreaksOnState(state, characterId, today)` (not `use…`, which reads as a React hook). Errors: `shield.error.none`, `shield.error.usedToday`, `shield.error.nothingToKeep`, and `break.error.closed` on a break day.
 
 ---
 
@@ -238,7 +250,7 @@ An **active** Streak Freeze, won only from reward cards. You use it on a busy da
 * **XP and gold** on every quest done on those days, as a percent of the quest's base share, like other quest skills.
 * **The day** is the quest's date (`log.date`), so a late entry counts for the day it belongs to (late rules still apply: 0 XP, half gold).
 * **Balance (real data):** weekdays hold 65% of the household's base XP. At level 4, each skill comes to about +17% XP and gold over a whole week, the same as Steady Worker at level 4 (+36% on Moderate quests, which are 47% of the XP).
-* **Implementation:** new effect kind `day_of_week` with `days: number[]` (`Date.getDay()`: `[1, 2, 3, 4, 5]` / `[6, 0]`) and `xp` / `gold` levels, handled in `applySkillBonuses` / `computeRewardBreakdown`.
+* **Implementation:** new effect kind `day_of_week` with `days: number[]` (`getDay()` of the local date, `parseDateKey(log.date)`: `[1, 2, 3, 4, 5]` / `[6, 0]`) and `xp` / `gold` levels, handled in `applySkillBonuses` (which then needs the quest's date) / `computeRewardBreakdown`.
 * Under the **General** filter chip. Icons: pixelarticons calendar variants (`weekday`, `weekend` keys).
 * **Descriptions:**
     * "Gain {{xp}} more XP and gold from quests done Monday to Friday." / "Thêm {{xp}} kinh nghiệm và vàng cho nhiệm vụ làm từ thứ Hai đến thứ Sáu."
@@ -248,7 +260,7 @@ An **active** Streak Freeze, won only from reward cards. You use it on a busy da
 
 ### 5. ⚖️ Skill Rebalance
 
-Values only, no refund. v2.0.0 turns 4 skills into hero innates with a refund, so this pass only fixes the outliers.
+Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Team and resets every skill point, so this pass only fixes the outliers.
 
 **How it was ranked:** each skill at level 4, on both players' real quests from 2026-11-05 to 2026-12-02 (export of 2026-12-03), with v1.9 values. The value is its gold per week, counting 2 XP as 1 gold, a Normal Ticket as 17 and a Golden Ticket as 37. Outliers are more than 30% above or 20% below the median (153 a week).
 
@@ -264,11 +276,11 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates with a refund, s
 * **Fast Learner** (134%) keeps its v1.9 values by choice: 16 / 24 / 32 / 40% XP + 0.5 / 1 / 1.5 / 2% per character level.
 * **Unchanged**, within range: Golden Touch and Gold Interest (127%), Steady Worker (117%), Hall of Fame (113%), Errand Runner, Quick Hands, Seesaw, Heavy Lifter, Speed Cleaner, Master Chef (86–100%).
 * **New skills:** Weekend Hero 119% and Weekday Warrior 107% in this window. Over all 9 weeks both give about +17%, so their values stay.
-* **Tag Team** is worth almost nothing (15 a week, 9%): a cover only pays when the spouse has a 3+ day streak on that quest and skipped it, which is rare. A bigger number can't fix that, so it's left for the v2.0.0 skill trim (rework or remove).
+* **Tag Team** is worth almost nothing (15 a week, 9%): a cover only pays when the spouse has a 3+ day streak on that quest and skipped it, which is rare. A bigger number can't fix that, so v2.0.0 removes it (decided 2026-12-09), along with a reset of every skill point, so nobody loses the points in it.
 * **Who it touches today:** the wife's Laundry Pro (L2: 45% → 50% gold and 60% XP). Neither player has Fortune's Favor or Team Player.
 * **Implementation:**
     * `SKILL_POOL` values and tier pip rows.
-    * Fortune's Favor: drop its level-up tickets (`fortunesFavorTickets` and the grant in `grantRewards` go). New description: "Gain {{gold}} more gold when you spin with a {{normalTicket}}." / "Thêm {{gold}} vàng khi quay bằng {{normalTicket}}."
+    * Fortune's Favor: drop its level-up tickets (`fortunesFavorTickets` and the grant in `grantRewards` go). New description: "Gain {{gold}} more gold from spins with {{normalTickets}}." / "Thêm {{gold}} vàng khi quay bằng {{normalTickets}}." (`SkillDescription` fills `{{normalTickets}}` with the ticket tooltip; there's no singular placeholder.)
     * Laundry Pro: XP and gold differ again, so `skill.ironWill.desc` names both: "Gain {{xp}} more XP and {{gold}} more gold from {{target}} quests." (EN + VI).
 
 ---
@@ -276,17 +288,17 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates with a refund, s
 ### 6. ✅ Release Checklist
 
 * **Tests:** `tests/v1_11_0.test.mjs`. Not `v1110`: `npm test -- v111` matches file names by substring and would also run it. It covers:
-    * **Schedule:** the rotation, winter Golem, quiet week, level up / down, and the first boss on 2026-12-28.
+    * **Schedule:** the rotation, winter Golem, quiet week, level up / down, the first boss on 2026-12-28, and catching up missed weeks.
     * **HP:** the usual week, history skipping, the default 500, and the factor × level.
     * **Damage:** weakness, Lucky, Both, late = 0, hearts deal none, time order, undo heals, a win is final.
     * **Each strength:** frost and melting; the shield side and Monday pick; twins heal, shield, no spill and enrage; totems (raise, break by Both and every 6th solo, Wind seeded, heal); guards (summon, cap, split, no spill, weakness bypass).
     * **Result:** the win from a quest and from `settle`, last hit (solo, Both), escape.
-    * **Cards:** the seeded shuffle, flips (2 / 3, taken card, waiting, reveal), auto flips at expiry, rewards (tickets, gold + `CardEvent` in the race, XP and level-ups, Streak Shields), and deck averages 1x–3x.
+    * **Cards:** the seeded shuffle, flips (2 / 3, taken card, waiting, reveal), auto flips at expiry (after a rollover, dated in the running Chronicle), rewards (tickets, gold and XP kept on the flip and replayed in the race, level-ups, Streak Shields), and deck averages 1x–3x.
     * **Streak Shield:** the streaks it keeps (3+ days, not done today), no growth and no streak gold that day, quests still done that day, no Freeze spent on a shielded empty day, one a day, errors.
     * **Weekday Warrior / Weekend Hero:** day split, late entries, Both.
-    * **Breaks (v1.10.0):** boss weeks (none, partial HP, usual week per Chronicle day), cards waiting until Day 1, Streak Shield refused.
+    * **Breaks (v1.10.0):** no boss in a week that starts in a break, a fight ended by a break (`left`, level kept, order goes on, also for a break planned later), partial HP, usual week per Chronicle day, weeks with no Chronicle day skipped, cards closed during a break and open again from Day 1, Streak Shield refused.
     * **Rebalance:** Fortune's Favor pays no level-up tickets; Laundry Pro's split XP and gold; Team Player.
-    * **Save and load:** `game.raids`, `game.streakShields`, `game.shieldsUsed` (malformed data dropped).
+    * **Save and load:** `game.raids`, `game.streakShields`, `game.shieldsUsed` (malformed data dropped); events of an unknown type kept, not dropped.
 * **Docs:** AGENT_GUIDE (bosses, cards, Streak Shield, new skills) and README (Boss Raid, Streak Shield).
 * **Release:** CHANGELOG, `package.json` version, a What's New entry in `patchNotes.ts` (EN + VI, short and gamer-friendly, Balance split into Skills / Quests), and ROADMAP statuses (Boss Raid, reward cards, Streak Shield, the two skills and the rebalance → Done (v1.11.0)).
 * **Release** planned for 2026-12-26 (allowed from 2026-12-23).
@@ -301,12 +313,22 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates with a refund, s
 * **Hearts** deal no damage: only quests hit the boss.
 * **The Dragon's Monday shield**, on a tie, faces the wife.
 * **Streak Shield:** today only; a confirmation before it's used; it can't be taken back once used.
+* **Answered 2026-12-09:**
+    * Each player sees the victory screen, not only the first to open the app.
+    * No boss raids during a break: a boss arrives only on a Monday that's a Chronicle day, and a break ends a fight early, with the boss leaving (no win, no escape).
+    * The victory screen and the reward cards never close by themselves, and can be reopened from the Boss card any time until the next boss arrives.
 * **Calls made while writing, no answer needed:**
     * The first boss of a household created later.
-    * The grid turning over at once when the partner hasn't joined.
+    * ~~The grid turning over at once when the partner hasn't joined.~~ Dropped while building: a household only plays once both have joined (`canPlay`), so no boss is beaten before that.
+* **Spec review, 2026-12-09** (checked against the v1.10.0 code; no answer needed):
+    * Card gold and XP are kept on the flips instead of a new `card` event, because a v1.10 phone would erase it. v1.11 keeps unknown event types from now on.
+    * Weeks with no Chronicle day don't count toward a usual week.
+    * Smaller fixes: missed weeks are caught up, hits are ordered by day and then by time, the Twins don't heal at the end of Sunday (the fight is over by then), and the Dragon's Monday pick covers a week with no boss. Also corrected: the first-boss wording, the flip op's arguments, the `/api/boss` checks, and the Fortune's Favor placeholder.
 * **For v2.0.0, confirmed** (recorded in ROADMAP):
     * The hero is saved on each quest log.
     * A late entry uses the hero on when it's logged.
     * Unlocking an avatar doesn't put it on.
     * One free change when v2.0.0 arrives.
     * The 24 hours are checked against server time in the Firestore rules.
+    * Tag Team is removed (2026-12-09).
+    * Every skill point is reset once, for both players, not only the points in the 4 skills that become innates (2026-12-09).

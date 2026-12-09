@@ -11,6 +11,7 @@ import type {
   CharacterId,
   Completer,
   GameState,
+  RaidWeek,
   RewardBreakdown,
   RewardToast,
   Streak,
@@ -45,16 +46,19 @@ import {
 } from '../utils/gameState';
 import { claimDailyTicketOnState } from '../utils/bonusXp';
 import { heartSentOn, sendHeartOnState } from '../utils/hearts';
-import { notifyPartnerOfHeart } from '../utils/push';
+import { notifyPartnerOfBoss, notifyPartnerOfHeart } from '../utils/push';
+import { bossHitFor, currentBossFight, latestBossWeek, type BossFight } from '../utils/bossRaid';
+import { flipCardOnState, openGrid } from '../utils/bossCards';
+import { shieldableStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, streakIndexOf } from '../utils/streakShield';
 import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
-import { breakDemoChronicle, endDemoBreak, finishDemoChronicle } from '../utils/demoChronicle';
-import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState, streakFreezes } from '../utils/chronicleBreak';
+import { beatDemoBoss, breakDemoChronicle, endDemoBreak, finishDemoChronicle } from '../utils/demoChronicle';
+import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState } from '../utils/chronicleBreak';
 import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
 import { luckyBase, luckyQuestId } from '../utils/lucky';
-import { buildStreakIndex, currentStreak, streakIfCompletedOn, type StreakIndex } from '../utils/streaks';
+import { currentStreak, streakIfCompletedOn, type StreakIndex } from '../utils/streaks';
 import { claimRewardOnState, rewardOffer, type RewardOffer } from '../utils/chronicleRewards';
 import { trackSave } from '../utils/savesInFlight';
 import { applyOp, replayOps, type GameOp, type OpResult } from '../utils/transactionUtils';
@@ -183,6 +187,20 @@ interface GameContextValue {
   moveBreakStart: (date: string) => ActionResult;
   /** Saves a finished Hero Pairs as this player's best, if it beats it. */
   saveHeroPairs: (ms: number, moves: number) => ActionResult;
+  /** This week's boss and its fight so far (null in a quiet week or a week with no boss). */
+  bossNow: { raid: RaidWeek; fight: BossFight } | null;
+  /** The reward card grid that's open (a beaten boss, until the next one arrives). */
+  rewardGrid: RaidWeek | null;
+  /** Flip card `index` of the open grid for this player (a level-up it pays shows like any other). */
+  flipCard: (index: number) => ActionResult;
+  /** Streak Shields this character owns, whether one was used today, and the streaks one would keep now. */
+  shieldsOwned: (characterId: CharacterId) => number;
+  shieldUsedToday: (characterId: CharacterId) => boolean;
+  shieldableStreaks: (characterId: CharacterId) => { taskId: string; days: number }[];
+  /** Use one of this character's Streak Shields today (after the player confirmed). */
+  activateStreakShield: (characterId: CharacterId) => ActionResult;
+  /** Demo only: fill this week with sample quests until the boss falls, to try the reward cards. */
+  beatDemoBoss: () => ActionResult;
   unlockSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   upgradeSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   isTaskDoneToday: (taskId: string) => boolean;
@@ -203,6 +221,14 @@ interface GameContextValue {
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
+
+/** Whether the newest boss was beaten in `after` but not yet in `before` (to tell the partner once). */
+function newlyWon(before: GameState, after: GameState): boolean {
+  const won = latestBossWeek(after.raids);
+  if (won?.result?.outcome !== 'won') return false;
+  const earlier = before.raids?.find((raid) => raid.week === won.week);
+  return earlier?.result?.outcome !== 'won';
+}
 
 /** Each recipient's spouse's current streak on `taskId` as of `date` (Tag Team). */
 function partnerStreaks(index: StreakIndex, taskId: string, completer: Completer, date: string) {
@@ -306,7 +332,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setLoading(false);
     // Store days settled while nobody had the app open (interest, chronicle rollover); server data only, never
     // stale cache. It's a transaction like any action, so when both devices try, the second finds nothing to do.
-    if (!household.fromCache && stored && advanceDays(stored, date) !== stored) void save(SETTLE_DAYS, date);
+    if (!household.fromCache && stored && advanceDays(stored, date) !== stored) {
+      // A boss beaten by a quest a phone still on v1.10 saved is recorded here; this phone then tells the partner.
+      void save(SETTLE_DAYS, date).then((final) => {
+        if (final.ok && newlyWon(stored, final.state)) void notifyPartnerOfBoss();
+      });
+    }
   }, [status, household, replaceState, save]);
 
   /**
@@ -446,7 +477,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const loggedBy = demo ? undefined : user?.uid;
       // What the latest run of the op produced, for the "Quest complete!" card.
       const outcome: { task?: Task; log?: TaskLog; levelUps?: ReturnType<typeof grantRewards>['levelUps'] } = {};
-      const { result } = commit({
+      const stateBefore = stateRef.current;
+      const { result, saved } = commit({
         id: newOpId(),
         update: (current) => {
           if (onBreak(current, date)) return 'break.error.closed';
@@ -459,7 +491,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           // The day's Lucky Quest doubles the (effort-scaled) base gold; late quests are never lucky.
           const lucky = !late && luckyQuestId(current.tasks, date, current.logs) === task.id;
           const base = luckyBase(intensityBase(task, intensity), lucky);
-          const index = buildStreakIndex(current.logs, undefined, streakFreezes(current));
+          const index = streakIndexOf(current);
           const full = computeRewardBreakdown(
             base,
             completer,
@@ -467,6 +499,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             SKILL_POOL,
             recipientStreaks(index, taskId, completer, date),
             partnerStreaks(index, taskId, completer, date),
+            date,
           );
           const breakdown = late ? lateRewardBreakdown(full) : full;
           const split = splitFromBreakdown(breakdown);
@@ -497,6 +530,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!result.ok) return fail(result.error);
       const { task, log, levelUps } = outcome;
       if (task && log) {
+        const hit = late ? null : bossHitFor(result.state, log, localDateKey());
         setReward({
           id: log.id,
           title: task.nameKey,
@@ -506,7 +540,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
           streakDays: log.streakDays,
           streakGold: log.streakGold,
           levelUps: levelUps ?? [],
+          ...(hit ? { bossHit: hit } : {}),
         });
+        // This quest beat the boss: once it's saved, the partner hears about it (households only).
+        if (!demo && newlyWon(stateBefore, result.state)) {
+          void saved.then((final) => {
+            if (final.ok) void notifyPartnerOfBoss();
+          });
+        }
       }
       return OK;
     },
@@ -630,7 +671,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
           const revoked = revokeRewards(current.characters, entry.xpAwarded, entry.goldAwarded);
           // Streaks as of that entry's day, not counting the entry itself. Later entries keep the bonus they earned.
-          const index = buildStreakIndex(current.logs, entry.id, streakFreezes(current));
+          const index = streakIndexOf(current, entry.id);
           const full = computeRewardBreakdown(
             { xp, gold, category, group },
             completer,
@@ -638,6 +679,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             SKILL_POOL,
             recipientStreaks(index, entry.taskId, completer, entry.date),
             partnerStreaks(index, entry.taskId, completer, entry.date),
+            entry.date,
           );
           // A late entry keeps the late rules when re-assigned.
           const breakdown = entry.late ? lateRewardBreakdown(full) : full;
@@ -751,10 +793,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const shownState = useMemo(() => withoutSpins(state, Object.keys(heldSpins)), [state, heldSpins]);
 
   const streakIndex = useMemo(
-    () => buildStreakIndex(state.logs, undefined, streakFreezes(state)),
+    () => streakIndexOf(state),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.logs, state.freezes, state.chronicle, state.prizeHistory],
+    [state.logs, state.freezes, state.chronicle, state.prizeHistory, state.shieldsUsed],
   );
+  const bossNow = useMemo(() => currentBossFight(state, today), [state, today]);
+  const rewardGrid = useMemo(() => openGrid(state), [state]);
   const breakToday = onBreak(state, today);
   const levelResetUnlocked = CHARACTER_IDS.some(
     (id) => getLevelFromXp(state.characters[id].xp) >= MAX_LEVEL,
@@ -834,6 +878,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
           const next = moveBreakStartOnState(current, date, localDateKey());
           return typeof next === 'string' ? fail(next) : next;
         }),
+      bossNow,
+      rewardGrid,
+      flipCard: (index) => {
+        if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');
+        const date = localDateKey();
+        const now = Date.now();
+        // A level-up it pays shows like any other (`useOwnLevelUp`).
+        return done(commit({ id: newOpId(), update: (current) => flipCardOnState(current, myCharacter, index, date, now) }).result);
+      },
+      shieldsOwned: (characterId) => shieldsOwned(state, characterId),
+      shieldUsedToday: (characterId) => shieldUsedOn(state, characterId, today),
+      shieldableStreaks: (characterId) => shieldableStreaks(state, characterId, today),
+      activateStreakShield: (characterId) => {
+        if (!canActAs(characterId)) return fail('household.error.ownCharacter');
+        const date = localDateKey();
+        return done(commit({ id: newOpId(), update: (current) => shieldStreaksOnState(current, characterId, date) }).result);
+      },
+      beatDemoBoss: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => beatDemoBoss(current, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
       saveHeroPairs: (ms, moves) => {
         if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');
         const now = Date.now();
@@ -873,6 +938,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           SKILL_POOL,
           recipientStreaks(streakIndex, taskId, completer, date),
           partnerStreaks(streakIndex, taskId, completer, date),
+          date,
         );
         return options?.late ? lateRewardBreakdown(full) : full;
       },
@@ -887,6 +953,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       loading,
       today,
       reward,
+      bossNow,
+      rewardGrid,
       myCharacter,
       demo,
       canActAs,

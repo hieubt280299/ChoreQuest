@@ -1,7 +1,8 @@
-import { Check, Fire, Home, Pencil, Shirt, ShoppingCart, Sparkles, Star, Undo } from 'pixelarticons/react';
+import { Check, Fire, Home, Pencil, Shirt, ShoppingCart, Sparkles, Star, Sword, Undo } from 'pixelarticons/react';
 import { memo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import type { Streak, Task, TaskCategory, TaskLog } from '../../types';
+import type { BossId, Streak, Task, TaskCategory, TaskLog } from '../../types';
+import { WEAKNESS_MULTIPLIER } from '../../constants/bosses';
 import type { TranslationKey } from '../../utils/i18n';
 import { taskName } from '../../utils/taskNames';
 import { Card } from '../ui/Card';
@@ -35,6 +36,8 @@ interface TaskCardProps {
   streaks: [Streak, Streak];
   /** Today's Lucky Quest (double gold when done on time); never in yesterday's view. */
   lucky: boolean;
+  /** This week's boss is weak to this quest (double damage); never in yesterday's view (v1.11). */
+  weakBoss: BossId | null;
   /** Edit mode: the row's action opens the quest editor instead. */
   editing: boolean;
   canPlay: boolean;
@@ -53,7 +56,7 @@ const sameStreak = (a: Streak, b: Streak) => a.days === b.days && a.bonusGold ==
  * render, so they're compared by value).
  */
 export const TaskCard = memo(
-  function TaskCard({ task, log, yesterday, streaks, lucky, editing, canPlay, canFix, onEdit, onComplete, onFix }: TaskCardProps) {
+  function TaskCard({ task, log, yesterday, streaks, lucky, weakBoss, editing, canPlay, canFix, onEdit, onComplete, onFix }: TaskCardProps) {
     const { t, language } = useLanguage();
     const done = !!log;
     return (
@@ -80,6 +83,20 @@ export const TaskCard = memo(
                 }
                 content={t('lucky.help')}
                 triggerClassName="px-hit inline-flex items-center gap-1 bg-ember-400 px-1 py-0.5 leading-none text-ink shadow-[0_0_0_2px_#2b1a12]"
+              />
+            )}
+            {weakBoss && (
+              <Tooltip
+                align="right"
+                label={
+                  <>
+                    <Icon as={Sword} size={12} />
+                    <span className="font-arcade text-[9px]">x{WEAKNESS_MULTIPLIER}</span>
+                    <span className="sr-only">{t('raid.weakChip')}</span>
+                  </>
+                }
+                content={t('raid.weakHelp', { boss: t(`boss.${weakBoss}` as TranslationKey) })}
+                triggerClassName="px-hit inline-flex items-center gap-1 bg-brick-500 px-1 py-0.5 leading-none text-parchment-50 shadow-[0_0_0_2px_#2b1a12]"
               />
             )}
             {streaks.map((streak) => (
@@ -141,6 +158,7 @@ export const TaskCard = memo(
     prev.log === next.log &&
     prev.yesterday === next.yesterday &&
     prev.lucky === next.lucky &&
+    prev.weakBoss === next.weakBoss &&
     prev.editing === next.editing &&
     prev.canPlay === next.canPlay &&
     prev.canFix === next.canFix &&

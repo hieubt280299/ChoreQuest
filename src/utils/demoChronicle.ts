@@ -1,7 +1,7 @@
 // Demo only: "Finish this Chronicle" fills the last month with sample quests for both players and ends the chronicle,
 // so the results (pop-up, gold race, awards, crown, wins and rewards) can be tried without waiting a month.
 
-import type { Completer, GameState, TaskLog } from '../types';
+import type { Completer, GameState, RaidWeek, Task, TaskLog } from '../types';
 import { addDays, computeRewardBreakdown, defaultChronicle, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
 import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
@@ -9,6 +9,7 @@ import { SKILL_POOL } from '../constants/gameRules';
 import { advanceDays } from './gameState';
 import { luckyBase, luckyQuestId } from './lucky';
 import { CHARACTER_IDS } from '../constants/characters';
+import { bossFight, bossMaxHp, isWeakTo, latestBossWeek, levelAfter, nextBossAfter, weekStart } from './bossRaid';
 
 /** Days of sample play before today. */
 export const DEMO_CHRONICLE_DAYS = 30;
@@ -55,7 +56,7 @@ export function finishDemoChronicle(state: GameState, today: string): GameState 
       // The wife does a little more, so there's a winner to crown.
       const completedBy: Completer = roll < 0.42 ? 'husband' : roll < 0.9 ? 'wife' : 'both';
       const base = luckyBase(task, task.id === lucky);
-      const split = splitFromBreakdown(computeRewardBreakdown(base, completedBy, characters, SKILL_POOL));
+      const split = splitFromBreakdown(computeRewardBreakdown(base, completedBy, characters, SKILL_POOL, {}, {}, day));
       characters = grantRewards(characters, split).characters;
       logs.push({
         id: `demo-${task.id}-${day}`,
@@ -109,4 +110,67 @@ export function breakDemoChronicle(state: GameState, today: string): GameState {
 export function endDemoBreak(state: GameState, today: string): GameState | TranslationKey {
   if (!onBreak(state, today)) return 'chronicle.error.noBreak';
   return { ...state, chronicle: defaultChronicle(state.chronicle.id, today) };
+}
+
+/** A sample quest on `day`, paid through the normal reward code (Lucky Quest included), as the demo logs it. */
+function sampleLog(state: GameState, task: Task, day: string, completedBy: Completer, order: number): { state: GameState; log: TaskLog } {
+  const lucky = luckyQuestId(state.tasks, day, state.logs) === task.id;
+  const base = luckyBase(task, lucky);
+  const split = splitFromBreakdown(computeRewardBreakdown(base, completedBy, state.characters, SKILL_POOL, {}, {}, day));
+  const log: TaskLog = {
+    id: `demo-boss-${task.id}-${day}`,
+    taskId: task.id,
+    date: day,
+    completedBy,
+    xpAwarded: { husband: split.husband.xp, wife: split.wife.xp },
+    goldAwarded: { husband: split.husband.gold, wife: split.wife.gold },
+    timestamp: Date.parse(`${day}T08:00:00`) + order * 60_000,
+    baseXp: base.xp,
+    baseGold: base.gold,
+    category: task.category,
+    group: task.group,
+    ...(lucky ? { lucky: true } : {}),
+  };
+  return { state: { ...state, characters: grantRewards(state.characters, split).characters, logs: [log, ...state.logs] }, log };
+}
+
+/**
+ * Demo only ("Beat this week's boss"): this week gets a boss if it has none (even before the first boss week, or in a
+ * quiet week), then sample quests for both players fill the days so far, weakness first, until it falls. If the days so
+ * far can't beat it (a Monday), the demo boss is made weaker. Settling then records the win and opens the reward cards.
+ */
+export function beatDemoBoss(state: GameState, today: string): GameState | TranslationKey {
+  if (onBreak(state, today)) return 'break.error.closed';
+  const week = weekStart(today);
+  const existing = (state.raids ?? []).find((raid) => raid.week === week && raid.boss);
+  if (existing?.result) return existing.result.outcome === 'won' ? state : 'raid.error.over';
+  let raid: RaidWeek;
+  if (existing) raid = existing;
+  else {
+    const latest = latestBossWeek((state.raids ?? []).filter((item) => item.week < week));
+    const boss = nextBossAfter(latest?.boss ?? null, week);
+    const level = levelAfter(latest);
+    raid = { week, boss, level, maxHp: bossMaxHp(state, boss, level, week) };
+  }
+  let next: GameState = { ...state, raids: [raid, ...(state.raids ?? []).filter((item) => item.week !== week)] };
+  const boss = raid.boss!;
+  const tasks = state.tasks.filter((task) => task.enabled).sort((a, b) => Number(isWeakTo(boss, b)) - Number(isWeakTo(boss, a)));
+  const fallen = (current: GameState) => bossFight(current, current.raids[0], today).defeated;
+  let order = 0;
+  for (let day = week; day <= today && !fallen(next); day = addDays(day, 1)) {
+    if (day < state.chronicle.startDate) continue;
+    for (const task of tasks) {
+      if (next.logs.some((log) => log.taskId === task.id && log.date === day)) continue;
+      const completedBy: Completer = order % 5 === 4 ? 'both' : order % 2 === 0 ? 'wife' : 'husband';
+      next = sampleLog(next, task, day, completedBy, order).state;
+      order += 1;
+      if (fallen(next)) break;
+    }
+  }
+  // Too few days so far to beat it: halve the demo boss until the quests logged bring it down.
+  while (!fallen(next) && (next.raids[0].maxHp ?? 1) > 1) {
+    next = { ...next, raids: [{ ...next.raids[0], maxHp: Math.ceil((next.raids[0].maxHp ?? 1) / 2) }, ...next.raids.slice(1)] };
+  }
+  if (!fallen(next)) return 'raid.error.noBoss';
+  return advanceDays(next, today);
 }

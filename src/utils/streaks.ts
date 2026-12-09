@@ -1,4 +1,4 @@
-import type { CharacterId, Streak, StreakFreeze, TaskLog } from '../types';
+import type { CharacterId, Streak, StreakFreeze, StreakShieldUse, TaskLog } from '../types';
 import { addDays } from './calculations';
 import { CHARACTER_IDS } from '../constants/characters';
 
@@ -26,9 +26,9 @@ const emptyByCharacter = (): ByCharacter => ({ husband: new Set(), wife: new Set
 
 /**
  * Everything a streak is made of: the dates each character completed each quest, and the days that keep a streak
- * going without being a day of it. A player's Streak Freezes keep all their streaks as they were; a day their spouse
- * did one of their streak quests alone (Tag Team) keeps that streak but takes a day off it, so covering can't be
- * farmed for long.
+ * going without being a day of it. A player's Streak Freezes keep all their streaks as they were; a Streak Shield
+ * (v1.11) keeps the streaks it was used on the same way, quest by quest; a day their spouse did one of their streak
+ * quests alone (Tag Team) keeps that streak but takes a day off it, so covering can't be farmed for long.
  */
 export interface StreakIndex {
   /** taskId -> characterId -> dates completed. */
@@ -37,10 +37,17 @@ export interface StreakIndex {
   frozen: ByCharacter;
   /** taskId -> characterId -> days the spouse covered that quest: the streak goes on, one day shorter. */
   covered: Map<string, ByCharacter>;
+  /** taskId -> characterId -> days a Streak Shield kept that streak (no day added, none taken off). */
+  shielded: Map<string, ByCharacter>;
 }
 
-export function buildStreakIndex(logs: TaskLog[], excludeLogId?: string, freezes: StreakFreeze[] = []): StreakIndex {
-  const index: StreakIndex = { done: new Map(), frozen: emptyByCharacter(), covered: new Map() };
+export function buildStreakIndex(
+  logs: TaskLog[],
+  excludeLogId?: string,
+  freezes: StreakFreeze[] = [],
+  shields: StreakShieldUse[] = [],
+): StreakIndex {
+  const index: StreakIndex = { done: new Map(), frozen: emptyByCharacter(), covered: new Map(), shielded: new Map() };
   const entry = (map: Map<string, ByCharacter>, taskId: string) => {
     let found = map.get(taskId);
     if (!found) {
@@ -58,16 +65,24 @@ export function buildStreakIndex(logs: TaskLog[], excludeLogId?: string, freezes
     if (log.coveredFor) entry(index.covered, log.taskId)[log.coveredFor].add(log.date);
   }
   for (const freeze of freezes) index.frozen[freeze.characterId]?.add(freeze.date);
+  for (const shield of shields) {
+    for (const taskId of shield.taskIds) entry(index.shielded, taskId)[shield.characterId]?.add(shield.date);
+  }
   return index;
 }
 
 const frozen = (index: StreakIndex, characterId: CharacterId, date: string) => index.frozen[characterId].has(date);
 const covered = (index: StreakIndex, taskId: string, characterId: CharacterId, date: string) =>
   index.covered.get(taskId)?.[characterId].has(date) ?? false;
+const shielded = (index: StreakIndex, taskId: string, characterId: CharacterId, date: string) =>
+  index.shielded.get(taskId)?.[characterId].has(date) ?? false;
+/** A day that bridges the streak as it is: a Streak Freeze (every quest) or a Streak Shield (this quest). */
+const held = (index: StreakIndex, taskId: string, characterId: CharacterId, date: string) =>
+  frozen(index, characterId, date) || shielded(index, taskId, characterId, date);
 
-/** A day that keeps the character's streak on the quest going (a freeze, or a cover that takes a day off it). */
+/** A day that keeps the character's streak on the quest going (a freeze, a shield, or a cover that takes a day off). */
 function kept(index: StreakIndex, taskId: string, characterId: CharacterId, date: string): boolean {
-  return frozen(index, characterId, date) || covered(index, taskId, characterId, date);
+  return held(index, taskId, characterId, date) || covered(index, taskId, characterId, date);
 }
 
 /**
@@ -82,7 +97,7 @@ export function streakEndingOn(index: StreakIndex, taskId: string, characterId: 
   for (let date = endDate; ; date = addDays(date, -1)) {
     if (dates.has(date)) count += 1;
     else if (covered(index, taskId, characterId, date)) covers += 1;
-    else if (!frozen(index, characterId, date)) break;
+    else if (!held(index, taskId, characterId, date)) break;
   }
   return Math.max(0, count - covers);
 }
@@ -117,7 +132,7 @@ export function longestStreak(index: StreakIndex, characterId: CharacterId): num
       if (bridged) {
         for (let day = addDays(dates[i - 1], 1); day < dates[i]; day = addDays(day, 1)) {
           if (covered(index, taskId, characterId, day)) covers += 1;
-          else if (!frozen(index, characterId, day)) {
+          else if (!held(index, taskId, characterId, day)) {
             bridged = false;
             break;
           }

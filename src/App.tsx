@@ -24,6 +24,7 @@ import { LoadingScreen } from './components/ui/LoadingScreen';
 import { OfflineBadge } from './components/ui/OfflineBadge';
 import { SyncErrorToast } from './components/ui/SyncErrorToast';
 import { StartupNotices } from './components/chronicle/StartupNotices';
+import { BossVictoryWatcher } from './components/raid/BossVictoryWatcher';
 import { useAudio } from './context/AudioContext';
 import { useAuth } from './context/AuthContext';
 import { useGame } from './context/GameContext';
@@ -128,6 +129,7 @@ export default function App() {
       <SyncErrorToast />
       <HeartToast />
       <StartupNotices onOpenRewards={() => setRewardsOpen(true)} onOpenSkills={() => setView('skills')} />
+      <BossVictoryWatcher />
     </div>
   );
 }

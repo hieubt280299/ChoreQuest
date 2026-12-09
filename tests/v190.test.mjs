@@ -18,20 +18,20 @@ const log = (date, by, extra = {}) => ({
 const quest = { xp: 100, gold: 100, category: 'general', group: 'quick' };
 
 // --- Skill values ------------------------------------------------------------------
-check('skill values (v1.9.0)', () => {
+check('skill values (v1.9.0, with the v1.11 changes)', () => {
   const both = (id) => [skill(id).effect.xp, skill(id).effect.gold];
   assert.deepEqual(skill('gold-interest').effect.values, [0.01, 0.02, 0.03, 0.04]);
   assert.deepEqual(skill('gold-interest').effect.caps, [12, 20, 28, 36]);
-  assert.deepEqual(skill('fortunes-favor').effect.values, [2, 2, 2, 2]);
+  assert.equal(skill('fortunes-favor').effect.values, undefined, 'v1.11: no level-up tickets');
   assert.deepEqual(skill('fortunes-favor').effect.gold, [0.2, 0.4, 0.6, 0.8], 'spin bonus unchanged');
   assert.deepEqual(skill('zen-housekeeper').effect.xp, [0.16, 0.24, 0.32, 0.4]);
   assert.deepEqual(skill('zen-housekeeper').effect.xpPerCharacterLevel, [0.005, 0.01, 0.015, 0.02]);
   assert.deepEqual(both('quick-hands'), [[0.15, 0.25, 0.35, 0.45], [0.15, 0.25, 0.35, 0.45]]);
   assert.deepEqual(both('shop-savvy'), [[0.25, 0.4, 0.55, 0.7], [0.25, 0.4, 0.55, 0.7]]);
-  assert.deepEqual(both('iron-will'), [[0.25, 0.45, 0.65, 0.85], [0.25, 0.45, 0.65, 0.85]]);
+  assert.deepEqual(both('iron-will'), [[0.3, 0.6, 0.9, 1.2], [0.25, 0.5, 0.75, 1]], 'v1.11');
   assert.deepEqual(both('raid-master'), [[0.15, 0.3, 0.45, 0.6], [0.2, 0.4, 0.6, 0.8]]);
   assert.deepEqual(both('master-chef'), [[0.14, 0.28, 0.42, 0.56], [0.14, 0.28, 0.42, 0.56]]);
-  assert.deepEqual(both('team-player'), [[0.2, 0.4, 0.6, 0.8], [0.2, 0.4, 0.6, 0.8]]);
+  assert.deepEqual(both('team-player'), [[0.3, 0.6, 0.9, 1.2], [0.3, 0.6, 0.9, 1.2]], 'v1.11');
   assert.deepEqual(both('steady-worker'), [[0.09, 0.18, 0.27, 0.36], [0.09, 0.18, 0.27, 0.36]]);
   assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', gold: [0.25, 0.5, 0.75, 1] });
   // Unchanged.
@@ -122,11 +122,11 @@ check('Gold Interest pays only the day after an on-time quest', () => {
 });
 
 // --- Fortune's Favor -------------------------------------------------------------------
-check("Fortune's Favor: 2 Normal Tickets per level-up at every level, none per Chronicle", () => {
+check("Fortune's Favor: no Normal Tickets per Chronicle (v1.9), nor per level-up (v1.11)", () => {
   for (const level of [1, 2, 3, 4]) {
     const s = withChar(m.createInitialState(today), 'husband', { skills: [{ skillId: 'fortunes-favor', level }] });
     const { characters } = m.grantRewards(s.characters, { husband: { xp: m.XP_CURVE[0], gold: 0 }, wife: { xp: 0, gold: 0 } });
-    assert.equal(characters.husband.tickets, 2, `level ${level}`);
+    assert.equal(characters.husband.tickets, 0, `level ${level}`);
   }
   assert.doesNotMatch(source('src/utils/gameState.ts'), /bonusTickets/);
   assert.doesNotMatch(m.translations.en['skill.fortunesFavor.desc'], /Chronicle/);

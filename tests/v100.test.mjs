@@ -15,10 +15,10 @@ const withSkills = (state, id, skills, extra = {}) => ({
   characters: { ...state.characters, [id]: { ...state.characters[id], skills, ...extra } },
 });
 
-check('caps: 8 skill slots, 24 points, 15 skills', () => {
+check('caps: 8 skill slots, 24 points, 17 skills (v1.11)', () => {
   assert.equal(m.MAX_SKILLS_PER_CHARACTER, 8);
   assert.equal(m.MAX_SKILL_POINTS, 24);
-  assert.equal(m.SKILL_POOL.length, 15);
+  assert.equal(m.SKILL_POOL.length, 17);
 });
 
 check('Speed Cleaner lv3 + Fast Learner lv2 at character level 1 add up (values: v190)', () => {

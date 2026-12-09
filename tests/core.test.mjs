@@ -88,7 +88,7 @@ test('grant then revoke restores characters (incl. level-up bonus gold)', () => 
   s.characters.husband.xp = 220; // 10 XP from level 2
   const split = rewardSplit({ xp: 30, gold: 20, category: 'cleaning' }, 'husband', s.characters, SKILL_POOL);
   const { characters, levelUps } = calc.grantRewards(s.characters, split);
-  assert.deepEqual(levelUps, [{ characterId: 'husband', from: 1, to: 2, bonusGold: 50, goldenTickets: 1, tickets: 0, skillPoints: 1 }]);
+  assert.deepEqual(levelUps, [{ characterId: 'husband', from: 1, to: 2, bonusGold: 50, goldenTickets: 1, skillPoints: 1 }]);
   assert.equal(characters.husband.gold, 70);
   const back = calc.revokeRewards(characters, { husband: split.husband.xp, wife: 0 }, { husband: split.husband.gold, wife: 0 });
   // Tickets stay paid out (no farming by undo + redo); everything else is restored.

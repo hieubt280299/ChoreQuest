@@ -2,6 +2,41 @@
 
 All notable changes to ChoreQuest are listed here, newest first. Each version matches an `UPDATE_vX.Y.Z.md` spec in [docs/updates/](docs/updates/).
 
+## [1.11.0] - 2026-12-26
+
+Spec: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md)
+
+### Added
+
+- **Weekly Boss Raid** (`utils/bossRaid.ts`, `constants/bosses.ts`): a boss arrives each Monday and must be beaten by Sunday night; every on-time quest hits it.
+  - **Schedule:** Dust Dragon → Mold Slime Twins → Hungry Ogre → Clutter Goblin, with the Snow Golem at the front in winter (a boss week starting in December–February). The first boss is the Snow Golem on 2026-12-28; a household created later meets its first boss on the first Monday after its first Chronicle began. Beaten: the next boss is one level higher (max 5). Escaped: a quiet week, then one level lower. `settle` catches up missed weeks one by one.
+  - **HP:** round(75% × usual week × boss factor × level HP (100–150%)), fixed when the boss arrives. The usual week is the damage the couple's on-time quests of the last 4 boss weeks would have dealt to this boss (weakness, Lucky Quests and Both quests, not its strength), per Chronicle day × 7; 500 before a full week of play.
+  - **Damage:** base XP × 2 on the boss's weakness × 2 for the Lucky Quest × 1.5 done Both. Late quests and hearts deal none. Hits land day by day, then in time order. Nothing about the fight is stored: `bossFight` works it out from the week's quest logs, so both phones agree, an undo heals the boss and a Fix moves the damage. A win is final.
+  - **Strengths:** Snow Golem (frost layers, −10% each, melted by a Heavy quest), Dust Dragon (a shield facing one player a day: ×0.5 / ×1.25), Mold Slime Twins (split hits, A heals B Mon/Wed/Fri nights, B shields A Tue/Thu/Sat, the survivor enrages), Hungry Ogre (Healing, Wind and Shield totems; Both quests and every 6th solo quest break the oldest; Wind misses are seeded from the log id), Clutter Goblin (2 guards a night, up to 4; hits split, no spill; weakness hits go straight to it). Random picks are seeded, so both phones agree.
+  - **Breaks (v1.10.0):** no boss raids during a break. A boss arrives only on a Monday that's a Chronicle day; a break that begins during a boss week ends the fight, and a boss not beaten by then leaves (`left`: no win, no escape). HP × Chronicle days ÷ 7.
+  - **Shown:** a Boss card on Home under the Today card (`BossCard`, `BossArt`): the boss's pixel sprite (idle bob), level, HP bar(s), weakness chip, today's strength, each player's damage and the days left; a quiet week or the next boss otherwise. Quest cards get a sword "x2" chip on the boss's weakness (not in the Yesterday view), and the quest toast shows the hit ("−42 HP", "Missed!").
+  - **Sprites** (`assets/bossSprites.ts`): original pixel art for the 5 bosses, the 2 twins, a guard, 3 totems and a frost overlay.
+  - **Push:** the phone that records a win calls `POST /api/boss` (`api/boss.ts`, modelled on `/api/heart`): only a fresh win stored in `game.raids` is announced, once per boss week (`push.lastBoss`), to the partner: "{boss} is down! Flip your reward cards."
+  - **Demo:** Settings → "Beat this week's boss" (`beatDemoBoss`).
+- **Boss reward cards** (`utils/bossCards.ts`, `RewardCardsModal`, `BossVictoryWatcher`): a beaten boss opens one shared grid of 12 face-down cards (3 × 4 on phones, 4 × 3 wider), shuffled from the week and the boss. Each player flips 2, a last hitter 3 (both players for a Both quest); a flip pays at once. "Waiting for {partner}…" until both are done, then every card turns over and the ones nobody took are dimmed. A card the partner just took is refused (`raid.error.cardTaken`).
+  - **Victory screen:** each player sees it once (remembered on the device by boss week), with a new chiptune fanfare (`playBossVictory`) and the boss toppling over (still with reduced motion or low graphics). It waits for other dialogs, never closes by itself, and the Boss card reopens it until the next boss arrives.
+  - **The deck** (`BOSS_DECKS`): the same 12 cards at every level with bigger amounts, worth about 31 gold a card at level 1 and 1.5x–3x that at levels 2–5 (Golden and Normal Tickets, gold, XP, Streak Shields).
+  - **Paying:** tickets and Streak Shields as they are; gold and XP through `grantRewards` (owed XP first, level-ups as usual). Each flip keeps what it paid (`gold`, `xp`), and the gold race and the Chronicle snapshot replay flips from `game.raids` (`cardEvents`): a new event type would be erased by a v1.10 phone's next save.
+  - **Expiry:** when the next boss arrives, flips left are made at random (seeded, `auto`), dated that Monday (or Day 1 of the running Chronicle if that Monday belonged to an earlier one), after any rollover. No flips during a break.
+- **Streak Shield** (_Khiên chuỗi_, `utils/streakShield.ts`): an active Streak Freeze from reward cards, kept until used across Chronicles (`game.streakShields`). "Use Streak Shield" on the Today card asks first (the streaks it keeps, and that it can't be undone), then keeps every 3+ day streak not done yet today (`game.shieldsUsed`, `shieldStreaksOnState`). A kept streak doesn't grow that day and goes on from the next; quests still done count as usual; no Streak Freeze is spent on a shielded day. Today only, one a day, not during a break.
+- **New skills:** Weekday Warrior (_Chiến binh ngày thường_, +7/13/20/26% XP and gold Monday to Friday) and Weekend Hero (_Anh hùng cuối tuần_, +12/24/36/48% on Saturday and Sunday), by the quest's own day (`day_of_week`, `log.date`), so a late entry counts for its day. General filter chip.
+- **Forward compatible:** `parseEvents` keeps events of a type it doesn't know instead of dropping them.
+
+### Changed
+
+- **Skill rebalance** (no refund):
+  - Fortune's Favor: no more 2 Normal Tickets per level-up (`fortunesFavorTickets`, `LevelUpReward.tickets` and the level-up card's ticket row are gone); spin gold +20/40/60/80% unchanged. New kind `spin_gold`.
+  - Laundry Pro: gold 25/50/75/100%, XP 30/60/90/120% (was 25/45/65/85% both); its description names both.
+  - Team Player: 30/60/90/120% XP and gold (was 20/40/60/80%).
+- `applySkillBonuses` and `computeRewardBreakdown` take the quest's date (day-of-week skills).
+- New household fields `game.raids`, `game.streakShields`, `game.shieldsUsed` (in `householdPatch`), never on the characters, so a phone still on v1.10 can't drop them.
+- The Lucky Quest's hash moved to `utils/seed.ts`, shared with the boss's seeded picks (same results).
+
 ## [1.10.1] - 2026-12-12
 
 Spec: [UPDATE_v1.10.1.md](docs/updates/UPDATE_v1.10.1.md)

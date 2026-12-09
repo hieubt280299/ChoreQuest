@@ -511,6 +511,7 @@ check('the security policy lets the service worker fetch the fonts it caches (a 
 });
 
 check("What's New and the changelog have 1.10.0", () => {
+  // The app's version itself is checked by the newest version's suite (since v1.10.1).
   const release = m.PATCH_NOTES.find((entry) => entry.version === '1.10.0');
   assert.ok(release);
   assert.equal(release.date, '2026-12-09');

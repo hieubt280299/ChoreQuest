@@ -5,7 +5,7 @@ Ideas for future versions, to revise and pick from. Nothing here is promised. On
 **Size:** S = a few days · M = about a week · L = bigger, or needs a server.
 **Status:** Idea · Planned · Done · Parked.
 
-_Last revised: 2026-12-03 (v1.10.0 Christmas Break built: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md); v1.11.0 Boss Raid planned: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md); v2.0.0 Heroes and v2.1.0 Item shop suggested)._
+_Last revised: 2026-12-09 (v1.10.0 Christmas Break released: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md); v1.11.0 Boss Raid built: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md); v2.0.0 Heroes now removes Tag Team and resets every skill point; v2.1.0 Item shop suggested)._
 
 ---
 
@@ -23,29 +23,30 @@ Spec: [UPDATE_v1.9.0.md](docs/updates/UPDATE_v1.9.0.md).
 
 ## ⭐ Suggested next: four versions
 
-The break between Chronicles ships first, so it can be used when Chronicle 3 ends on 2026-12-25. It brings the Christmas theme and avatars too, ready for that Chronicle's rewards. The Boss Raid follows on 2026-12-26. The Heroes update can't ship before 2027-01-05 (a major needs 3 months after v1.0.0, released 2026-10-05).
+The break between Chronicles shipped first (2026-12-09), so it can be used when Chronicle 3 ends on 2026-12-25. It brought the Christmas theme and avatars too, ready for that Chronicle's rewards. The Boss Raid follows on 2026-12-26. The Heroes update can't ship before 2027-01-05 (a major needs 3 months after v1.0.0, released 2026-10-05).
 
-### ✅ Built: v1.10.0 "Christmas Break" (release planned 2026-12-09, the earliest allowed)
+### ✅ Released: v1.10.0 "Christmas Break" (2026-12-09)
 
 Spec: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md).
 
 1. **Christmas theme and avatars** (M): free for both players from 16/12 to 25/12 (a trial), then in Chronicle 3's rewards from 2026-12-26
 2. **Break between Chronicles** (M): an optional later start date for the next Chronicle, with a countdown and the **Hero Pairs** minigame
 
-### 📋 Planned: v1.11.0 "Boss Raid": 2026-12-26 (minor; earliest allowed 2026-12-23)
+### ✅ Built: v1.11.0 "Boss Raid" (release planned 2026-12-26; minor, earliest allowed 2026-12-23)
 
 Spec: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md).
 
-1. **Weekly Boss Raid** (M): the headline; 5 bosses, each with a weakness and a strength, the first one (Snow Golem) on 2026-12-28. Beating it opens the shared **reward cards** (M)
+1. **Weekly Boss Raid** (M): the headline; 5 bosses, each with a weakness and a strength, the first one (Snow Golem) on 2026-12-28. Beating it opens the shared **reward cards** (M). No boss raids during a break
 2. **Weekday Warrior and Weekend Hero** skills (S), and the **Streak Shield** (S)
-3. **Skill rebalance** (S): numbers only, from the real quest log; no refund (the refund comes with v2.0.0)
+3. **Skill rebalance** (S): numbers only, from the real quest log; no refund (v2.0.0 resets every skill point)
 
 ### v2.0.0 "Heroes": about 2027-01-22 (major; earliest allowed 2027-01-05)
 
 1. **Hero innates** (L)
 2. **Talent tree** (M)
-3. **Skill pool trim** (M), with a one-time skill point refund
-4. **Version lock** (S)
+3. **Skill pool trim** (M): the 4 category skills become hero innates, **Tag Team is removed**, and 8 skill slots become 6
+4. **Skill reset** (S): every learned skill is unlearned once and all points come back, for both players. It's a big update anyway, and everyone rebuilds for the new pool
+5. **Version lock** (S)
 
 **Why it's a major:** saves write each character as a whole (`game.characters.husband` / `.wife`). A phone still on 1.x would wipe talents and hero data on its next save, and would work out rewards without innates or talents, so the two phones would disagree on gold. The version lock makes Firestore reject saves from 1.x phones.
 
@@ -91,8 +92,8 @@ Kept apart from v2.0.0 because spending gold changes what gold means for the pay
 
 | Idea | Size | Status | What it is |
 | --- | --- | --- | --- |
-| **Weekly Boss Raid** | M | Planned (v1.11.0) | A pixel boss arrives each Monday and must be beaten by Sunday night: every on-time quest hits it, harder on its weakness. Five bosses, each with a strength of its own: Snow Golem (frost armor, winter only), Dust Dragon (a shield facing one player a day), Mold Slime Twins (heal and shield each other), Hungry Ogre (totems, broken by Both quests), Clutter Goblin (guards). Levels 1–5 bring more HP and better rewards; an escape means a quiet week, then a level lower. HP comes from the couple's own last 4 weeks, checked against the real quest log. Details in the spec. |
-| **Boss reward cards** | M | Planned (v1.11.0) | After a victory fanfare, a shared grid of 12 face-down cards: 2 flips each, 3 for the last hit. Once both are done, every card turns over and the missed ones are dimmed. Tickets, gold, XP and Streak Shields, worth 1x to 3x more at boss levels 1 to 5. Details in the spec. |
+| **Weekly Boss Raid** | M | Done (v1.11.0) | A pixel boss arrives each Monday and must be beaten by Sunday night: every on-time quest hits it, harder on its weakness. Five bosses, each with a strength of its own: Snow Golem (frost armor, winter only), Dust Dragon (a shield facing one player a day), Mold Slime Twins (heal and shield each other), Hungry Ogre (totems, broken by Both quests), Clutter Goblin (guards). Levels 1–5 bring more HP and better rewards; an escape means a quiet week, then a level lower. HP comes from the couple's own last 4 weeks, checked against the real quest log. Details in the spec. |
+| **Boss reward cards** | M | Done (v1.11.0) | After a victory fanfare, a shared grid of 12 face-down cards: 2 flips each, 3 for the last hit. Once both are done, every card turns over and the missed ones are dimmed. Tickets, gold, XP and Streak Shields, worth 1x to 3x more at boss levels 1 to 5. Details in the spec. |
 | **Hearts** | S | Done (v1.8.0) | Send heart on your partner's Home card, once a day: they get 1 Normal Ticket and a notification, and the Chronicle summary shows who got the most. |
 | **Bounties** | M | Idea | Put some of your own gold on a chore ("+20 vàng nếu ai đổ rác tối nay"); whoever does it collects. Playful bargaining without real money. |
 | **Nudge** | S | Idea | A gentle "poke" shown on your partner's Today card ("Anh nhắc em tưới cây nè"). Lighter than nagging. |
@@ -140,7 +141,7 @@ Kept apart from v2.0.0 because spending gold changes what gold means for the pay
 | Idea | Size | Status | What it is |
 | --- | --- | --- | --- |
 | **Streak Freezes** | S | Done (v1.8.0) | 3 per Chronicle each, used by themselves on a day with nothing done if a 3+ day streak would break. |
-| **Streak Shield** | S | Planned (v1.11.0) | An active Streak Freeze from the boss reward cards: use it on a busy day, and every streak of 3+ days you don't finish that day is kept. |
+| **Streak Shield** | S | Done (v1.11.0) | An active Streak Freeze from the boss reward cards: use it on a busy day, and every streak of 3+ days you don't finish that day is kept. |
 | **Break between Chronicles** | M | Done (v1.10.0) | An option to start the next Chronicle later. During the break gold, XP and streaks are frozen, the Quests tab and the Wheel close, a countdown shows the start, and the Hero Pairs minigame passes the time. |
 | **Rest days** | S | Idea | Pause everything during illness or travel, for longer than freezes cover. Losing a 20-day streak to a fever makes people quit. |
 | **Balance meter** | S | Idea | A gentle weekly view of who did what ("Tuần này anh nấu nhiều hơn"), so an imbalance can be talked about without blame. |
@@ -155,10 +156,12 @@ Kept apart from v2.0.0 because spending gold changes what gold means for the pay
 | --- | --- | --- | --- |
 | **Skill rebalance** | M | Done (v1.8.0) | Gold Interest capped per level, weak skills raised, Errand Runner and Tag Team redesigned, all points refunded once. |
 | **Skill and quest rebalance** | S | Done (v1.9.0) | Checked against a real household's quest log: Gold Interest (active days only), Fast Learner and Fortune's Favor weaker, eight weaker skills stronger, laundry +2 gold, big quests −2 to −5 gold (never below XP), streak gold = streak length (up to 10). No refund. |
-| **Weekday Warrior** | S | Planned (v1.11.0) | Monday to Friday: every quest +7 / 13 / 20 / 26% XP and gold. The day is the quest's date, so a late entry counts for the day it belongs to. |
-| **Weekend Hero** | S | Planned (v1.11.0) | Saturday and Sunday: every quest +12 / 24 / 36 / 48% XP and gold. On the real quest log (weekdays hold 65% of the XP), each comes to about +17% over a week at level 4, like Steady Worker. |
-| **Skill rebalance (v1.11)** | S | Planned (v1.11.0) | Ranked on the real quest log to 2026-12-02: Fortune's Favor loses its level-up tickets, Laundry Pro (gold 25–100%, XP 30–120%) and Team Player stronger. No refund. |
-| **Skill pool trim** | M | Idea (suggested for v2.0.0) | 15 skills (17 with the two above) for 8 slots. The count is fine; the trouble is that 7 skills are the same shape (+% on one kind of quest). Turn the 4 category ones (Speed Cleaner, Master Chef, Laundry Pro, Errand Runner) into innates of specific heroes (see **Hero innates**), leaving 13 skills that shape a build. Go from 8 slots to 6: 24 points then max exactly 6 skills, so every slot is a real choice. One-time skill point refund. Also rework or remove Tag Team, which pays almost nothing on real data (a cover needs the spouse's 3+ day streak). |
+| **Weekday Warrior** | S | Done (v1.11.0) | Monday to Friday: every quest +7 / 13 / 20 / 26% XP and gold. The day is the quest's date, so a late entry counts for the day it belongs to. |
+| **Weekend Hero** | S | Done (v1.11.0) | Saturday and Sunday: every quest +12 / 24 / 36 / 48% XP and gold. On the real quest log (weekdays hold 65% of the XP), each comes to about +17% over a week at level 4, like Steady Worker. |
+| **Skill rebalance (v1.11)** | S | Done (v1.11.0) | Ranked on the real quest log to 2026-12-02: Fortune's Favor loses its level-up tickets, Laundry Pro (gold 25–100%, XP 30–120%) and Team Player stronger. No refund. |
+| **Skill pool trim** | M | Idea (suggested for v2.0.0) | 15 skills (17 with the two above) for 8 slots. The count is fine; the trouble is that 7 skills are the same shape (+% on one kind of quest). Turn the 4 category ones (Speed Cleaner, Master Chef, Laundry Pro, Errand Runner) into innates of specific heroes (see **Hero innates**) and remove Tag Team (see **Remove Tag Team**), leaving 12 skills that shape a build. Go from 8 slots to 6: 24 points then max exactly 6 skills, so every slot is a real choice. Comes with the **Skill reset (v2.0)**. |
+| **Remove Tag Team** | S | Idea (decided for v2.0.0) | Tag Team is worth about 9% of the median skill on the real quest log (15 gold a week at level 4). A cover only pays when the spouse skipped a quest they have a 3+ day streak on, which is rare, and a bigger number can't fix that. It goes with the skill reset, so nobody loses the points in it. Logs that already kept a spouse's streak (`coveredFor`) keep bridging it until they're pruned (120 days), so no streak breaks on update day. No new covers are made, and the cover code can go once those logs are gone. |
+| **Skill reset (v2.0)** | S | Idea (decided for v2.0.0) | Every learned skill is unlearned once and all points come back, for both players, through the v1.8.0 refund (`refundSkills`, with `SKILL_REFUND_VERSION` set to `2.0.0`, and a notice). It isn't limited to the 4 skills that become innates. The pool changes a lot (innates, no Tag Team, 6 slots), so everyone rebuilds from scratch instead of keeping a build made for the old pool. A player who had learned a category skill still gets its hero unlocked (see **Hero innates**). |
 | **Level-4 bonuses** | M | Idea | Maxing a skill unlocks something new: Speed Cleaner streaks pay from day 2, every heavy quest gives Heavy Lifter a Normal Ticket, a meal from Master Chef gives the partner +5 XP, Fortune's Favor re-spins a miss once per Mùa. Revisit after the trim. |
 | **Seesaw** (was Underdog) | S | Done (v1.9.0) | Behind your partner in gold this Mùa (or tied): +6/12/18/24% gold per quest. Leading: +10/20/30/40% XP instead. A catch-up skill so the player who's behind stays motivated, and still useful when ahead. |
 | **Active skills** | M | Parked | "Double Down" and "Second Wind" become **Item shop** consumables. |
@@ -170,6 +173,7 @@ Kept apart from v2.0.0 because spending gold changes what gold means for the pay
 **To decide:**
 - ~~**Underdog:** does it fight the payout split, which is meant to reward whoever does more?~~ Answered by Seesaw: the gold bonus stops once you catch up, so at level 4 you still need about 80% of your partner's quest gold to keep level.
 - ~~**Trim:** innates of specific heroes, or a free "specialty"?~~ Innates of specific heroes (see **Hero innates**).
+- ~~**Tag Team:** rework or remove?~~ Removed in v2.0.0, and every skill point is reset there (decided 2026-12-09).
 
 ## 📱 The app
 

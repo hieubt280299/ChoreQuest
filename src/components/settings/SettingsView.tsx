@@ -1,4 +1,4 @@
-import { Calendar, Check, CircleInfo, Coins, Hourglass, Lock, Monitor, Pencil, Script, Sparkles, Trophy } from 'pixelarticons/react';
+import { Calendar, Check, CircleInfo, Coins, Hourglass, Lock, Monitor, Pencil, Script, Sparkles, Sword, Trophy } from 'pixelarticons/react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { TASK_GROUPS } from '../../constants/gameRules';
@@ -80,6 +80,34 @@ function FinishDemoChronicle() {
       >
         <Icon as={Trophy} size={24} />
         {t('settings.demoFinish')}
+      </Button>
+      {error && (
+        <p className="text-base font-bold text-brick-600" role="alert">
+          {t(error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Demo only: beat this week's boss with sample quests, to try the victory screen and the reward cards (v1.11). */
+function DemoBoss() {
+  const { t } = useLanguage();
+  const { beatDemoBoss } = useGame();
+  const [error, setError] = useState<TranslationKey | null>(null);
+  return (
+    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
+      <p className="text-sm text-wood-600">{t('settings.demoBossHint')}</p>
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => {
+          const result = beatDemoBoss();
+          setError(result.ok ? null : result.error);
+        }}
+      >
+        <Icon as={Sword} size={24} />
+        {t('settings.demoBoss')}
       </Button>
       {error && (
         <p className="text-base font-bold text-brick-600" role="alert">
@@ -316,6 +344,7 @@ function ChronicleCard() {
       <NextStartSettings />
       {demoMode && <FinishDemoChronicle />}
       {demoMode && <DemoBreak />}
+      {demoMode && <DemoBoss />}
     </Card>
   );
 }

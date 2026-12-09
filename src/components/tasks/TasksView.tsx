@@ -8,6 +8,7 @@ import type { TranslationKey } from '../../utils/i18n';
 import { fuzzyScoreAny } from '../../utils/fuzzy';
 import { addDays, localDateKey } from '../../utils/calculations';
 import { taskName } from '../../utils/taskNames';
+import { isWeakTo } from '../../utils/bossRaid';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Icon } from '../ui/Icon';
@@ -71,7 +72,10 @@ export function TasksView() {
     upsertTask,
     removeTask,
     clearReward,
+    bossNow,
   } = useGame();
+  // This week's boss, while it can still be hit: quests it's weak to get a sword "x2" chip.
+  const weakBoss = bossNow && !bossNow.fight.over ? (bossNow.raid.boss ?? null) : null;
   const [pending, setPending] = useState<Task | null>(null);
   // "Yesterday's quests" view: every quest with yesterday's state; unfinished ones can be completed late (no XP,
   // half gold), late ones can be fixed, and ones finished on time yesterday are locked.
@@ -192,6 +196,7 @@ export function TasksView() {
         yesterday={showingYesterday}
         streaks={[getStreak(task.id, 'husband'), getStreak(task.id, 'wife')]}
         lucky={!showingYesterday && task.id === luckyTaskId}
+        weakBoss={!showingYesterday && weakBoss && isWeakTo(weakBoss, task) ? weakBoss : null}
         editing={editMode && canEditSettings && !showingYesterday}
         canPlay={canPlay}
         canFix={!!log && canManageLog(log)}

@@ -1,5 +1,4 @@
 import {
-  fortunesFavorTickets,
   HIGH_TIER_LEVEL_GOLD,
   MASTERY_LEVEL_GOLD,
   MAX_LEVEL,
@@ -138,8 +137,9 @@ export const SPOUSE_STREAK_MIN_DAYS = 3;
 
 /**
  * Multiplies a reward by the character's skill bonuses for this task (category, group, co-op, the spouse's
- * streak, the gold position). `partnerStreak` is the spouse's current streak on this quest, in days; `behind`
- * says whether the character has no more chronicle gold than the spouse before this quest (Seesaw).
+ * streak, the gold position, the day of the week). `partnerStreak` is the spouse's current streak on this quest, in
+ * days; `behind` says whether the character has no more chronicle gold than the spouse before this quest (Seesaw);
+ * `date` is the quest's own day (`log.date`, so a late entry counts for the day it belongs to).
  */
 export function applySkillBonuses(
   baseXp: number,
@@ -150,6 +150,7 @@ export function applySkillBonuses(
   skillPool: SkillDefinition[],
   partnerStreak = 0,
   behind = true,
+  date?: string,
 ): { xp: number; gold: number } {
   let xpMult = 1;
   let goldMult = 1;
@@ -172,6 +173,10 @@ export function applySkillBonuses(
         break;
       case 'spouse_streak':
         applies = partnerStreak >= SPOUSE_STREAK_MIN_DAYS;
+        break;
+      case 'day_of_week':
+        // Weekday Warrior / Weekend Hero: the quest's local day, never the device's clock.
+        applies = !!date && !!effect.days?.includes(parseDateKey(date).getDay());
         break;
       case 'gold_position':
         // Seesaw: gold while behind or tied, XP while leading, never both.
@@ -303,6 +308,8 @@ export function computeRewardBreakdown(
   streakDays: Partial<Record<CharacterId, number>> = {},
   /** Each recipient's spouse's current streak on this quest (Synergistic Streak). */
   partnerStreaks: Partial<Record<CharacterId, number>> = {},
+  /** The quest's own day (`log.date`), for day-of-week skills. */
+  date?: string,
 ): Record<CharacterId, RewardBreakdown | null> {
   const share = completer === 'both' ? 0.5 : 1;
   const result: Record<CharacterId, RewardBreakdown | null> = { husband: null, wife: null };
@@ -312,7 +319,7 @@ export function computeRewardBreakdown(
     const baseGold = base.gold * share;
     // Seesaw compares chronicle gold before this quest's rewards (a tie counts as behind).
     const behind = characters[id].gold <= characters[spouseOf(id)].gold;
-    const withSkills = applySkillBonuses(baseXp, baseGold, base, completer, characters[id], skillPool, partnerStreaks[id] ?? 0, behind);
+    const withSkills = applySkillBonuses(baseXp, baseGold, base, completer, characters[id], skillPool, partnerStreaks[id] ?? 0, behind, date);
     const days = streakDays[id] ?? 0;
     const streakGold = streakBonusGold(days);
     const partnerDays = partnerStreaks[id] ?? 0;
@@ -361,9 +368,9 @@ export function splitFromBreakdown(breakdown: Record<CharacterId, RewardBreakdow
 }
 
 /**
- * Adds rewards, including level-up bonus gold, one Golden Ticket per newly reached level and Fortune's Favor's
- * Normal Tickets for each of those levels. Tickets are paid once per level (tracked by `ticketLevel`), so undoing
- * and redoing a quest can't farm them.
+ * Adds rewards, including level-up bonus gold and one Golden Ticket per newly reached level. Tickets are paid once per
+ * level (tracked by `ticketLevel`), so undoing and redoing a quest can't farm them. (Fortune's Favor's Normal Tickets
+ * per level-up went in v1.11.)
  */
 export function grantRewards(
   characters: Record<CharacterId, Character>,
@@ -384,7 +391,6 @@ export function grantRewards(
     const bonusGold = goldForLevelRange(from, to);
     const levelsPaid = Math.max(0, to - Math.max(from, prev.ticketLevel));
     const goldenTickets = levelsPaid;
-    const tickets = levelsPaid * fortunesFavorTickets(prev);
     if (to > from) {
       levelUps.push({
         characterId: id,
@@ -392,7 +398,6 @@ export function grantRewards(
         to,
         bonusGold,
         goldenTickets,
-        tickets,
         skillPoints: skillPointsEarned(to) - skillPointsEarned(from),
       });
     }
@@ -402,7 +407,6 @@ export function grantRewards(
       xp,
       ...(debt - repaid > 0 ? { xpDebt: debt - repaid } : {}),
       gold: prev.gold + gained.gold + bonusGold,
-      tickets: prev.tickets + tickets,
       goldenTickets: prev.goldenTickets + goldenTickets,
       ticketLevel: Math.max(prev.ticketLevel, to),
     };

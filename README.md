@@ -8,8 +8,9 @@ Built with React, TypeScript and Firebase. It installs as a PWA on phones and ha
 
 - **Quests:** log a chore when you finish it, as done by you, your partner or both of you (a "both" quest splits its reward 50/50). Each quest can be completed once a day. Quests are grouped by effort (Quick / Moderate / Heavy) and by category (cleaning, cooking, laundry, …).
 - **XP and levels:** quests give XP, up to level 30. Each level-up pays bonus gold, a skill point and a Wheel of Fortune ticket. Reaching level 30 unlocks a "New legend" reset of levels and skills.
-- **Skills:** choose up to 8 of 15 household buffs, each with 4 levels, such as more gold from cooking quests, a bonus for quests done together, extra wheel tickets, or daily interest on your gold.
-- **Streaks:** completing the same quest on consecutive days pays bonus gold from day 3, equal to the streak length (up to 10).
+- **Skills:** choose up to 8 of 17 household buffs, each with 4 levels, such as more gold from cooking quests, a bonus for quests done together or on weekends, more gold from the wheel, or daily interest on your gold.
+- **Streaks:** completing the same quest on consecutive days pays bonus gold from day 3, equal to the streak length (up to 10). Streak Freezes keep them on a day with nothing done, and a Streak Shield on a busy day.
+- **Weekly Boss Raid:** a pixel boss arrives each Monday and must be beaten by Sunday night. Every on-time quest hits it, twice as hard on its weakness, and each boss has a strength of its own (frost armor, a shield, twins, totems, guards). Its HP comes from the couple's own last 4 weeks. Beating it opens a shared grid of reward cards (tickets, gold, XP and Streak Shields) and brings a stronger boss next week; an escape means a quiet week.
 - **Wheel of Fortune:** claim one free ticket a day, then spin for gold. Every miss grows a shared jackpot.
 - **Chronicles:** a season, one month by default. Gold resets when it ends, while XP, levels and skills stay. The prize pool (in VND) is split by each partner's share of the gold. A moderator can start the next one later for a holiday break: gold, XP and streaks wait, with a countdown and the Hero Pairs minigame meanwhile.
 - **Households:** each household holds two accounts and is joined with a 6-character code. Moderators manage quests, the prize pool and the chronicle end date. Logged quests can be undone or re-assigned, and the calendar shows a day-by-day log.
@@ -81,11 +82,12 @@ Everywhere else, Google sign-in uses a popup and needs neither step.
 
 If an update to the security rules ships with a release, republish `firestore.rules` too.
 
-### Notifications (hearts and reminders)
+### Notifications (hearts, bosses and reminders)
 
-Push notifications come from two small Vercel functions in [`api/`](api), so they reach players even with the app closed:
+Push notifications come from small Vercel functions in [`api/`](api), so they reach players even with the app closed:
 
 - **`/api/heart`:** the app calls it right after a player sends a heart, and the partner's devices get "… sent you a heart".
+- **`/api/boss`:** the app calls it right after the household beats its weekly boss, and the partner's devices get "{boss} is down! Flip your reward cards." (once per boss week).
 - **`/api/reminders`:** Vercel Cron calls it at the top of every hour (`crons` in `vercel.json`: one daily job per hour, which the free Hobby plan allows). Each device gets a reminder at its own local time: at 9 PM if that player has done no quest today (not during a break), and at 8 AM on Day 1 of a new Chronicle. On the Hobby plan a job runs within its hour, so 9 PM means 9:00 to 9:59.
 
 Players turn notifications on per device in **Settings → Display → Notifications**. The row disappears once they're on; the device's own notification settings turn them off (and bring the row back). Signing out stops them on that device. iPhones and iPads (iOS 16.4+) only allow them in the app added to the Home Screen. A device's subscription is saved on the player's own `users/{uid}` document.
@@ -125,11 +127,11 @@ All game rules live in `src/constants/gameRules.ts` and `src/utils/` as pure fun
 - **`households/{id}`:** members and roles, plus three sections:
   - `settings` (quests, prize pool), which only moderators can change.
   - `chronicle`, the current season.
-  - `game` (characters, quest logs, wheel and events, hearts, Streak Freezes, past chronicles), shared by both players.
+  - `game` (characters, quest logs, wheel and events, hearts, Streak Freezes, past chronicles, boss weeks and their reward cards, Streak Shields), shared by both players.
 - **`householdCodes/{code}`:** looks up a household from its join code.
 - **`users/{uid}`:** links an account to its household, and holds the account's notification subscriptions (`push.devices`).
 
-Days that pass while the app is closed (interest, Streak Freezes, chronicle rollover) are settled from stored dates, so both partners' devices always agree.
+Days that pass while the app is closed (interest, Streak Freezes, chronicle rollover, boss weeks) are settled from stored dates, so both partners' devices always agree. A boss fight itself is never stored: it's worked out from the week's quest logs.
 
 ## Contributing
 

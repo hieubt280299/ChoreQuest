@@ -31,8 +31,9 @@ const entryTime = (entry: Entry) => {
 
 /**
  * The chronicle's page for one day: quests, wheel spins, hearts and Gold Interest, what they paid, and who carried the
- * day. Interest is paid at the start of the day, so it heads the list (v1.10.1); like wheel gold it counts for the
- * payout but not for the day's MVP, so the summary shows both in a bonus badge. Streak Freezes used that day are tags.
+ * day. Interest is paid at the start of the day, so it heads the list (v1.10.1); like wheel and reward card gold it
+ * counts for the payout but not for the day's MVP, so the summary sums all three in a bonus badge. Streak Freezes used
+ * that day are tags.
  */
 export function DayLog({
   date,
@@ -74,10 +75,11 @@ export function DayLog({
         xp: logs.reduce((sum, log) => sum + (log.xpAwarded[id] ?? 0), 0),
         wheel: spins.reduce((sum, spin) => sum + (spin.characterId === id ? spin.gold : 0), 0),
         interest: events.reduce((sum, event) => sum + (event.type === 'interest' && event.characterId === id ? event.gold : 0), 0),
+        cards: events.reduce((sum, event) => sum + (event.type === 'card' && event.characterId === id ? event.gold : 0), 0),
       },
     ]),
-  ) as Record<CharacterId, { gold: number; xp: number; wheel: number; interest: number }>;
-  const bonus = (id: CharacterId) => totals[id].wheel + totals[id].interest;
+  ) as Record<CharacterId, { gold: number; xp: number; wheel: number; interest: number; cards: number }>;
+  const bonus = (id: CharacterId) => totals[id].wheel + totals[id].interest + totals[id].cards;
   // MVP: whoever earned more gold that day (no crown on a tie).
   // Locked at midnight: wheel, interest and late (next-morning) quest gold don't count.
   const mvp = dayMvp(logs, date);
@@ -153,6 +155,12 @@ export function DayLog({
                             <span className="flex items-center gap-1 font-extrabold">
                               <Icon as={Ticket} size={12} />
                               {t('wheel.today', { gold: formatGold(totals[id].wheel) })}
+                            </span>
+                          )}
+                          {totals[id].cards > 0 && (
+                            <span className="flex items-center gap-1 font-extrabold">
+                              <Icon as={Gift} size={12} />
+                              {t('raid.cardsToday', { gold: formatGold(totals[id].cards) })}
                             </span>
                           )}
                           <span className="mt-1 block text-wood-700">{t('bonus.notMvp')}</span>

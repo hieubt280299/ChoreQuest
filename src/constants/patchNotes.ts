@@ -22,6 +22,40 @@ export interface VersionConfig {
  */
 export const PATCH_NOTES: VersionConfig[] = [
   {
+    version: '1.11.0',
+    date: '2026-12-26',
+    notes: {
+      features: {
+        en: [
+          'Weekly Boss Raid: a new boss arrives every Monday, and every quest you finish hits it.',
+          'Hit its weakness for x2 damage, and beat it by Sunday night.',
+          'Beat the boss to flip reward cards together for tickets, gold, XP and Streak Shields.',
+          'Streak Shield: use one on a busy day to keep all your streaks.',
+          'New skills: Weekday Warrior and Weekend Hero.',
+        ],
+        vi: [
+          'Đánh trùm hằng tuần: mỗi thứ Hai có một con trùm mới, và mỗi nhiệm vụ bạn làm đều đánh trúng nó.',
+          'Đánh vào điểm yếu để gây x2 sát thương, và hạ trùm trước tối Chủ nhật.',
+          'Hạ trùm để cùng nhau lật thẻ thưởng: vé, vàng, EXP và Khiên chuỗi.',
+          'Khiên chuỗi: dùng vào ngày bận rộn để giữ mọi chuỗi của bạn.',
+          'Kỹ năng mới: Chiến binh ngày thường và Anh hùng cuối tuần.',
+        ],
+      },
+      skills: {
+        en: [
+          "Nerf: Fortune's Favor no longer gives 2 Normal Tickets per level-up. Spin gold bonus unchanged.",
+          'Buff: Laundry Pro now gives 25/50/75/100% gold and 30/60/90/120% XP instead of 25/45/65/85%.',
+          'Buff: Team Player now gives 30/60/90/120% instead of 20/40/60/80%.',
+        ],
+        vi: [
+          'Giảm sức mạnh: Kiếm vé may mắn không còn tặng 2 vé thường mỗi lần lên cấp. Thưởng vàng khi quay giữ nguyên.',
+          'Tăng sức mạnh: Chuyên gia giặt giũ giờ là 25/50/75/100% vàng và 30/60/90/120% EXP thay vì 25/45/65/85%.',
+          'Tăng sức mạnh: Đồng đội giờ là 30/60/90/120% thay vì 20/40/60/80%.',
+        ],
+      },
+    },
+  },
+  {
     version: '1.10.1',
     date: '2026-12-12',
     notes: {

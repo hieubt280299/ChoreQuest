@@ -10,6 +10,7 @@ import { CabinScene } from './CabinScene';
 import { CharacterCard } from './CharacterCard';
 import { ChronicleHeader } from './ChronicleHeader';
 import { TodayCard } from './TodayCard';
+import { BossCard } from '../raid/BossCard';
 import { WheelOfFortune } from './WheelOfFortune';
 import { CHARACTER_IDS } from '../../constants/characters';
 
@@ -39,6 +40,8 @@ export function DashboardView({ onNavigate, onOpenRewards }: { onNavigate: (view
     <section className="space-y-6">
       <PageHeader title={t('dashboard.title')} subtitle={subtitle} />
       {onBreak ? <BreakCard onOpenRewards={onOpenRewards} /> : <TodayCard onNavigate={onNavigate} />}
+      {/* The Weekly Boss Raid (v1.11); during a break only waiting reward cards show. */}
+      <BossCard />
       <div className="px-panel px-panel-wood p-2">
         <CabinScene className="mx-auto max-w-2xl" labels={{ husband: plate('husband'), wife: plate('wife') }} />
       </div>

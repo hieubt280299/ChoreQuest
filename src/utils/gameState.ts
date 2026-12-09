@@ -35,7 +35,12 @@ import type {
   HouseholdDoc,
   NextChronicleStart,
   HeroPairsBest,
+  BossId,
+  CardFlip,
+  RaidResult,
+  RaidWeek,
   StreakFreeze,
+  StreakShieldUse,
   Task,
   TaskLog,
   WheelPrize,
@@ -55,6 +60,9 @@ import {
 } from './calculations';
 import { buildStreakIndex, involves, streakWouldBreak } from './streaks';
 import { breakFreezes, pickedNextStart } from './chronicleBreak';
+import { settleRaids } from './bossRaid';
+import { cardEvents } from './bossCards';
+import { BOSS_CARD_COUNT, BOSS_ORDER, MAX_BOSS_LEVEL, RAID_WEEKS_KEPT } from '../constants/bosses';
 import { applyCosmeticTrials, avatarAvailable } from './trials';
 import { CHARACTER_IDS } from '../constants/characters';
 
@@ -85,6 +93,11 @@ export function pruneLogs<T extends { date: string }>(logs: T[], today = localDa
 
 const WHEEL_PRIZE_IDS: WheelPrize[] = ['small', 'normal', 'big', 'jackpot', 'none'];
 
+/**
+ * Events from stored data. Known types are checked; an event of a type this version doesn't know is kept as it is
+ * (since v1.11), so a later version can add one without an older phone erasing it on its next save. `card` events are
+ * never stored (they're rebuilt from `raids`), so one in the data is dropped.
+ */
 function parseEvents(raw: unknown): GameEvent[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((item): item is GameEvent => {
@@ -93,9 +106,13 @@ function parseEvents(raw: unknown): GameEvent[] {
     if (event.characterId !== 'husband' && event.characterId !== 'wife') return false;
     if (typeof event.gold !== 'number' || typeof event.timestamp !== 'number') return false;
     if (event.type === 'xp') return (event.source === 'ticket' || event.source === 'heart') && typeof event.xp === 'number' && event.xp > 0;
-    return event.type === 'interest' || (event.type === 'spin' && WHEEL_PRIZE_IDS.includes(event.prize as WheelPrize));
+    if (event.type === 'spin') return WHEEL_PRIZE_IDS.includes(event.prize as WheelPrize);
+    if (event.type === 'card') return false;
+    return event.type === 'interest' || (typeof event.type === 'string' && !KNOWN_EVENT_TYPES.includes(event.type));
   });
 }
+
+const KNOWN_EVENT_TYPES: string[] = ['spin', 'interest', 'xp', 'card'];
 
 const isCharacterId = (value: unknown): value is CharacterId => value === 'husband' || value === 'wife';
 
@@ -123,6 +140,76 @@ function parseFreezes(raw: unknown): StreakFreeze[] {
   });
 }
 
+/** Streak Shields used (v1.11), keeping only well-formed entries. */
+function parseShieldsUsed(raw: unknown): StreakShieldUse[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item): StreakShieldUse[] => {
+    const use = item as Partial<StreakShieldUse> | null;
+    if (!use || !isCharacterId(use.characterId) || !isDateKey(use.date) || !Array.isArray(use.taskIds)) return [];
+    return [{ characterId: use.characterId, date: use.date, taskIds: use.taskIds.filter((id): id is string => typeof id === 'string') }];
+  });
+}
+
+/** Streak Shields owned (v1.11): whole, non-negative counts. */
+function parseShieldCounts(raw: unknown): Record<CharacterId, number> {
+  const data = (raw ?? {}) as Partial<Record<CharacterId, unknown>>;
+  return { husband: Math.floor(count(data.husband)), wife: Math.floor(count(data.wife)) };
+}
+
+const isBossId = (value: unknown): value is BossId => typeof value === 'string' && BOSS_ORDER.includes(value as BossId);
+
+/** Boss weeks (v1.11), newest first, dropping malformed entries and fields. */
+function parseRaids(raw: unknown): RaidWeek[] {
+  if (!Array.isArray(raw)) return [];
+  const raids = raw.flatMap((item): RaidWeek[] => {
+    const raid = item as Partial<RaidWeek> | null;
+    if (!raid || !isDateKey(raid.week)) return [];
+    if (raid.rest === true) return [{ week: raid.week, rest: true }];
+    const level = raid.level;
+    if (!isBossId(raid.boss) || typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > MAX_BOSS_LEVEL) return [];
+    if (typeof raid.maxHp !== 'number' || !Number.isFinite(raid.maxHp) || raid.maxHp <= 0) return [];
+    const result = raid.result as Partial<RaidResult> | undefined;
+    const outcome = result && ['won', 'escaped', 'left'].includes(result.outcome as string) ? (result.outcome as RaidResult['outcome']) : null;
+    const flips = Array.isArray(raid.flips)
+      ? raid.flips.flatMap((value): CardFlip[] => {
+          const flip = value as Partial<CardFlip> | null;
+          if (!flip || !Number.isInteger(flip.index) || flip.index! < 0 || flip.index! >= BOSS_CARD_COUNT) return [];
+          if (!isCharacterId(flip.by) || typeof flip.at !== 'number' || !isDateKey(flip.date)) return [];
+          return [
+            {
+              index: flip.index!,
+              by: flip.by,
+              at: flip.at,
+              date: flip.date,
+              ...(count(flip.gold) > 0 ? { gold: count(flip.gold) } : {}),
+              ...(count(flip.xp) > 0 ? { xp: count(flip.xp) } : {}),
+              ...(flip.auto === true ? { auto: true as const } : {}),
+            },
+          ];
+        })
+      : [];
+    return [
+      {
+        week: raid.week,
+        boss: raid.boss,
+        level: level as RaidWeek['level'],
+        maxHp: raid.maxHp,
+        ...(outcome
+          ? {
+              result: {
+                outcome,
+                ...(typeof result!.at === 'number' ? { at: result!.at } : {}),
+                ...(Array.isArray(result!.lastHit) ? { lastHit: result!.lastHit.filter(isCharacterId) } : {}),
+              },
+            }
+          : {}),
+        ...(outcome === 'won' && flips.length > 0 ? { flips } : {}),
+      },
+    ];
+  });
+  return raids.sort((a, b) => (a.week < b.week ? 1 : a.week > b.week ? -1 : 0)).slice(0, RAID_WEEKS_KEPT);
+}
+
 const count = (value: unknown, fallback = 0) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
 
@@ -148,6 +235,9 @@ export function createInitialState(today = localDateKey()): GameState {
     // A new game has nothing to refund, and starts on the current level curve.
     skillsRefundedIn: SKILL_REFUND_VERSION,
     xpRescale: { version: XP_CURVE_VERSION, at: 0, delta: { husband: 0, wife: 0 } },
+    raids: [],
+    streakShields: { husband: 0, wife: 0 },
+    shieldsUsed: [],
   };
 }
 
@@ -377,6 +467,9 @@ export function parseGameState(raw: unknown, today = localDateKey(), advance = t
     ...(data.chooseNextStart === true ? { chooseNextStart: true } : data.chooseNextStart === false ? { chooseNextStart: false } : {}),
     ...(parseNextStart(data.nextChronicleStart) ? { nextChronicleStart: parseNextStart(data.nextChronicleStart) } : {}),
     ...(parseHeroPairs(data.heroPairs) ? { heroPairs: parseHeroPairs(data.heroPairs) } : {}),
+    raids: parseRaids(data.raids),
+    streakShields: parseShieldCounts(data.streakShields),
+    shieldsUsed: parseShieldsUsed(data.shieldsUsed),
   };
   return advance ? advanceDays(state, today) : state;
 }
@@ -516,7 +609,8 @@ export function settleStreakFreezes(state: GameState, upTo: string): GameState {
     for (const id of CHARACTER_IDS) {
       if (state.logs.some((log) => log.date === day && !log.late && involves(log, id))) continue;
       if (freezesUsed({ freezes, chronicle: state.chronicle }, id) >= STREAK_FREEZES_PER_CHRONICLE) continue;
-      if (!streakWouldBreak(buildStreakIndex(state.logs, undefined, [...freezes, ...breaks]), id, day)) continue;
+      // A Streak Shield used that day already keeps its streaks (v1.11), so no Freeze is spent on them.
+      if (!streakWouldBreak(buildStreakIndex(state.logs, undefined, [...freezes, ...breaks], state.shieldsUsed ?? []), id, day)) continue;
       freezes = [...freezes, { characterId: id, date: day }];
     }
   }
@@ -537,9 +631,10 @@ export function advanceDays(state: GameState, today = localDateKey()): GameState
   settled = applyDailyInterest(settled, minDay(today, state.chronicle.endDate));
   settled = settleStreakFreezes(settled, minDay(yesterday, state.chronicle.endDate));
   const rolled = applyChronicleRollover(settled, today);
-  if (rolled === settled) return settled;
   // A new chronicle began: count its finished days, then its interest.
-  return settleStreakFreezes(applyDailyInterest(settleMvpDays(rolled, yesterday), today), yesterday);
+  const current = rolled === settled ? settled : settleStreakFreezes(applyDailyInterest(settleMvpDays(rolled, yesterday), today), yesterday);
+  // The Boss Raid last (v1.11): reward cards turned over at a new boss pay into the chronicle running now.
+  return settleRaids(current, today);
 }
 
 /**
@@ -584,7 +679,9 @@ export function applyChronicleRollover(state: GameState, today = localDateKey())
   };
   // Save the archive stats now, while this chronicle's quest log is all still there (with the gold race).
   const xpNow = { husband: effectiveXp(state.characters.husband), wife: effectiveXp(state.characters.wife) };
-  const stats = snapshotChronicle(result, state.logs, state.hearts, state.freezes, state.events, xpNow, state.xpRescale);
+  // Reward card gold and XP are replayed from the boss weeks (they're never stored as events).
+  const events = [...state.events, ...cardEvents(state.raids)];
+  const stats = snapshotChronicle(result, state.logs, state.hearts, state.freezes, events, xpNow, state.xpRescale, state.shieldsUsed);
   if (stats) result.stats = stats;
   const winners = chronicleWinners(result);
   // The next chronicle starts the day after, or on the date a moderator picked (the days between are a break). If the
@@ -643,6 +740,9 @@ export function toHouseholdSections(state: GameState): HouseholdSections {
       ...(state.skillsRefundedIn ? { skillsRefundedIn: state.skillsRefundedIn } : {}),
       ...(state.xpRescale ? { xpRescale: state.xpRescale } : {}),
       ...(state.heroPairs ? { heroPairs: state.heroPairs } : {}),
+      raids: state.raids ?? [],
+      streakShields: state.streakShields ?? { husband: 0, wife: 0 },
+      shieldsUsed: state.shieldsUsed ?? [],
     },
   };
 }

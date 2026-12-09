@@ -106,11 +106,6 @@ export function LevelUpModal({
               <span className="font-arcade text-[10px]">+{levelUp.goldenTickets}</span>
             </RewardRow>
           )}
-          {levelUp.tickets > 0 && (
-            <RewardRow icon={<Icon as={Ticket} size={24} className="text-plum-600" />} label={t('levelUp.tickets')} delay={0.8}>
-              <span className="font-arcade text-[10px]">+{levelUp.tickets}</span>
-            </RewardRow>
-          )}
           {levelUp.skillPoints > 0 && (
             <RewardRow icon={<Icon as={Sparkles} size={24} className="text-moss-700" />} label={t('levelUp.skillPoints')} delay={0.9}>
               <span className="font-arcade text-[10px]">+{levelUp.skillPoints}</span>

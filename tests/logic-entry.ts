@@ -39,3 +39,9 @@ export { SONG, SONGS, JINGLE_BELLS, MERRY_CHRISTMAS, pickSong } from '../src/con
 export * from '../src/utils/wheelFace';
 export * from '../src/utils/storage';
 export * from '../src/utils/skills';
+// v1.11.0 "Boss Raid".
+export * from '../src/constants/bosses';
+export * from '../src/utils/seed';
+export * from '../src/utils/bossRaid';
+export * from '../src/utils/bossCards';
+export * from '../src/utils/streakShield';

@@ -24,20 +24,22 @@ export type OpResult = { ok: true; state: GameState } | { ok: false; error: Tran
 /** How many op ids are remembered: far more than can be in flight from two players at once. */
 export const APPLIED_OPS_LIMIT = 40;
 
-/** Settles any days that passed, then trims old logs, events, hearts and freezes. */
+/** Settles any days that passed, then trims old logs, events, hearts, freezes and Streak Shields used. */
 export function settle(state: GameState, today: string): GameState {
   const settled = advanceDays(state, today);
   const logs = pruneLogs(settled.logs, today);
   const events = pruneLogs(settled.events, today);
   const hearts = pruneLogs(settled.hearts, today);
   const freezes = pruneLogs(settled.freezes, today);
+  const shieldsUsed = pruneLogs(settled.shieldsUsed ?? [], today);
   const trimmed =
     logs.length !== settled.logs.length ||
     events.length !== settled.events.length ||
     hearts.length !== settled.hearts.length ||
-    freezes.length !== settled.freezes.length;
+    freezes.length !== settled.freezes.length ||
+    shieldsUsed.length !== (settled.shieldsUsed ?? []).length;
   // Same object when nothing was due, so callers can tell whether there is anything to save.
-  return trimmed ? { ...settled, logs, events, hearts, freezes } : settled;
+  return trimmed ? { ...settled, logs, events, hearts, freezes, shieldsUsed } : settled;
 }
 
 /** Applies an op on top of `state` (settled to `today` first), at most once per op id. */
@@ -88,6 +90,10 @@ export function householdPatch(prev: GameState, next: GameState): Record<string,
     'game.skillsRefundedIn': [before.game.skillsRefundedIn, after.game.skillsRefundedIn],
     'game.xpRescale': [before.game.xpRescale, after.game.xpRescale],
     'game.heroPairs': [before.game.heroPairs, after.game.heroPairs],
+    // v1.11: new fields, never on the characters, so a phone still on v1.10 can't drop them.
+    'game.raids': [before.game.raids, after.game.raids],
+    'game.streakShields': [before.game.streakShields, after.game.streakShields],
+    'game.shieldsUsed': [before.game.shieldsUsed, after.game.shieldsUsed],
   };
   const patch: Record<string, unknown> = {};
   for (const [path, [a, b]] of Object.entries(fields)) {

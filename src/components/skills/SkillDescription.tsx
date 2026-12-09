@@ -21,8 +21,7 @@ export function formatPercent(fraction: number): string {
  */
 export function skillLevelValues(skill: SkillDefinition, field: ValueField = 'values'): string[] {
   const list = skill.effect[field] ?? [];
-  const asCount =
-    field === 'caps' || (field === 'values' && (skill.effect.kind === 'chronicle_tickets' || skill.effect.kind === 'mvp_tickets'));
+  const asCount = field === 'caps' || (field === 'values' && skill.effect.kind === 'mvp_tickets');
   return list.map((value) => (asCount ? String(value) : formatPercent(value)));
 }
 
@@ -37,12 +36,11 @@ export function skillLevelTable(skill: SkillDefinition): { label: TranslationKey
       { label: 'skills.table.xpLeading', field: 'xp' },
     ];
   }
-  if (kind === 'chronicle_tickets') rows.push({ label: 'skills.table.tickets', field: 'values' });
   if (kind === 'daily_interest') rows.push({ label: 'skills.table.interest', field: 'values' }, { label: 'skills.table.cap', field: 'caps' });
   if (kind === 'mvp_tickets') rows.push({ label: 'skills.table.goldenTickets', field: 'values' });
   if (skill.effect.xp) rows.push({ label: 'skills.table.xp', field: 'xp' });
   if (skill.effect.xpPerCharacterLevel) rows.push({ label: 'skills.table.perLevel', field: 'xpPerCharacterLevel' });
-  if (skill.effect.gold) rows.push({ label: kind === 'chronicle_tickets' ? 'skills.table.spinGold' : 'skills.table.gold', field: 'gold' });
+  if (skill.effect.gold) rows.push({ label: kind === 'spin_gold' ? 'skills.table.spinGold' : 'skills.table.gold', field: 'gold' });
   return rows;
 }
 
@@ -124,7 +122,7 @@ export function SkillDescription({
         if (!field) return <Fragment key={partIndex}>{part}</Fragment>;
         const values = skillLevelValues(skill, field);
         const current = values[level - 1];
-        // No "2 → 2" when the next level gives the same (Fortune's Favor's tickets).
+        // No "1 → 1" when the next level gives the same.
         const next = exact || values[level] === current ? undefined : values[level];
         return (
           <Fragment key={partIndex}>

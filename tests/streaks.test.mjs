@@ -105,12 +105,12 @@ test('old data: retired skills migrate, groups are inferred', () => {
   }
 });
 
-test('default quests: 21 across 3 groups, unique ids, 15 skills', () => {
+test('default quests: 21 across 3 groups, unique ids, 17 skills (v1.11: Weekday Warrior, Weekend Hero)', () => {
   const tasks = m.createInitialState('2026-10-01').tasks;
   assert.equal(tasks.length, 21);
   assert.equal(new Set(tasks.map((t) => t.id)).size, 21);
   assert.deepEqual(['quick', 'main', 'heavy'].map((g) => tasks.filter((t) => t.group === g).length), [8, 9, 4]);
-  assert.equal(SKILL_POOL.length, 15);
+  assert.equal(SKILL_POOL.length, 17);
   assert.equal(SKILL_POOL.some((s) => /morning|evening/.test(s.effect.kind)), false);
 });
 
@@ -152,7 +152,7 @@ test('level-up gold: standard, high tier, mastery at 30; grant pays it', () => {
   s.characters.wife.xp = xpFor(30) - 10;
   assert.equal(m.getLevelFromXp(s.characters.wife.xp), 29);
   const { characters, levelUps } = m.grantRewards(s.characters, { husband: { xp: 0, gold: 0 }, wife: { xp: 20, gold: 5 } });
-  assert.deepEqual(levelUps, [{ characterId: 'wife', from: 29, to: 30, bonusGold: 2000, goldenTickets: 1, tickets: 0, skillPoints: 0 }]);
+  assert.deepEqual(levelUps, [{ characterId: 'wife', from: 29, to: 30, bonusGold: 2000, goldenTickets: 1, skillPoints: 0 }]);
   assert.equal(characters.wife.gold, 2005);
 });
 
