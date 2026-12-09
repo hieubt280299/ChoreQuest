@@ -407,6 +407,7 @@ check('Hero Pairs: 8 heroes from all 36 avatars, each card twice, with different
 });
 
 check('Hero Pairs: only a better game is saved (faster, or as fast in fewer moves)', () => {
+  assert.match(source('src/components/dashboard/HeroPairsModal.tsx'), /if \(newBest\) playLevelUpSFX\(\);\s*else playTaskCompleteSFX\(\);/, 'the fanfare is for a new record only');
   assert.match(source('src/context/GameContext.tsx'), /saveHeroPairsOnState\(stateRef\.current, myCharacter, ms, moves, now\) === stateRef\.current\) return OK;/, 'not a record: no write');
   const state = m.createInitialState('2026-12-10');
   const first = m.saveHeroPairsOnState(state, 'husband', 60_000, 14, 1);
@@ -497,6 +498,16 @@ check('device storage never throws: unavailable storage reads as empty and skips
     assert.doesNotMatch(source(file), /localStorage\./, file);
   }
   for (const file of direct) assert.match(source(file), /localStorage\./, file);
+});
+
+check('the security policy lets the service worker fetch the fonts it caches (a worker fetch is a connection)', () => {
+  const headers = JSON.parse(source('vercel.json')).headers.find((rule) => rule.source === '/(.*)').headers;
+  const csp = headers.find((header) => header.key === 'Content-Security-Policy-Report-Only').value;
+  const connect = csp.split(';').map((part) => part.trim()).find((part) => part.startsWith('connect-src')).split(/\s+/);
+  assert.match(source('vite.config.ts'), /fonts\\.\(googleapis\|gstatic\)/, 'the service worker caches Google Fonts');
+  assert.ok(connect.includes('https://*.googleapis.com'), 'fonts.googleapis.com (the stylesheets)');
+  assert.ok(connect.includes('https://fonts.gstatic.com'), 'fonts.gstatic.com (the font files)');
+  assert.match(headers.find((header) => header.key === 'Permissions-Policy').value, /^camera=\(\), microphone=\(\), geolocation=\(\), payment=\(\)$/);
 });
 
 check("version and What's New are 1.10.0", () => {

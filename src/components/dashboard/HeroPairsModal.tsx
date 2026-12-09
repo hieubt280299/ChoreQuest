@@ -119,7 +119,9 @@ export function HeroPairsModal({ open, onClose }: { open: boolean; onClose: () =
     const newBest = beatsBest(state.heroPairs?.[activeCharacter], Math.round(ms), madeMoves);
     setElapsed(ms);
     setFinish({ ms, moves: madeMoves, newBest });
-    playLevelUpSFX();
+    // The fanfare is for a new record; any other finish sounds like the last match.
+    if (newBest) playLevelUpSFX();
+    else playTaskCompleteSFX();
     saveHeroPairs(ms, madeMoves);
   };
 
