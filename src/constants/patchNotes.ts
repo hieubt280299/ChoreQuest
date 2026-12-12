@@ -22,6 +22,26 @@ export interface VersionConfig {
  */
 export const PATCH_NOTES: VersionConfig[] = [
   {
+    version: '1.10.1',
+    date: '2026-12-12',
+    notes: {
+      features: {
+        en: ['Calendar: each day’s log now shows the Gold Interest you earned.'],
+        vi: ['Lịch Mùa: nhật ký mỗi ngày giờ hiện vàng lãi bạn nhận được.'],
+      },
+      fixes: {
+        en: [
+          'Resolved an issue where Gold Interest could start a day late when learned just before midnight.',
+          'Fixed the Gold Interest description leaving out that late quests don’t count.',
+        ],
+        vi: [
+          'Đã khắc phục lỗi Tích tiểu thành đại có thể bắt đầu trễ một ngày khi học ngay trước nửa đêm.',
+          'Đã sửa lỗi mô tả Tích tiểu thành đại thiếu ý nhiệm vụ làm trễ không được tính.',
+        ],
+      },
+    },
+  },
+  {
     version: '1.10.0',
     date: '2026-12-09',
     notes: {

@@ -2,6 +2,21 @@
 
 All notable changes to ChoreQuest are listed here, newest first. Each version matches an `UPDATE_vX.Y.Z.md` spec in [docs/updates/](docs/updates/).
 
+## [1.10.1] - 2026-12-12
+
+Spec: [UPDATE_v1.10.1.md](docs/updates/UPDATE_v1.10.1.md)
+
+### Changed
+
+- **Gold Interest in the Calendar's day log** (`DayLog`): each payout is its own entry (the skill's name, the player and the gold), at the head of the day since interest is paid at its start (events are stamped at local midnight). Before, it only showed inside the bonus badge's tooltip, so it was easy to miss. The badge still sums wheel and interest gold for the day.
+  - A day with only interest is still tagged a rest day and keeps its note ("No quests logged…" / "Nothing logged yet today…") under the interest, since interest comes from the day before.
+- **Gold Interest description** (EN + VI) now says the quest must be finished on time and that yesterday's quests done late don't count, matching the rule since v1.9.
+- **Maintenance:** learning and upgrading a skill are pure helpers (`learnSkillOnState`, `upgradeSkillOnState` in `utils/skills.ts`), tested directly; `settleMvpDays`' comment said every 5th MVP day pays Hall of Fame, it's every 3rd (`HALL_OF_FAME_EVERY`).
+
+### Fixed
+
+- **Gold Interest could start a day late.** Learning it read the clock inside the op, which can run again after midnight (a save that lands late, a transaction retry), so a skill learned at 23:59 could get the next day as its start and skip that day's interest. The day it's learned is now fixed when the player taps (`learnedOn`), like every other op's clock. A regression test also covers the reported flow (a quest that levels up, the upgrade, the next day, through the save round trip): the next day pays at the new rate and cap.
+
 ## [1.10.0] - 2026-12-09
 
 Spec: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md)

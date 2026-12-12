@@ -3,8 +3,6 @@ import {
   intensityApplies,
   intensityBase,
   MAX_LEVEL,
-  MAX_SKILL_LEVEL,
-  MAX_SKILLS_PER_CHARACTER,
   SKILL_POOL,
   STREAK_FREEZES_PER_CHRONICLE,
 } from '../constants/gameRules';
@@ -32,9 +30,9 @@ import {
   isDateKey,
   localDateKey,
   revokeRewards,
-  skillPointsAvailable,
   splitFromBreakdown,
 } from '../utils/calculations';
+import { learnSkillOnState, upgradeSkillOnState } from '../utils/skills';
 import { commitOp } from '../services/firestoreServices';
 import {
   advanceDays,
@@ -852,41 +850,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
           }
           return setEndDateOnState(current, date);
         }),
-      unlockSkill: (characterId, skillId) =>
-        changeSkill(characterId, (current) => {
-          const character = current.characters[characterId];
-          const points = skillPointsAvailable(getLevelFromXp(character.xp), character.skills);
-          if (points < 1) return null;
-          if (character.skills.some((skill) => skill.skillId === skillId)) return null;
-          if (character.skills.length >= MAX_SKILLS_PER_CHARACTER) return null;
-          if (!SKILL_POOL.some((skill) => skill.id === skillId)) return null;
-          // Gold Interest starts paying the day after it is learned.
-          const interestStart = skillId === 'gold-interest' ? { interestOn: localDateKey() } : {};
-          return {
-            ...current,
-            characters: {
-              ...current.characters,
-              [characterId]: { ...character, ...interestStart, skills: [...character.skills, { skillId, level: 1 }] },
-            },
-          };
-        }),
-      upgradeSkill: (characterId, skillId) =>
-        changeSkill(characterId, (current) => {
-          const character = current.characters[characterId];
-          const owned = character.skills.find((skill) => skill.skillId === skillId);
-          if (!owned || owned.level >= MAX_SKILL_LEVEL) return null;
-          if (skillPointsAvailable(getLevelFromXp(character.xp), character.skills) < 1) return null;
-          return {
-            ...current,
-            characters: {
-              ...current.characters,
-              [characterId]: {
-                ...character,
-                skills: character.skills.map((skill) => (skill.skillId === skillId ? { ...skill, level: skill.level + 1 } : skill)),
-              },
-            },
-          };
-        }),
+      unlockSkill: (characterId, skillId) => {
+        // The day it's learned is fixed now: the op may run again after midnight (a slow save, a retry), and Gold
+        // Interest must still start paying the day after the player learned it, not a day later.
+        const learnedOn = localDateKey();
+        return changeSkill(characterId, (current) => learnSkillOnState(current, characterId, skillId, learnedOn));
+      },
+      upgradeSkill: (characterId, skillId) => changeSkill(characterId, (current) => upgradeSkillOnState(current, characterId, skillId)),
       isTaskDoneToday: (taskId) => state.logs.some((log) => log.taskId === taskId && log.date === today),
       getTodayLog: (taskId) => state.logs.find((log) => log.taskId === taskId && log.date === today),
       luckyTaskId: luckyQuestId(state.tasks, today, state.logs),

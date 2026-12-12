@@ -544,7 +544,7 @@ export function advanceDays(state: GameState, today = localDateKey()): GameState
 
 /**
  * Hall of Fame: at each day's end the day's MVP (most quest gold) gets +1 MVP day for the chronicle, and
- * every 5th one pays the skill's Golden Tickets. Each day is settled once (`mvpSettledOn`), and only
+ * every 3rd one (`HALL_OF_FAME_EVERY`) pays the skill's Golden Tickets. Each day is settled once (`mvpSettledOn`), and only
  * days inside the running chronicle count. Without a marker (older saves) counting starts now, so nothing
  * is paid out retroactively.
  */
