@@ -1,7 +1,7 @@
 import { Crown, Fire, Flag, Gift, Heart as HeartIcon, Moon, Script, Star, TrendingUp } from 'pixelarticons/react';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { CharacterId, GameEvent, Heart, TaskLog, WheelSpinEvent } from '../../types';
+import type { CharacterId, GameEvent, Heart, InterestEvent, TaskLog, WheelSpinEvent } from '../../types';
 import { formatDay, formatGold, localDateKey, parseDateKey } from '../../utils/calculations';
 import type { TranslationKey } from '../../utils/i18n';
 import { STREAK_MIN_DAYS } from '../../utils/streaks';
@@ -17,14 +17,22 @@ import { Ticket } from '../ui/pixel/TicketIcon';
 import { Tooltip } from '../ui/Tooltip';
 import { CHARACTER_IDS } from '../../constants/characters';
 
-type Entry = { kind: 'quest'; log: TaskLog } | { kind: 'spin'; spin: WheelSpinEvent } | { kind: 'heart'; heart: Heart };
-const entryTime = (entry: Entry) =>
-  entry.kind === 'quest' ? entry.log.timestamp : entry.kind === 'spin' ? entry.spin.timestamp : entry.heart.timestamp;
+type Entry =
+  | { kind: 'quest'; log: TaskLog }
+  | { kind: 'spin'; spin: WheelSpinEvent }
+  | { kind: 'heart'; heart: Heart }
+  | { kind: 'interest'; interest: InterestEvent };
+const entryTime = (entry: Entry) => {
+  if (entry.kind === 'quest') return entry.log.timestamp;
+  if (entry.kind === 'spin') return entry.spin.timestamp;
+  if (entry.kind === 'heart') return entry.heart.timestamp;
+  return entry.interest.timestamp;
+};
 
 /**
- * The chronicle's page for one day: quests, wheel spins and hearts, what they paid, and who carried the day.
- * Interest gold is shown apart as a badge, since it never counts for the payout or the MVP, and Streak Freezes used
- * that day as tags.
+ * The chronicle's page for one day: quests, wheel spins, hearts and Gold Interest, what they paid, and who carried the
+ * day. Interest is paid at the start of the day, so it heads the list (v1.10.1); like wheel gold it counts for the
+ * payout but not for the day's MVP, so the summary shows both in a bonus badge. Streak Freezes used that day are tags.
  */
 export function DayLog({
   date,
@@ -42,13 +50,21 @@ export function DayLog({
   const today = localDateKey();
   const isFinal = date === state.chronicle.endDate;
   const spins = events.filter((event): event is WheelSpinEvent => event.type === 'spin');
+  // One payout per player a day, in the usual player order.
+  const interest = CHARACTER_IDS.flatMap((id) =>
+    events.filter((event): event is InterestEvent => event.type === 'interest' && event.characterId === id && event.gold > 0),
+  );
   const hearts = state.hearts.filter((heart) => heart.date === date);
   const frozen = CHARACTER_IDS.filter((id) => state.freezes.some((freeze) => freeze.characterId === id && freeze.date === date));
-  const entries: Entry[] = [
+  // What the players did that day; interest only comes from the day before, so a day with just interest is still a rest day.
+  const activity: Entry[] = [
     ...logs.map((log): Entry => ({ kind: 'quest', log })),
     ...spins.map((spin): Entry => ({ kind: 'spin', spin })),
     ...hearts.map((heart): Entry => ({ kind: 'heart', heart })),
-  ].sort((a, b) => entryTime(a) - entryTime(b));
+  ];
+  const entries: Entry[] = [...interest.map((event): Entry => ({ kind: 'interest', interest: event })), ...activity].sort(
+    (a, b) => entryTime(a) - entryTime(b),
+  );
   const totals = Object.fromEntries(
     CHARACTER_IDS.map((id) => [
       id,
@@ -70,7 +86,7 @@ export function DayLog({
   if (date === today) tags.push({ key: 'calendar.tag.today', icon: Star, className: 'bg-ember-400 text-ink' });
   if (date === bestDay) tags.push({ key: 'calendar.tag.best', icon: Crown, className: 'bg-flame-300 text-ink' });
   if (isFinal) tags.push({ key: 'calendar.tag.final', icon: Flag, className: 'bg-brick-500 text-parchment-50' });
-  if (date < today && entries.length === 0) tags.push({ key: 'calendar.tag.rest', icon: Moon, className: 'bg-plum-500 text-parchment-50' });
+  if (date < today && activity.length === 0) tags.push({ key: 'calendar.tag.rest', icon: Moon, className: 'bg-plum-500 text-parchment-50' });
   if (date > today) tags.push({ key: 'calendar.tag.upcoming', icon: Script, className: 'bg-wood-500 text-parchment-50' });
 
   const empty = date > today ? 'calendar.blankPage' : date === today ? 'calendar.todayEmpty' : 'calendar.restDay';
@@ -161,11 +177,29 @@ export function DayLog({
         </div>
       )}
       {/* Busy days scroll inside the card (about five entries visible) instead of stretching the page. */}
-      {entries.length === 0 ? (
-        <p className="px-slot px-3 py-4 text-center text-base font-bold text-wood-600">{t(empty)}</p>
-      ) : (
+      {entries.length > 0 && (
         <ul className="px-scroll max-h-80 space-y-2 overflow-y-auto overscroll-contain pr-1" tabIndex={0} aria-label={t('calendar.questList')}>
           {entries.map((entry) => {
+            if (entry.kind === 'interest') {
+              const { interest: payout } = entry;
+              return (
+                <li key={payout.id} className="px-slot flex items-center gap-3 px-3 py-2">
+                  <span className="shrink-0 font-arcade text-[9px] text-wood-600">{time.format(payout.timestamp)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1 truncate text-base font-extrabold leading-tight text-moss-700">
+                      <Icon as={TrendingUp} size={24} />
+                      {t('skill.goldInterest.name')}
+                    </p>
+                    <p className="text-sm font-bold uppercase text-wood-600">
+                      <span className="max-w-[10rem] truncate">
+                        <CharacterName id={payout.characterId} />
+                      </span>
+                    </p>
+                  </div>
+                  <GoldCounter amount={payout.gold} className="shrink-0" />
+                </li>
+              );
+            }
             if (entry.kind === 'heart') {
               const { heart } = entry;
               return (
@@ -247,7 +281,11 @@ export function DayLog({
           })}
         </ul>
       )}
-      {isFinal && <p className="mt-3 text-base font-bold text-brick-600">{t('calendar.finalNote')}</p>}
+      {/* Nothing done that day yet (interest alone doesn't count): the usual note, under any interest paid. */}
+      {activity.length === 0 && (
+        <p className={`px-slot px-3 py-4 text-center text-base font-bold text-wood-600 ${entries.length > 0 ? 'mt-2' : ''}`}>{t(empty)}</p>
+      )}
+      {isFinal &&<p className="mt-3 text-base font-bold text-brick-600">{t('calendar.finalNote')}</p>}
     </Card>
   );
 }

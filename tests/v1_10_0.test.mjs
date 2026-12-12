@@ -510,14 +510,9 @@ check('the security policy lets the service worker fetch the fonts it caches (a 
   assert.match(headers.find((header) => header.key === 'Permissions-Policy').value, /^camera=\(\), microphone=\(\), geolocation=\(\), payment=\(\)$/);
 });
 
-check("version and What's New are 1.10.0", () => {
-  assert.equal(m.APP_VERSION, '1.10.0');
-  assert.equal(JSON.parse(source('package.json')).version, '1.10.0');
-  const lock = JSON.parse(source('package-lock.json'));
-  assert.equal(lock.version, '1.10.0');
-  assert.equal(lock.packages[''].version, '1.10.0');
-  const release = m.PATCH_NOTES[0];
-  assert.equal(release.version, '1.10.0');
+check("What's New and the changelog have 1.10.0", () => {
+  const release = m.PATCH_NOTES.find((entry) => entry.version === '1.10.0');
+  assert.ok(release);
   assert.equal(release.date, '2026-12-09');
   for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
   // The Christmas music and Hero Pairs are surprises for players to find, so What's New doesn't mention them.

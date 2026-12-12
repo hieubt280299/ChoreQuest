@@ -38,3 +38,4 @@ export { PIXEL_PALETTE } from '../src/assets/sprites';
 export { SONG, SONGS, JINGLE_BELLS, MERRY_CHRISTMAS, pickSong } from '../src/constants/chiptuneSong';
 export * from '../src/utils/wheelFace';
 export * from '../src/utils/storage';
+export * from '../src/utils/skills';
