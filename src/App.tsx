@@ -25,6 +25,7 @@ import { OfflineBadge } from './components/ui/OfflineBadge';
 import { SyncErrorToast } from './components/ui/SyncErrorToast';
 import { StartupNotices } from './components/chronicle/StartupNotices';
 import { BossVictoryWatcher } from './components/raid/BossVictoryWatcher';
+import { BossView } from './components/raid/BossView';
 import { useAudio } from './context/AudioContext';
 import { useAuth } from './context/AuthContext';
 import { useGame } from './context/GameContext';
@@ -59,6 +60,8 @@ export default function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   // Chronicle rewards have their own dialog, apart from the Wardrobe.
   const [rewardsOpen, setRewardsOpen] = useState(false);
+  // The Boss screen plays the victory (fanfare, the boss collapsing) the first time it opens after a win.
+  const [bossCelebrate, setBossCelebrate] = useState(false);
   const closeRewards = useCallback(() => setRewardsOpen(false), []);
   // This player's theme (per device), applied to the whole page.
   const { theme } = useTheme();
@@ -99,6 +102,7 @@ export default function App() {
           <TrialBanner onOpenWardrobe={() => setWardrobeOpen(true)} />
           {view === 'dashboard' && <DashboardView onNavigate={setView} onOpenRewards={() => setRewardsOpen(true)} />}
           {view === 'tasks' && (onBreak ? <QuestsClosed /> : <TasksView />)}
+          {view === 'boss' && <BossView celebrate={bossCelebrate} onCelebrated={() => setBossCelebrate(false)} />}
           {view === 'skills' && <SkillsView />}
           {view === 'history' && <HistoryView />}
           {view === 'calendar' && <CalendarView />}
@@ -129,7 +133,12 @@ export default function App() {
       <SyncErrorToast />
       <HeartToast />
       <StartupNotices onOpenRewards={() => setRewardsOpen(true)} onOpenSkills={() => setView('skills')} />
-      <BossVictoryWatcher />
+      <BossVictoryWatcher
+        onVictory={() => {
+          setBossCelebrate(true);
+          setView('boss');
+        }}
+      />
     </div>
   );
 }

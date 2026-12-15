@@ -70,6 +70,30 @@ export const PIXEL_PALETTE: Record<string, string> = {
   '|': '#a0a8b0',
   'e': '#4fb3a6',
   'i': '#f4a6c0',
+  // Boss Raid (v1.11): darker, menacing colours for the bosses.
+  'D': '#140c16', // deepest shadow
+  'I': '#ffe28a', // glow core
+  'J': '#4a1e10', // dried blood / dark rust
+  'K': '#8a3a1a', // rust (ogre skin)
+  'M': '#2e1a33', // dark plum
+  'N': '#55305e', // plum
+  'T': '#a3121f', // blood
+  'U': '#ff3b2f', // burning eyes
+  'V': '#3c4a5c', // slate
+  'Z': '#1f2a38', // deep slate
+  'j': '#d6f1fb', // ice highlight
+  'm': '#2f3d1a', // mould dark
+  'n': '#56702a', // mould
+  'q': '#a6c23a', // toxic green
+  't': '#e9dfc4', // bone, teeth
+  'u': '#86745c', // dust
+  'v': '#54473a', // dust dark
+  'z': '#2a221c', // soot
+  '(': '#6fd6ff', // frost glow
+  ')': '#1c7fa8', // frost deep
+  '[': '#3b2a52', // wing membrane dark
+  ']': '#6a4f86', // wing membrane
+  '-': '#c8b89a', // dust light
 };
 
 export type Sprite = readonly string[];

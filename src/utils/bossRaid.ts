@@ -186,8 +186,8 @@ export interface BossFight {
   hp: number;
   /** Mold Slime Twins: each twin's HP (each has half the max HP). */
   twins?: { a: number; b: number; max: number };
-  /** Clutter Goblin: HP of each guard standing. */
-  guards?: number[];
+  /** Clutter Goblin: each guard standing, with its HP left and the HP it came with. */
+  guards?: { hp: number; max: number }[];
   /** Snow Golem: frost layers now. */
   frost?: number;
   /** Dust Dragon: the player its shield faces today. */
@@ -211,6 +211,12 @@ export interface BossFight {
 }
 
 const EPSILON = 1e-6;
+
+/** HP as shown: whole and rounded up (a last sliver reads 1), never below 0 (a beaten boss reads 0, not "-0"). */
+export function shownHp(hp: number): number {
+  return Math.max(0, Math.ceil(hp - EPSILON));
+}
+
 const dayOfWeek = (date: string) => parseDateKey(date).getDay();
 
 /** On-time quests of a day range in the order their hits land: day by day, then by time (then id, for ties). */
@@ -261,7 +267,7 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
   let frost = 0;
   let faces: CharacterId = 'wife';
   let totems: Totem[] = [];
-  let guards: number[] = [];
+  let guards: { hp: number; max: number }[] = [];
   let solo = 0;
   let twinShield = false;
   let defeated = false;
@@ -297,7 +303,8 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
     }
     if (boss === 'goblin') {
       for (let index = 0; index < GUARDS_PER_NIGHT && guards.length < GUARDS_MAX; index += 1) {
-        guards = [...guards, maxHp * (GUARD_HP_MIN + GUARD_HP_SPREAD * seededUnit(`${week}|${day}|guard${index}`))];
+        const hp = maxHp * (GUARD_HP_MIN + GUARD_HP_SPREAD * seededUnit(`${week}|${day}|guard${index}`));
+        guards = [...guards, { hp, max: hp }];
       }
     }
 
@@ -361,8 +368,8 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
           hp -= removed;
         } else {
           const share = base / (1 + guards.length);
-          for (const guard of guards) removed += Math.min(guard, share);
-          guards = guards.map((guard) => guard - share).filter((guard) => guard > EPSILON);
+          for (const guard of guards) removed += Math.min(guard.hp, share);
+          guards = guards.map((guard) => ({ ...guard, hp: guard.hp - share })).filter((guard) => guard.hp > EPSILON);
           const toGoblin = Math.min(hp, share);
           hp -= toGoblin;
           removed += toGoblin;
@@ -371,7 +378,9 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
       }
 
       for (const id of CHARACTER_IDS) damageBy[id] += dealt[id];
-      hits[log.id] = { damage: Math.round(dealt.husband + dealt.wife), ...(missed ? { missed: true } : {}) };
+      // Shown whole; a hit that takes any HP shows at least 1 (HP is shown rounded up, so a last sliver reads "1").
+      const taken = dealt.husband + dealt.wife;
+      hits[log.id] = { damage: taken > EPSILON ? Math.max(1, Math.round(taken)) : 0, ...(missed ? { missed: true } : {}) };
       if (hp <= EPSILON) {
         hp = 0;
         defeated = true;

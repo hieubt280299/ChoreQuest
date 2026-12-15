@@ -575,6 +575,31 @@ export class ChiptuneEngine {
     }
   }
 
+  /** A hit on the boss (v1.11, the Boss screen's replay): a short noise burst over a low thud. */
+  playBossHit(delay = 0) {
+    if (!this.sfxReady()) return;
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + 0.01 + delay;
+    this.tone({ bus: this.sfxBus, wave: 'triangle', midi: noteToMidi('A2'), when: t, dur: 0.16, gain: 0.4, slideTo: noteToMidi('D2') });
+    this.tone({ bus: this.sfxBus, wave: this.waves.pulse25, midi: noteToMidi('E4'), when: t, dur: 0.05, gain: 0.12, slideTo: noteToMidi('B3') });
+    const source = ctx.createBufferSource();
+    source.buffer = this.noise;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 1400;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.25, t);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    source.connect(band).connect(env).connect(this.sfxBus);
+    source.start(t);
+    source.stop(t + 0.13);
+    source.onended = () => {
+      source.disconnect();
+      band.disconnect();
+      env.disconnect();
+    };
+  }
+
   /** Quick snare roll on the effects bus; returns when it ends. */
   private snareRollAt(when: number): number {
     const ctx = this.ctx!;

@@ -27,14 +27,14 @@ export const PATCH_NOTES: VersionConfig[] = [
     notes: {
       features: {
         en: [
-          'Weekly Boss Raid: a new boss arrives every Monday, and every quest you finish hits it.',
+          'Weekly Boss Raid: a new boss arrives every Monday on the new Boss tab, and every quest you finish hits it.',
           'Hit its weakness for x2 damage, and beat it by Sunday night.',
           'Beat the boss to flip reward cards together for tickets, gold, XP and Streak Shields.',
           'Streak Shield: use one on a busy day to keep all your streaks.',
           'New skills: Weekday Warrior and Weekend Hero.',
         ],
         vi: [
-          'Đánh trùm hằng tuần: mỗi thứ Hai có một con trùm mới, và mỗi nhiệm vụ bạn làm đều đánh trúng nó.',
+          'Đánh trùm hằng tuần: mỗi thứ Hai có một con trùm mới ở thẻ Trùm, và mỗi nhiệm vụ bạn làm đều đánh trúng nó.',
           'Đánh vào điểm yếu để gây x2 sát thương, và hạ trùm trước tối Chủ nhật.',
           'Hạ trùm để cùng nhau lật thẻ thưởng: vé, vàng, EXP và Khiên chuỗi.',
           'Khiên chuỗi: dùng vào ngày bận rộn để giữ mọi chuỗi của bạn.',

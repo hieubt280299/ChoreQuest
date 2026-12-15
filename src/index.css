@@ -759,26 +759,236 @@ body,
   }
 }
 
-/* Boss Raid (v1.11): a beaten boss topples over once on the victory screen. Still with reduced motion or low graphics. */
-/* Turned around its middle, so the fallen boss stays inside its own space and never covers the text under it. */
-.boss-fall {
-  transform-origin: 50% 50%;
-  animation: px-boss-fall 1.1s steps(6) 0.25s both;
+/* Boss Raid effects (v1.11): totems float and glow, wind swirls, healing rises, shields shimmer, an
+   enraged twin trembles. SVG shapes move around their own box. Still with reduced motion or low graphics. */
+.raid-fx {
+  transform-box: fill-box;
+  transform-origin: center;
 }
-@keyframes px-boss-fall {
+.raid-float {
+  animation: px-raid-float 1.6s steps(4) infinite;
+}
+.raid-glow {
+  animation: px-raid-glow 1.4s ease-in-out infinite;
+}
+.raid-spin {
+  animation: px-raid-spin 1.2s steps(8) infinite;
+}
+.raid-rise {
+  animation: px-raid-rise 1.6s steps(8) infinite;
+}
+.raid-shake {
+  animation: px-raid-shake 0.5s steps(2) infinite;
+}
+@keyframes px-raid-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes px-raid-glow {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+@keyframes px-raid-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes px-raid-rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+@keyframes px-raid-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(0.5px);
+  }
+}
+
+/* Boss reward cards (v1.11): an ornate metal frame (bronze-gold, crimson for high rewards), a sunburst back with a winged
+   crest, a parchment front, on a dark panel so the cards pop. */
+.raid-panel {
+  background: linear-gradient(180deg, #2b2118 0%, #1a1410 100%);
+  box-shadow:
+    inset 0 0 0 2px #d97706,
+    inset 0 0 0 4px #3a2208,
+    0 0 0 3px #1a1008,
+    0 6px 0 3px #0d0805;
+  color: #fffbeb;
+}
+.rc-frame-gold {
+  background: linear-gradient(145deg, #fff1b8 0%, #e8b64a 20%, #a8691c 48%, #f0c25a 72%, #7a4a12 100%);
+  box-shadow:
+    inset 0 0 0 1px #fff5cc,
+    inset 0 0 0 3px #b07a22,
+    0 0 0 2px #1a1008;
+}
+.rc-frame-crimson {
+  background: linear-gradient(145deg, #ffb59e 0%, #dc2626 22%, #7f1414 50%, #c2410c 76%, #5c0d0d 100%);
+  box-shadow:
+    inset 0 0 0 1px #ffd6a0,
+    inset 0 0 0 3px #f59e0b,
+    0 0 0 2px #1a1008;
+}
+.rc-back {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 236 160 / 0.95) 0 12%, rgb(255 200 60 / 0.45) 30%, transparent 64%),
+    repeating-conic-gradient(from 0deg at 50% 50%, #c98a1a 0deg 9deg, #8a5410 9deg 18deg);
+  box-shadow:
+    inset 0 0 0 1px #3a2208,
+    inset 0 2px 6px rgb(0 0 0 / 0.55);
+}
+.rc-front {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a5a14,
+    inset 0 2px 4px rgb(120 80 20 / 0.25);
+}
+/* A card nobody took: greyer parchment, every text still at 4.5:1 or more. */
+.rc-front-dim {
+  background: linear-gradient(180deg, #f1ece2 0%, #ece6d8 100%);
+}
+.rc-card:not([aria-disabled='true']):hover .rc-glow,
+.rc-card:focus-visible .rc-glow {
+  box-shadow: 0 0 10px 3px rgb(255 244 200 / 0.9);
+}
+.rc-aura {
+  animation: px-rc-aura 1.8s ease-in-out infinite;
+}
+@keyframes px-rc-aura {
+  0%,
+  100% {
+    box-shadow: 0 0 6px 1px rgb(245 158 11 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 12px 3px rgb(220 38 38 / 0.75);
+  }
+}
+/* The Boss screen's arena (v1.11): falling snow, a hero lunging, the boss shaking and flashing white when hit, the damage
+   number popping up, the boss collapsing when it's beaten. */
+.raid-snow {
+  animation: px-raid-snow 4s linear infinite;
+}
+@keyframes px-raid-snow {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(68px);
+  }
+}
+.raid-lunge {
+  animation: px-raid-lunge 0.45s steps(3) both;
+}
+@keyframes px-raid-lunge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  45% {
+    transform: translateX(12px);
+  }
+}
+.raid-hit {
+  animation: px-raid-hit 0.4s steps(4) both;
+}
+@keyframes px-raid-hit {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(3px);
+  }
+  50% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(1px);
+  }
+}
+.raid-flash {
+  opacity: 0;
+  animation: px-raid-flash 0.35s steps(3) both;
+}
+@keyframes px-raid-flash {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.raid-dmg {
+  animation: px-raid-dmg 0.95s ease-out both;
+}
+@keyframes px-raid-dmg {
+  0% {
+    transform: translate(-50%, 8px) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, 0) scale(1.25);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -22px) scale(1);
+    opacity: 0;
+  }
+}
+.boss-collapse {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: px-boss-collapse 1s steps(5) 0.2s both;
+}
+@keyframes px-boss-collapse {
   0% {
     transform: none;
   }
-  70% {
-    transform: rotate(-84deg);
+  35% {
+    transform: scaleY(1.06);
   }
   100% {
-    transform: rotate(-90deg);
-    opacity: 0.7;
+    transform: scaleY(0.5);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .boss-fall {
+  .raid-float,
+  .raid-glow,
+  .raid-spin,
+  .raid-rise,
+  .raid-shake,
+  .raid-snow,
+  .raid-lunge,
+  .raid-hit,
+  .raid-flash,
+  .raid-dmg,
+  .boss-collapse,
+  .rc-aura {
     animation: none;
   }
 }

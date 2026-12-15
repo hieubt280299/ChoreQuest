@@ -66,11 +66,11 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
     * On Monday it faces whoever dealt more damage in the last boss week (in a quiet week or a week with no boss, more on-time base XP; on a tie, the wife). It switches every midnight.
     * A Both quest counts half for each side.
     * *Counter:* the exposed player does more that day.
-* **Mold Slime Twins: Twins** (an endurance fight).
+* **Mold Slime Twins: Sulan and Bulan** (an endurance fight; Twin A is Sulan, Twin B is Bulan, the same names in Vietnamese).
     * Each twin has half the max HP. While both stand, every hit is split evenly between them.
     * A twin's share bigger than its HP just kills it; the rest is lost, as with the goblin's guards.
-    * **Twin A** heals B by 20% of B's max HP (never above max) at the end of Monday, Wednesday and Friday. (A heal at the end of Sunday would come after the fight is over.)
-    * **Twin B** shields A on Tuesday, Thursday and Saturday: A takes −20%.
+    * **Sulan** heals Bulan by 20% of Bulan's max HP (never above max) at the end of Monday, Wednesday and Friday. (A heal at the end of Sunday would come after the fight is over.)
+    * **Bulan** shields Sulan on Tuesday, Thursday and Saturday: Sulan takes −20%.
     * When one falls, the other **enrages**: it takes −20% from every hit and heals 20% of its own max HP at every midnight.
 * **Hungry Ogre: Totems.**
     * Each midnight it raises one totem it doesn't already have, up to 3:
@@ -105,23 +105,29 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 
 #### Shown
 
-* **Boss card** (`BossCard`, Home, under the Today card):
-    * The boss's pixel sprite (idle bob; still with reduced motion or low graphics), name, level chip and an HP bar with numbers. The twins show two bars; the goblin shows guard pips.
-    * The weakness chip.
-    * Today's strength in one line, for example:
-        * "Shield faces Anh today: Em hits harder"
-        * "Frost ×3: −30%. A Heavy quest melts it"
-        * "Totems: Wind, Shield. A Both quest breaks the oldest"
-        * "4 guards standing"
-    * Each player's damage this week, and the days left.
-    * **Quiet week:** "{boss} got away. Next boss Monday: {name}, level {n}."
-    * **Beaten:** "Defeated!", with a "Flip your cards" button while you have flips left.
+* **The Boss screen** (revised 2026-12-15, mobile first): a **Boss** tab in the bottom nav (Home, Quests, Boss, Skills, More; and in the desktop side menu), with a badge counting your reward card flips left. A 16-bit co-op boss fight, inspired by classic party-vs-boss screens, all original art:
+    * **The arena** (`BossArena`, a 128×104 pixel stage scaled to the width): the two heroes (the players' avatars, the husband in the back row, the wife in front) face the boss, which towers over them on the right: big, dark and menacing, with burning eyes (idle bob; still with reduced motion or low graphics).
+    * **Boss lairs** (`BossLair`): each boss fights in its own place. Snow Golem: frozen ruins under an aurora, with falling snow. Dust Dragon: a dusty crypt with torches. Sulan and Bulan: a mouldy cellar with glowing puddles and spores. Hungry Ogre: its den, lit by fire, with hooks and bones. Clutter Goblin: a junk cave with a hanging lantern.
+    * **HUD**: each player's portrait with their damage this week (top left), the boss's name, level and HP bar with numbers (top right; Sulan and Bulan get one each).
+    * **Anything that can be drawn is drawn, not written.** A tap (or hover) on a strength explains it in a short line:
+        * **Snow Golem:** a frost aura, colder with each layer, and 5 frost pips over its head, lit up to the current layers.
+        * **Dust Dragon:** its spiked shield, raised at the height of the hero it faces, with a red shield mark over that hero's head.
+        * **Sulan and Bulan:** a round blue bubble around Sulan on Bulan's shield days; a green bubble and rising pluses around Bulan on the nights Sulan heals it; a red trembling aura on a twin left alone (enraged); a fallen twin greyed out and flattened.
+        * **Hungry Ogre:** its skull totems in front of it, floating, glowing and moving (Healing: green light and rising pluses; Wind: a whirl around its head; Shield: a golden ring). The oldest, the next to break, is cracked.
+        * **Clutter Goblin:** its guards in a row in front of it, each with its own HP bar.
+    * **Under the arena:** the weakness chip and the days left ("Defeated!" once it's beaten).
+    * **Hit replay** (`useBossReplay`): opening the screen replays the hits since your last visit (on this device; at most the last 6): the hero who struck lunges, a slash crosses the boss, it flashes white and shakes, and its damage pops up ("Missed!" on a Wind miss), with a hit sound; the HP bar and the strengths move hit by hit. A hit that lands while the screen is open (the partner's quest) replays too. Nothing moves with reduced motion or low graphics.
+    * **Battle log** (`BattleLog`): this week's hits, newest first: who struck (both avatars for a Both quest), the quest, its day, a sword "x2" on the boss's weakness, the damage or "Missed!".
+    * **Victory:** a "VICTORY!" banner over the beaten boss, who lies collapsed until the next boss arrives; the reward cards right under the arena.
+    * **Quiet week, or no boss yet:** the empty arena, with the next boss lurking in the dark (only its eyes burn) and a caption: "{boss} got away. Next boss Monday: {name}, level {n}." or "Next boss on {date}: {name}, level {n}."
+    * **During a break:** "No boss raids during the break", and the reward cards if some are still waiting.
+* **Home** (`BossBanner`, under the Today card): a slim banner that opens the Boss screen: the boss's picture, name, level, HP bar and days left; "Defeated!" with your flips left once it's beaten; who comes next in a quiet week (as a shadow). During a break, only if reward cards are waiting. The cabin scene stays as it was.
 * **Quest cards:** a sword "x2" chip on quests the boss is weak to, with a tooltip (like the Lucky chip). Not in the Yesterday view.
 * **After a quest:** the reward toast adds the hit ("−42 HP"; "Missed!" on a Wind miss).
-* **Sprites:** 5 bosses, 2 twins, a guard, 3 totem icons and a frost overlay. Original pixel art, no emoji, every text in EN + VI.
+* **Sprites** (`assets/bossSprites.ts`, revised 2026-12-15 to be scary): the Snow Golem (a hunched giant of stone and ice, a crystal heart, frost eyes and fangs, 64×62), the Dust Dragon (horned and roaring, tattered wings spread, a barbed tail, 74×62), Sulan and Bulan (mould slimes with burning eyes and maws of fangs, 36×34 each), the Hungry Ogre (a rust-red brute with tusks, a bloodied apron and a huge cleaver, 66×64), the Clutter Goblin (long ears, burning eyes, a jagged dagger, a sack of junk, 48×48), a junk-heap guard, 3 skull totems, the Dragon's spiked shield, frost pips, the reward card items and the card back's crest and corners. A darker palette for them (blood, burning eyes, frost glow, slate, mould, bone, dust, soot). Original pixel art, no emoji, every text in EN + VI.
 * **Demo** (Settings, demo only):
     * **"Try a boss"** (added 2026-12-15): pick any boss and level, and this week gets it at full HP (quests already logged this week don't count against it). A day picker shows the fight as on any day of this week, to check how each strength builds up (frost, totems and guards each midnight; the Dragon's daily side; the Twins' heal and shield days). Quests logged still count for today.
-    * **"Beat this week's boss"** fills the week with sample quests until the boss falls and opens the cards.
+    * **"Beat this week's boss"** fills the week with sample quests until the boss falls; the app then goes to the Boss screen for the victory and the cards.
 
 #### Saved data
 
@@ -168,22 +174,29 @@ The household's 8 full weeks of play (2026-10-05 to 2026-11-29, export of 2026-1
 
 #### Flow
 
-1. **Victory:** each player sees a victory screen (`RewardCardsModal`, opened by `BossVictoryWatcher`) the first time they open the app after the win (the last hitter right away; remembered on the device by boss week): a new chiptune fanfare (`playBossVictory` in `utils/chiptune.ts`) and the boss falling. It's still with reduced motion or low graphics.
-    * **It never closes by itself** (decided 2026-12-09). The victory screen and the grid stay until closed, and the Boss card reopens them any time until the next boss arrives, even after every card is turned over.
-2. **The grid:** 12 face-down pixel cards, 3 × 4 on phones and 4 × 3 on wider screens (in `RewardCardsModal`, built on v1.10.0's `MatchCard`). It's **shared**: one grid for the couple.
+1. **Victory:** the first time each player opens the app after the win (the last hitter right away; remembered on the device by boss week), the app goes to the Boss screen (`BossVictoryWatcher`, after other dialogs and a short pause for the quest's toast): the winning hits replay, then a new chiptune fanfare (`playBossVictory` in `utils/chiptune.ts`) plays as the boss collapses under a "VICTORY!" banner. Still with reduced motion or low graphics.
+    * **The cards live on the Boss screen** (decided 2026-12-15), right under the arena, until the next boss arrives, even after every card is turned over.
+2. **The grid:** 12 face-down cards, 3 × 4 on phones and 4 × 3 on wider screens (`RewardGrid`, `RewardCard`), on the Boss screen. It's **shared**: one grid for the couple.
+    * **Look** (revised 2026-12-15): a high-contrast warm palette on a dark panel (#2B2118 to #1A1410, gold border), so the cards pop; text in ivory (#FFFBEB), headings and the countdown chip in gold and warm orange.
+    * **Back:** like an engraved collectible card. A thick bevelled bronze-gold metal frame, flourishes in the corners, a sunburst with a radial glow, and an original winged crest in the middle. A yellow-white glow on hover and focus. Every back is the same, so a back never gives away what's under it (see the open question in section 7).
+    * **Front:** a clean parchment card (#FEF3C7 to #FFFBEB) in the same frame, crimson with a warm pulsing aura for high rewards (epic and legendary). Top to bottom: 1–4 rarity pips (common to legendary, so rarity never rests on colour alone); the item's name in its rarity's colour (common green #2F6B2B, rare blue #2F5AA8, epic purple #8A3FB0, legendary rust #9A3412, all 4.5:1 or more); its sprite in a square box with a rarity border, sized to the card, the item filling about two thirds of it at a whole-number pixel scale; the amount in words ("60 gold", "40 XP", "×2"); any extra gold; who took it on a dark ribbon along the bottom ("Random" under an automatic flip). Cards nobody took are greyed once all are turned over (greyer parchment, a grey item, a "Not taken" ribbon), every text still at 4.5:1 or more. No text on a card is smaller than the app's `text-xs`.
+    * **Size:** 2:3 cards, 3 a row on phones and 4 wider; the grid is capped at 35rem so cards stay about phone size on a desktop.
+    * **Accessibility:** each turned-over card's label says what it holds, its rarity and who took it ("Card 3: 2 Golden Tickets. Legendary. Not taken."). Cards that can't be flipped are `aria-disabled`, not disabled, so they stay in the tab order and the results can be read by keyboard. Each flip is read out ("You got 60 gold!").
+    * **Rarity:** legendary: the top prize; epic: Golden, Big gold; rare: Tickets, Gold, Shield; common: Ticket, XP, Small.
+    * **Countdown:** "Cards left turn over in 2d 4h", while this week's grid has flips left and next Monday's boss will come.
     * The deck for the boss's level is shuffled with a Fisher–Yates seeded from the week and boss, so reopening the app never reshuffles.
 3. **Flips:** 2 each, 3 for a last hitter (`flipCardOnState(state, characterId, index, today, now)`: an op never reads the clock itself).
     * A flipped card turns face up for both, with the flipper's name, and its reward is paid right away.
     * If both tap the same card at once, the transaction rejects the second: "Your partner just took that card. Pick another." / "Người ấy vừa lật thẻ này. Chọn thẻ khác nhé." (`raid.error.cardTaken`).
 4. **Waiting:** after your flips, the screen says "Waiting for {partner}…" / "Đang chờ {partner}…" and shows their flips live. There's always a partner to wait for: a household can only play once both have joined (`canPlay`), so no boss is beaten before that.
-5. **Reveal:** once neither player has flips left, every card turns over, and the ones nobody took are dimmed.
+5. **Reveal:** once neither player has flips left, every card turns over, and the ones nobody took are greyed.
 6. **Expiry:** when the next boss arrives, any flips left are made at random (seeded from the week and the player, marked `auto`) and the grid is revealed.
     * They're dated that Monday and paid after any Chronicle rollover that day, so their gold counts for the new Chronicle.
     * If nobody opened the app until a later Chronicle, they're dated its Day 1 instead, and during a break they wait for Day 1, so their gold always lands in the running Chronicle.
 7. **Break days (v1.10.0):** cards can't be flipped during a break, since they pay gold and XP.
     * A grid still open when a break begins stays open through it: the next boss can only arrive on a Monday that's a Chronicle day, so the cards can be flipped again from Day 1 until then.
 
-* The Boss card keeps a "Flip your cards" button while you have flips left, then "See the reward cards", until the next boss arrives.
+* The Boss tab shows a badge with your flips left, and the Home banner says "Flip your cards" until you've used them.
 
 #### The deck
 
@@ -292,7 +305,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 * **Tests:** `tests/v1_11_0.test.mjs`. Not `v1110`: `npm test -- v111` matches file names by substring and would also run it. It covers:
     * **Schedule:** the rotation, winter Golem, quiet week, level up / down, the first boss on 2026-12-28, and catching up missed weeks.
     * **HP:** the usual week, history skipping, the default 500, and the factor × level.
-    * **Damage:** weakness, Lucky, Both, late = 0, hearts deal none, time order, undo heals, a win is final.
+    * **Damage:** weakness, Lucky, Both, late = 0, hearts deal no damage, time order, undo heals, a win is final.
     * **Each strength:** frost and melting; the shield side and Monday pick; twins heal, shield, no spill and enrage; totems (raise, break by Both and every 6th solo, Wind seeded, heal); guards (summon, cap, split, no spill, weakness bypass).
     * **Result:** the win from a quest and from `settle`, last hit (solo, Both), escape.
     * **Cards:** the seeded shuffle, flips (2 / 3, taken card, waiting, reveal), auto flips at expiry (after a rollover, dated in the running Chronicle), rewards (tickets, gold and XP kept on the flip and replayed in the race, level-ups, Streak Shields), and deck averages 1x–3x.
@@ -315,6 +328,10 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 * **Hearts** deal no damage: only quests hit the boss.
 * **The Dragon's Monday shield**, on a tie, faces the wife.
 * **Streak Shield:** today only; a confirmation before it's used; it can't be taken back once used.
+* **Answered 2026-12-15:**
+    * A dedicated Boss screen replaces the Boss card on Home: a Boss tab plus a slim Home banner. It has a battle log, a hit replay and a lair for each boss (no command bar), and holds the reward cards. The bosses are scary and look powerful. The cabin scene stays as it was.
+    * After a win, the app goes to the Boss screen by itself (the first time each player opens it).
+    * Every card back is the same: a crimson back would tell which face-down cards hold the best rewards, the last hitter would take them first, and the decks' 1x–3x balance assumes random picks. Crimson frames show on high-reward fronts only.
 * **Answered 2026-12-09:**
     * Each player sees the victory screen, not only the first to open the app.
     * No boss raids during a break: a boss arrives only on a Monday that's a Chronicle day, and a break ends a fight early, with the boss leaving (no win, no escape).

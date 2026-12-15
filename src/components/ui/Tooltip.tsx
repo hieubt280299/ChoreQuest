@@ -21,6 +21,7 @@ export function Tooltip({
   triggerClassName = '',
   align = 'left',
   ariaLabel,
+  wrapperClassName,
 }: {
   /** The inline trigger content. */
   label: ReactNode;
@@ -30,6 +31,8 @@ export function Tooltip({
   align?: 'left' | 'right';
   /** The trigger's name for screen readers, when it's only an icon. */
   ariaLabel?: string;
+  /** Replaces the wrapper's display, e.g. to make an invisible trigger fill a box laid over a picture. */
+  wrapperClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -63,7 +66,7 @@ export function Tooltip({
   return (
     <span
       ref={ref}
-      className={`relative ${flexTrigger ? 'inline-flex' : 'inline'}`}
+      className={`relative ${wrapperClassName ?? (flexTrigger ? 'inline-flex' : 'inline')}`}
       onPointerEnter={(event) => event.pointerType === 'mouse' && setOpen(true)}
       onPointerLeave={(event) => event.pointerType === 'mouse' && setOpen(false)}
     >

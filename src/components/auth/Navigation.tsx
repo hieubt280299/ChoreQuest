@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BookOpen, Calendar, Home, MoreHorizontal, Shirt, Sliders, Sword, TreePine } from 'pixelarticons/react';
+import { BookOpen, Calendar, Home, MoreHorizontal, Shirt, Skull, Sliders, Sword, TreePine } from 'pixelarticons/react';
 import { useRef, useState } from 'react';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { useWheelBusy } from '../../hooks/useWheelBusy';
@@ -8,6 +8,7 @@ import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { AppView } from '../../types';
 import { formatDay, getLevelFromXp, skillPointsAvailable } from '../../utils/calculations';
+import { flipsLeft } from '../../utils/bossCards';
 import type { TranslationKey } from '../../utils/i18n';
 import { Icon } from '../ui/Icon';
 import { InstallButton } from '../ui/InstallButton';
@@ -17,6 +18,8 @@ import { PixelSprite } from '../ui/pixel/PixelSprite';
 const items: { id: AppView; icon: typeof Home; label: TranslationKey }[] = [
   { id: 'dashboard', icon: Home, label: 'nav.dashboard' },
   { id: 'tasks', icon: Sword, label: 'nav.tasks' },
+  // The Weekly Boss Raid's own screen (v1.11).
+  { id: 'boss', icon: Skull, label: 'nav.boss' },
   { id: 'skills', icon: TreePine, label: 'nav.skills' },
   { id: 'history', icon: BookOpen, label: 'nav.history' },
   { id: 'calendar', icon: Calendar, label: 'nav.calendar' },
@@ -31,6 +34,13 @@ function useUnspentPoints(): number {
   return skillPointsAvailable(getLevelFromXp(character.xp), character.skills);
 }
 
+/** Reward card flips this player has left on a beaten boss (0 during a break, when cards can't be flipped). */
+function useFlipsLeft(): number {
+  const { rewardGrid, activeCharacter, canActAs, onBreak } = useGame();
+  if (!rewardGrid || onBreak || !canActAs(activeCharacter)) return 0;
+  return flipsLeft(rewardGrid, activeCharacter);
+}
+
 /** Quests are closed during a break between chronicles: the tab is greyed, with the opening day as its hint. */
 function useQuestsClosed(): string | null {
   const { t, locale } = useLanguage();
@@ -38,26 +48,26 @@ function useQuestsClosed(): string | null {
   return onBreak ? t('break.opensOn', { date: formatDay(state.chronicle.startDate, locale, false) }) : null;
 }
 
-/** Pixel count bubble on a nav tab, e.g. unspent skill points on Skills. */
-function TabBadge({ count, className = '' }: { count: number; className?: string }) {
+/** Pixel count bubble on a nav tab, e.g. unspent skill points on Skills, reward card flips on Boss. */
+function TabBadge({ count, label, className = '' }: { count: number; label?: string; className?: string }) {
   const { t } = useLanguage();
   if (count <= 0) return null;
   return (
     <span
       className={`bg-brick-600 px-1 font-arcade text-[9px] leading-[16px] text-parchment-50 shadow-[0_0_0_2px_#2b1a12] ${className}`}
-      aria-label={t('character.skillPoints', { count })}
+      aria-label={label ?? t('character.skillPoints', { count })}
     >
       {count}
     </span>
   );
 }
 
-/** Phone tabs: three main sections, the rest live in the "More" drawer. */
-const PRIMARY: AppView[] = ['dashboard', 'tasks', 'skills'];
+/** Phone tabs: four main sections, the rest live in the "More" drawer. */
+const PRIMARY: AppView[] = ['dashboard', 'tasks', 'boss', 'skills'];
 const MORE = items.filter((item) => !PRIMARY.includes(item.id));
 
 /**
- * Phone navigation, fixed to the bottom edge: Home, Quests, Skills and a "More" tab that opens a drawer
+ * Phone navigation, fixed to the bottom edge: Home, Quests, Boss, Skills and a "More" tab that opens a drawer
  * with History, Calendar, Settings and the Wardrobe.
  */
 export function BottomNav({
@@ -71,6 +81,7 @@ export function BottomNav({
 }) {
   const { t } = useLanguage();
   const points = useUnspentPoints();
+  const flips = useFlipsLeft();
   const locked = useWheelBusy();
   const questsClosed = useQuestsClosed();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -163,6 +174,7 @@ export function BottomNav({
                 >
                   <Icon as={item.icon} size={24} />
                   {item.id === 'skills' && <TabBadge count={points} className="absolute right-1 top-1" />}
+                  {item.id === 'boss' && <TabBadge count={flips} label={t('raid.flipsLeft', { count: flips })} className="absolute right-1 top-1" />}
                   <span className="max-w-full truncate">{t(item.label)}</span>
                 </button>
               );
@@ -196,6 +208,7 @@ export function SideNav({
 }) {
   const { t } = useLanguage();
   const points = useUnspentPoints();
+  const flips = useFlipsLeft();
   const locked = useWheelBusy();
   const questsClosed = useQuestsClosed();
   return (
@@ -222,6 +235,7 @@ export function SideNav({
                 <Icon as={item.icon} size={24} />
                 {t(item.label)}
                 {item.id === 'skills' && <TabBadge count={points} className="ml-auto" />}
+                {item.id === 'boss' && <TabBadge count={flips} label={t('raid.flipsLeft', { count: flips })} className="ml-auto" />}
               </button>
             );
           })}

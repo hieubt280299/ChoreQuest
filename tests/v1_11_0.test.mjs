@@ -122,6 +122,20 @@ check('damage = base XP × 2 on the weakness × 2 Lucky × 1.5 Both; late quests
   assert.equal(m.bossFight(withHeart, raid('dragon'), day(1)).hp, 1000);
 });
 
+check('a killing blow on a last sliver of HP shows 1 damage, not 0', () => {
+  // A last sliver (the Dragon's ward, the Shield totem and the Ogre's heal leave fractions): HP shows rounded up, as 1.
+  const first = log(day(0), 'wife', { baseXp: 50 }); // General: the Goblin's weakness, ×2 = 100, straight to it
+  const last = log(day(0), 'husband', { baseXp: 50 });
+  const fight = m.bossFight(game([first, last]), raid('goblin', 100.4), day(0));
+  assert.equal(fight.hits[first.id].damage, 100);
+  assert.equal(fight.hits[last.id].damage, 1, 'the sliver shows 1');
+  assert.equal(fight.defeated, true);
+  // HP shows rounded up and never "-0": a sliver reads 1, a beaten boss 0.
+  assert.equal(m.shownHp(0.4), 1);
+  assert.ok(Object.is(m.shownHp(0), 0) && Object.is(m.shownHp(-1e-9), 0), 'no negative zero');
+  assert.equal(m.shownHp(368), 368);
+});
+
 check('hits land day by day, then in time order; an undo heals the boss; a Fix moves the damage', () => {
   const heavy = log(day(1), 'wife', { group: 'heavy', baseXp: 50, timestamp: Date.parse(`${day(1)}T09:00:00`) });
   const plain = log(day(1), 'husband', { baseXp: 100, timestamp: Date.parse(`${day(1)}T08:00:00`) });
@@ -226,12 +240,15 @@ check('Hungry Ogre: the Shield totem halves damage, the Healing totem heals 5% o
 check('Clutter Goblin: 2 guards each midnight (max 4, 4–6% each); hits split, no spill; weakness hits go straight to it', () => {
   const mon = m.bossFight(game(), raid('goblin'), day(0));
   assert.equal(mon.guards.length, 2);
-  for (const guard of mon.guards) assert.ok(guard >= 40 && guard <= 60, `guard ${guard}`);
+  for (const guard of mon.guards) assert.ok(guard.hp >= 40 && guard.hp <= 60 && guard.max === guard.hp, `guard ${guard.hp}`);
   assert.equal(m.bossFight(game(), raid('goblin'), day(3)).guards.length, 4, 'capped at 4');
   const split = log(day(0), 'wife', { baseXp: 30, category: 'cleaning' });
   const fight = m.bossFight(game([split]), raid('goblin'), day(0));
   close(fight.hp, 990, 'a third to the goblin');
-  fight.guards.forEach((guard, index) => close(guard, mon.guards[index] - 10, `guard ${index}`));
+  fight.guards.forEach((guard, index) => {
+    close(guard.hp, mon.guards[index].hp - 10, `guard ${index}`);
+    assert.equal(guard.max, mon.guards[index].max, 'a guard keeps its max HP for its HP bar');
+  });
   const weak = log(day(0), 'wife', { baseXp: 50, category: 'shopping' });
   close(m.bossFight(game([weak]), raid('goblin'), day(0)).hp, 900, 'weakness bypasses the guards');
   const crush = log(day(0), 'wife', { baseXp: 300, category: 'laundry' });
@@ -565,18 +582,26 @@ check('the Boss Raid has every text in English and Vietnamese', () => {
 check('boss sprites fit their grids and use the shared palette', () => {
   const sprites = source('src/assets/bossSprites.ts');
   const blocks = [...sprites.matchAll(/export const (\w+): Sprite = \[([\s\S]*?)\];/g)];
-  assert.deepEqual(blocks.map((block) => block[1]), ['GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN', 'GUARD', 'TOTEM_HEALING', 'TOTEM_WIND', 'TOTEM_SHIELD', 'FROST']);
+  assert.deepEqual(blocks.map((block) => block[1]), [
+    'GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN', 'GUARD', 'TOTEM_HEALING', 'TOTEM_WIND', 'TOTEM_SHIELD', 'WARD',
+    'FROST_PIP', 'ITEM_TICKET', 'ITEM_GOLDEN_TICKET', 'ITEM_XP', 'ITEM_SHIELD', 'CARD_CREST', 'CARD_FILIGREE',
+  ]);
   const rows = (name) => [...blocks.find((block) => block[1] === name)[2].matchAll(/'([^']*)'/g)].map((row) => row[1]);
   for (const [name] of blocks.map((block) => [block[1]])) {
     const grid = rows(name);
     assert.equal(new Set(grid.map((row) => row.length)).size, 1, `${name}: rows of one width`);
     for (const pixel of grid.join('')) assert.ok(pixel === '.' || m.PIXEL_PALETTE[pixel], `${name}: unknown pixel ${pixel}`);
   }
-  assert.deepEqual([rows('FROST').length, rows('FROST')[0].length], [rows('GOLEM').length, rows('GOLEM')[0].length], 'the frost fits the Golem');
-  // A beaten boss topples over once, around its middle; never with reduced motion or low graphics.
+  // Big and menacing: a boss towers over the heroes (avatars are 17 pixels tall); the twins are two, each twice as tall.
+  for (const name of ['GOLEM', 'DRAGON', 'OGRE']) assert.ok(rows(name).length >= 3 * 17 + 9, `${name} is ${rows(name).length} tall`);
+  assert.ok(rows('GOBLIN').length >= 2.5 * 17, 'the goblin');
+  for (const name of ['TWIN_A', 'TWIN_B']) assert.ok(rows(name).length >= 2 * 17, name);
+  // Burning eyes: every boss has glowing pixels (red, frost or toxic).
+  for (const name of ['GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN']) assert.match(rows(name).join(''), /[UI(Yq]/, name);
+  // A beaten boss collapses once; never with reduced motion or low graphics.
   const css = source('src/index.css');
-  assert.match(css, /\.boss-fall \{[^}]*transform-origin: 50% 50%/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.boss-fall \{\s*animation: none;/);
+  assert.match(css, /\.boss-collapse \{[^}]*transform-origin: 50% 100%/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.boss-collapse,[^}]*\{\s*animation: none;/);
 });
 
 check('push: a fresh win is announced to the partner once per boss week', () => {
@@ -634,6 +659,93 @@ check('demo "Try a boss": the fight can be shown as on any day of this week, to 
     for (const key of ['settings.demoTryBoss', 'settings.demoTryBossHint', 'settings.demoBossPick', 'settings.demoLevelPick', 'settings.demoTryBossStart', 'settings.demoBossDay', 'settings.demoBossDayHint', 'raid.demoDay']) {
       assert.ok(m.translations[language][key], `${language} ${key}`);
     }
+  }
+});
+
+// --- The Boss screen ---------------------------------------------------------------------------------------------
+check('the Boss screen: a Boss tab, a banner on Home, the cabin scene left as it was', () => {
+  assert.match(source('src/components/auth/Navigation.tsx'), /const PRIMARY: AppView\[\] = \['dashboard', 'tasks', 'boss', 'skills'\];/);
+  assert.match(source('src/App.tsx'), /view === 'boss' && <BossView /);
+  assert.match(source('src/components/dashboard/DashboardView.tsx'), /<BossBanner onOpen=\{\(\) => onNavigate\('boss'\)\} \/>/);
+  assert.doesNotMatch(source('src/components/dashboard/CabinScene.tsx'), /[Bb]oss/, 'no boss in the cabin scene');
+  for (const language of ['en', 'vi']) assert.ok(m.translations[language]['nav.boss'], language);
+  assert.equal(m.translations.vi['nav.boss'], 'Trùm');
+});
+
+check('the arena draws each strength, with a short tooltip; nothing the arena shows is also written out', () => {
+  const arena = source('src/components/raid/BossArena.tsx');
+  for (const key of ['raid.tip.frost', 'raid.tip.ward', 'raid.tip.twinsShield', 'raid.tip.twinsHeal', 'raid.tip.twinsEnraged', 'raid.tip.totemBreak', 'raid.tip.guards']) {
+    assert.ok(arena.includes(`'${key}'`), key);
+  }
+  assert.match(arena, /Each guard's own HP bar/);
+  assert.match(arena, /The oldest totem, the next to break, is cracked/);
+  assert.equal(Object.keys(m.translations.en).filter((key) => key.startsWith('raid.strength.')).length, 0);
+  // Each boss in its own lair.
+  const lair = source('src/components/raid/BossLair.tsx');
+  for (const name of ['FrozenRuins', 'DustCrypt', 'MoldCellar', 'OgreDen', 'JunkCave', 'EmptyArena']) assert.match(lair, new RegExp(`function ${name}\\(`), name);
+});
+
+check('the Boss screen replays new hits, shows the battle log and the reward cards, and the victory after a win', () => {
+  const view = source('src/components/raid/BossView.tsx');
+  assert.match(view, /useBossReplay\(/);
+  assert.match(view, /<RewardGrid grid=\{rewardGrid\} \/>/);
+  assert.match(view, /<BattleLog /);
+  const replay = source('src/components/raid/useBossReplay.ts');
+  assert.match(replay, /export const MAX_REPLAY = 6;/);
+  assert.match(replay, /prefersReducedMotion\(\) \|\| getQuality\(\) === 'low'/, 'no replay with reduced motion or low graphics');
+  // After a win, each player is taken to the Boss screen once (remembered on the device by boss week).
+  const watcher = source('src/components/raid/BossVictoryWatcher.tsx');
+  assert.match(watcher, /victory\.current\(\)/);
+  assert.match(source('src/App.tsx'), /setBossCelebrate\(true\);\s*setView\('boss'\);/);
+});
+
+check('the twins are Sulan and Bulan', () => {
+  for (const language of ['en', 'vi']) {
+    assert.equal(m.translations[language]['raid.twinA'], 'Sulan');
+    assert.equal(m.translations[language]['raid.twinB'], 'Bulan');
+  }
+  assert.match(m.translations.en['raid.tip.twinsShield'], /Bulan shields Sulan/);
+});
+
+check('reward cards: a dark panel, one ornate back for every card, rarity-coloured fronts, crimson frames for high rewards', () => {
+  assert.match(source('src/components/raid/RewardGrid.tsx'), /<section className="raid-panel/);
+  const card = source('src/components/raid/RewardCard.tsx');
+  // A back never gives away what's under it.
+  assert.match(card, /<span className="rc-glow rc-frame-gold absolute inset-0/);
+  assert.match(card, /high \? 'rc-frame-crimson' : 'rc-frame-gold'/);
+  assert.match(card, /rc-front-dim/, 'cards nobody took are greyed');
+  const { CARD_RARITY } = m;
+  assert.equal(CARD_RARITY, undefined, 'a UI constant, not game logic');
+  const css = source('src/index.css');
+  for (const rule of ['.rc-frame-gold', '.rc-frame-crimson', '.rc-back', '.rc-front', '.raid-panel']) assert.ok(css.includes(rule), rule);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.raid-float,[\s\S]*?\.rc-aura \{\s*animation: none;/);
+  assert.match(css, /\.raid-panel \{\s*background: linear-gradient\(180deg, #2b2118 0%, #1a1410 100%\);/);
+});
+
+check('reward cards are readable: big text, an item sized to the card, rarity beyond colour, labels for screen readers', () => {
+  const card = source('src/components/raid/RewardCard.tsx');
+  const grid = source('src/components/raid/RewardGrid.tsx');
+  // No text under 12px on a card, and the amount in words (not a 9px corner badge).
+  assert.doesNotMatch(card, /text-\[(?:[0-9]|1[01])px\]/, 'no text under 12px');
+  assert.match(card, /text-base font-extrabold leading-tight text-\[#2b1a12\]">\{amount\}/);
+  // The item fills about two thirds of a box sized to the card, at a whole-number scale.
+  assert.match(card, /new ResizeObserver/);
+  assert.match(card, /Math\.floor\(\(size \* 0\.68\) \/ longest\)/);
+  // Rarity pips (1 to 4) and the rarity in the label; colours at 4.5:1 or more.
+  assert.match(card, /RARITY_PIPS: Record<Rarity, number> = \{ common: 1, rare: 2, epic: 3, legendary: 4 \}/);
+  assert.match(card, /common: '#2f6b2b', rare: '#2f5aa8', epic: '#8a3fb0', legendary: '#9a3412'/);
+  assert.match(grid, /raid\.cards\.cardUp', \{ n: index \+ 1, reward, rarity: t\(`raid\.rarity\.\$\{CARD_RARITY\[card\.kind\]\}`\), owner \}/);
+  assert.match(grid, /raid\.cards\.takenRandom' : 'raid\.cards\.takenBy'/);
+  // Cards nobody took stay readable; turned-over cards stay focusable; a flip is read out.
+  assert.doesNotMatch(card, /bg-black\//, 'no dark overlay over the text');
+  assert.match(card, /aria-disabled=\{disabled\}/);
+  assert.doesNotMatch(card, /\sdisabled=\{disabled\}/, 'never the disabled attribute: it drops the card from the tab order');
+  assert.match(source('src/index.css'), /\.rc-card:not\(\[aria-disabled='true'\]\):hover \.rc-glow/);
+  assert.match(grid, /<p className="sr-only" aria-live="polite">\s*\{announce\}/);
+  // On a desktop the grid stays about phone-card size.
+  assert.match(grid, /mx-auto grid w-full max-w-\[35rem\] grid-cols-3/);
+  for (const key of ['raid.cards.notTaken', 'raid.cards.takenBy', 'raid.cards.takenRandom', 'raid.cards.youGot', 'raid.rarity.common', 'raid.rarity.legendary']) {
+    assert.ok(m.translations.en[key] && m.translations.vi[key], key);
   }
 });
 
