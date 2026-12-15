@@ -77,7 +77,7 @@ function HpBar({ label, hp, max }: { label: string; hp: number; max: number }) {
  */
 export function BossCard() {
   const { t, locale } = useLanguage();
-  const { state, today, bossNow, rewardGrid, onBreak, activeCharacter } = useGame();
+  const { state, today, bossNow, bossDay, rewardGrid, onBreak, activeCharacter } = useGame();
   const { name } = useCharacterName();
   const [cardsOpen, setCardsOpen] = useState(false);
 
@@ -148,10 +148,18 @@ export function BossCard() {
 
   const { raid, fight } = bossNow;
   const boss = raid.boss!;
-  const daysLeft = dayCount(today, fight.lastDay);
+  // In the demo the fight can be shown as on another day of this week ("Try a boss").
+  const daysLeft = dayCount(bossDay, fight.lastDay);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(parseDateKey(bossDay));
   return (
     <Card className="space-y-3">
       {header(raid.level)}
+      {bossDay !== today && (
+        <p className="inline-flex items-center gap-1 bg-plum-500 px-1.5 py-0.5 text-sm font-extrabold uppercase leading-tight text-parchment-50 shadow-[0_0_0_2px_#2b1a12]">
+          <Icon as={Clock} size={12} />
+          {t('raid.demoDay', { day: weekday })}
+        </p>
+      )}
       <div className="flex items-center gap-4">
         <BossArt boss={boss} fight={fight} scale={2} />
         <div className="min-w-0 space-y-1">
@@ -188,7 +196,7 @@ export function BossCard() {
 
       <p className="flex items-start gap-2 text-base font-bold leading-snug">
         <Icon as={Zap} size={24} className="shrink-0 text-brick-600" />
-        {strengthLine(fight, today, t, name)}
+        {strengthLine(fight, bossDay, t, name)}
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t-2 border-ink/10 pt-2 text-sm font-bold">

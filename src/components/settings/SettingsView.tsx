@@ -29,6 +29,7 @@ import { NotificationsSetting } from './NotificationsSetting';
 import { ResetQuestsButton } from './ResetQuestsButton';
 import { PatchNotesModal } from './PatchNotesModal';
 import { APP_VERSION } from '../../constants/patchNotes';
+import { DemoTryBoss } from './DemoTryBoss';
 
 function SectionTitle({ icon, children }: { icon: typeof Coins; children: string }) {
   return (
@@ -344,6 +345,7 @@ function ChronicleCard() {
       <NextStartSettings />
       {demoMode && <FinishDemoChronicle />}
       {demoMode && <DemoBreak />}
+      {demoMode && <DemoTryBoss />}
       {demoMode && <DemoBoss />}
     </Card>
   );

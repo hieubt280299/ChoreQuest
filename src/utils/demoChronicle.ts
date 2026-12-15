@@ -1,7 +1,7 @@
 // Demo only: "Finish this Chronicle" fills the last month with sample quests for both players and ends the chronicle,
 // so the results (pop-up, gold race, awards, crown, wins and rewards) can be tried without waiting a month.
 
-import type { Completer, GameState, RaidWeek, Task, TaskLog } from '../types';
+import type { BossId, BossLevel, Completer, GameState, RaidWeek, Task, TaskLog } from '../types';
 import { addDays, computeRewardBreakdown, defaultChronicle, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
 import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
@@ -173,4 +173,34 @@ export function beatDemoBoss(state: GameState, today: string): GameState | Trans
   }
   if (!fallen(next)) return 'raid.error.noBoss';
   return advanceDays(next, today);
+}
+
+/**
+ * Demo only ("Try a boss"): this week gets the boss and level picked, replacing this week's boss. It starts at the HP
+ * a boss of that level would have, whatever quests were already logged this week: those hit it at once (the fight is
+ * worked out from the week's quests), so its max HP is raised until the HP left is that full HP.
+ */
+export function tryDemoBoss(state: GameState, today: string, boss: BossId, level: BossLevel): GameState | TranslationKey {
+  if (onBreak(state, today)) return 'break.error.closed';
+  const week = weekStart(today);
+  const earlier = (state.raids ?? []).filter((raid) => raid.week < week);
+  const full = bossMaxHp(state, boss, level, week);
+  let raid: RaidWeek = { week, boss, level, maxHp: full };
+  // A few rounds are enough: heals and guards scale with the max HP, so the HP left isn't exactly linear in it.
+  for (let round = 0; round < 8; round += 1) {
+    const fight = bossFight({ ...state, raids: [raid, ...earlier] }, raid, today);
+    const short = full - fight.hp;
+    if (!fight.defeated && Math.abs(short) < 0.5) break;
+    raid = { ...raid, maxHp: Math.max(full, Math.round((raid.maxHp ?? full) + (fight.defeated ? full : short))) };
+  }
+  return advanceDays({ ...state, raids: [raid, ...earlier] }, today);
+}
+
+/**
+ * Demo only: the day the Boss card shows this week's fight for, so each boss's strength can be checked day by day
+ * (frost, totems and guards build up; the Dragon's shield and the Twins' heal and shield follow the days). A picked
+ * day outside this week falls back to today.
+ */
+export function demoBossDay(picked: string | null, today: string): string {
+  return picked && weekStart(picked) === weekStart(today) ? picked : today;
 }

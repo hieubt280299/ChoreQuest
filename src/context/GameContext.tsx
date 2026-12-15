@@ -8,6 +8,8 @@ import {
 } from '../constants/gameRules';
 import type {
   AvatarId,
+  BossId,
+  BossLevel,
   CharacterId,
   Completer,
   GameState,
@@ -53,7 +55,7 @@ import { shieldableStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, st
 import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
-import { beatDemoBoss, breakDemoChronicle, endDemoBreak, finishDemoChronicle } from '../utils/demoChronicle';
+import { beatDemoBoss, breakDemoChronicle, demoBossDay, endDemoBreak, finishDemoChronicle, tryDemoBoss } from '../utils/demoChronicle';
 import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState } from '../utils/chronicleBreak';
 import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
@@ -187,8 +189,10 @@ interface GameContextValue {
   moveBreakStart: (date: string) => ActionResult;
   /** Saves a finished Hero Pairs as this player's best, if it beats it. */
   saveHeroPairs: (ms: number, moves: number) => ActionResult;
-  /** This week's boss and its fight so far (null in a quiet week or a week with no boss). */
+  /** This week's boss and its fight so far (null in a quiet week or a week with no boss), as of `bossDay`. */
   bossNow: { raid: RaidWeek; fight: BossFight } | null;
+  /** The day `bossNow` is shown for: today, or in the demo a day of this week picked to check a boss's strength. */
+  bossDay: string;
   /** The reward card grid that's open (a beaten boss, until the next one arrives). */
   rewardGrid: RaidWeek | null;
   /** Flip card `index` of the open grid for this player (a level-up it pays shows like any other). */
@@ -201,6 +205,10 @@ interface GameContextValue {
   activateStreakShield: (characterId: CharacterId) => ActionResult;
   /** Demo only: fill this week with sample quests until the boss falls, to try the reward cards. */
   beatDemoBoss: () => ActionResult;
+  /** Demo only: this week gets this boss at this level, at full HP ("Try a boss"). */
+  tryDemoBoss: (boss: BossId, level: BossLevel) => ActionResult;
+  /** Demo only: show this week's fight as on another day of the week (null: today). */
+  previewBossDay: (day: string | null) => void;
   unlockSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   upgradeSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   isTaskDoneToday: (taskId: string) => boolean;
@@ -797,7 +805,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.logs, state.freezes, state.chronicle, state.prizeHistory, state.shieldsUsed],
   );
-  const bossNow = useMemo(() => currentBossFight(state, today), [state, today]);
+  // Demo only: "Try a boss" can show the fight as on another day of this week.
+  const [bossPreview, setBossPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!demo) setBossPreview(null);
+  }, [demo]);
+  const bossDay = demo ? demoBossDay(bossPreview, today) : today;
+  const bossNow = useMemo(() => currentBossFight(state, bossDay), [state, bossDay]);
   const rewardGrid = useMemo(() => openGrid(state), [state]);
   const breakToday = onBreak(state, today);
   const levelResetUnlocked = CHARACTER_IDS.some(
@@ -895,6 +909,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const date = localDateKey();
         return done(commit({ id: newOpId(), update: (current) => shieldStreaksOnState(current, characterId, date) }).result);
       },
+      bossDay,
+      tryDemoBoss: (boss, level) =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => tryDemoBoss(current, localDateKey(), boss, level) }).result)
+          : fail('household.error.notAllowed'),
+      previewBossDay: (day) => {
+        if (demo) setBossPreview(day);
+      },
       beatDemoBoss: () =>
         demo
           ? done(commit({ id: newOpId(), update: (current) => beatDemoBoss(current, localDateKey()) }).result)
@@ -954,6 +976,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       today,
       reward,
       bossNow,
+      bossDay,
       rewardGrid,
       myCharacter,
       demo,

@@ -593,6 +593,50 @@ check('push: a fresh win is announced to the partner once per boss week', () => 
   assert.match(api, /partnerOf\(household, uid\)/);
 });
 
+// --- Demo: Try a boss ------------------------------------------------------------------------------------------
+check('demo "Try a boss": any boss at any level this week, at full HP even after this week\'s quests', () => {
+  const logs = [
+    log(day(0), 'wife', { baseXp: 60, category: 'cleaning' }),
+    log(day(0), 'both', { baseXp: 40, group: 'heavy' }),
+    log(day(1), 'husband', { baseXp: 80, category: 'laundry' }),
+    log(day(1), 'wife', { baseXp: 50, category: 'shopping' }),
+  ];
+  for (const boss of ['golem', 'dragon', 'twins', 'ogre', 'goblin']) {
+    for (const level of [1, 3, 5]) {
+      // This week already had a beaten boss: the new one replaces it.
+      const state = game(logs, [{ ...raid('golem', 50), result: { outcome: 'won', at: 1, lastHit: ['wife'] } }]);
+      const next = m.tryDemoBoss(state, day(1), boss, level);
+      const tried = next.raids[0];
+      assert.deepEqual([tried.week, tried.boss, tried.level, tried.result], [WEEK, boss, level, undefined], `${boss} L${level}`);
+      assert.equal(next.raids.filter((item) => item.week === WEEK).length, 1, 'one boss this week');
+      const full = m.bossMaxHp(state, boss, level, WEEK);
+      const fight = m.bossFight(next, tried, day(1));
+      assert.ok(Math.abs(fight.hp - full) < 1, `${boss} L${level}: ${fight.hp} left of ${full}`);
+      assert.ok(fight.damageBy.husband + fight.damageBy.wife > 0, 'this week\'s quests still hit it');
+    }
+  }
+  const onBreak = m.advanceDays(withBreak(game()), '2027-01-02');
+  assert.equal(m.tryDemoBoss(onBreak, '2027-01-02', 'ogre', 2), 'break.error.closed');
+});
+
+check('demo "Try a boss": the fight can be shown as on any day of this week, to see each strength build up', () => {
+  assert.equal(m.demoBossDay(day(4), day(1)), day(4));
+  assert.equal(m.demoBossDay(day(-1), day(1)), day(1), 'last week: back to today');
+  assert.equal(m.demoBossDay(null, day(1)), day(1));
+  const state = m.tryDemoBoss(game(), day(1), 'goblin', 2);
+  assert.equal(m.bossFight(state, state.raids[0], m.demoBossDay(day(0), day(1))).guards.length, 2);
+  assert.equal(m.bossFight(state, state.raids[0], m.demoBossDay(day(3), day(1))).guards.length, 4);
+  // Demo only, in Settings next to "Beat this week's boss".
+  const settings = source('src/components/settings/SettingsView.tsx');
+  assert.match(settings, /\{demoMode && <DemoTryBoss \/>\}/);
+  assert.match(source('src/context/GameContext.tsx'), /const bossDay = demo \? demoBossDay\(bossPreview, today\) : today;/);
+  for (const language of ['en', 'vi']) {
+    for (const key of ['settings.demoTryBoss', 'settings.demoTryBossHint', 'settings.demoBossPick', 'settings.demoLevelPick', 'settings.demoTryBossStart', 'settings.demoBossDay', 'settings.demoBossDayHint', 'raid.demoDay']) {
+      assert.ok(m.translations[language][key], `${language} ${key}`);
+    }
+  }
+});
+
 check("version, What's New and CHANGELOG are 1.11.0", () => {
   assert.equal(m.APP_VERSION, '1.11.0');
   assert.equal(JSON.parse(source('package.json')).version, '1.11.0');

@@ -119,7 +119,9 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 * **Quest cards:** a sword "x2" chip on quests the boss is weak to, with a tooltip (like the Lucky chip). Not in the Yesterday view.
 * **After a quest:** the reward toast adds the hit ("−42 HP"; "Missed!" on a Wind miss).
 * **Sprites:** 5 bosses, 2 twins, a guard, 3 totem icons and a frost overlay. Original pixel art, no emoji, every text in EN + VI.
-* **Demo:** Settings → "Beat this week's boss" (demo only) fills the week with sample quests and opens the cards.
+* **Demo** (Settings, demo only):
+    * **"Try a boss"** (added 2026-12-15): pick any boss and level, and this week gets it at full HP (quests already logged this week don't count against it). A day picker shows the fight as on any day of this week, to check how each strength builds up (frost, totems and guards each midnight; the Dragon's daily side; the Twins' heal and shield days). Quests logged still count for today.
+    * **"Beat this week's boss"** fills the week with sample quests until the boss falls and opens the cards.
 
 #### Saved data
 
