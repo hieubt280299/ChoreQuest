@@ -21,7 +21,7 @@ export const BOSS_WEAKNESS: Record<BossId, { categories?: TaskCategory[]; group?
 };
 
 /** Each boss's HP factor: it makes a boss with a strength as hard as one with only a weakness. */
-export const BOSS_FACTOR: Record<BossId, number> = { golem: 0.92, dragon: 0.92, twins: 0.7, ogre: 0.98, goblin: 0.64 };
+export const BOSS_FACTOR: Record<BossId, number> = { golem: 0.92, dragon: 0.92, twins: 0.7, ogre: 0.72, goblin: 0.64 };
 
 /** Max HP at boss levels 1–5, as a share of level 1's. */
 export const BOSS_LEVEL_HP = [1, 1.125, 1.25, 1.375, 1.5] as const;
@@ -68,8 +68,6 @@ export const TOTEMS: readonly Totem[] = ['healing', 'wind', 'shield'];
 export const TOTEM_HEAL = 0.05;
 export const WIND_MISS_CHANCE = 0.5;
 export const TOTEM_SHIELD_CUT = 0.5;
-/** Every this-many-th quest done alone in a week breaks the oldest totem (as does every Both quest). */
-export const SOLO_TOTEM_BREAK = 6;
 
 /** Clutter Goblin: 2 guards each midnight, up to 4 standing, each with 4–6% of the goblin's max HP. */
 export const GUARDS_PER_NIGHT = 2;

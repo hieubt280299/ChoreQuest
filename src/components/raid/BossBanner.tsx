@@ -2,7 +2,7 @@ import { ChevronRight } from 'pixelarticons/react';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { BossId } from '../../types';
-import { flipsLeft } from '../../utils/bossCards';
+import { flipsLeft, gridRevealed } from '../../utils/bossCards';
 import { latestBossWeek, raidThisWeek, shownHp, upcomingBoss } from '../../utils/bossRaid';
 import { dayCount, formatDay, formatGold } from '../../utils/calculations';
 import type { TranslationKey } from '../../utils/i18n';
@@ -11,8 +11,9 @@ import { BossArt } from './BossArt';
 
 /**
  * Home, under the Today card: a slim banner for this week's boss that opens the Boss screen. The boss, its HP and the
- * days left while it stands; "Defeated!" with the flips you have left once it's beaten; who comes next in a quiet week.
- * During a break there's no boss raid: it only shows if reward cards are waiting.
+ * days left while it stands; knocked out, with the flips you have left, once it's beaten; who comes next in a quiet week
+ * or once both players have flipped their cards (the beaten boss has crawled away). During a break there's no boss
+ * raid: it only shows if reward cards are waiting.
  */
 export function BossBanner({ onOpen }: { onOpen: () => void }) {
   const { t, locale } = useLanguage();
@@ -22,7 +23,8 @@ export function BossBanner({ onOpen }: { onOpen: () => void }) {
   const live = bossNow?.raid.boss && !onBreak ? bossNow : null;
   const beaten = !!live && (live.raid.result?.outcome === 'won' || live.fight.defeated);
   const flips = rewardGrid && !onBreak ? flipsLeft(rewardGrid, activeCharacter) : 0;
-  const shown = live?.raid.boss ?? rewardGrid?.boss ?? null;
+  const cardsDone = beaten && !!rewardGrid && rewardGrid.week === live?.raid.week && gridRevealed(rewardGrid);
+  const shown = cardsDone ? null : (live?.raid.boss ?? rewardGrid?.boss ?? null);
   const next = upcomingBoss(state, today);
   const escaped = raidThisWeek(state, today)?.rest ? latestBossWeek(state.raids) : undefined;
 
@@ -37,8 +39,8 @@ export function BossBanner({ onOpen }: { onOpen: () => void }) {
     action = flips > 0 ? t('raid.flipCards') : t('raid.view');
   } else {
     line = escaped?.boss
-      ? t('raid.quiet', { boss: bossName(escaped.boss), next: bossName(next.boss), level: next.level })
-      : t('raid.upcoming', { date: formatDay(next.week, locale, false), next: bossName(next.boss), level: next.level });
+      ? t('raid.quiet', { boss: bossName(escaped.boss), date: formatDay(next.week, locale, false) })
+      : t('raid.upcoming', { date: formatDay(next.week, locale, false) });
     action = t('raid.view');
   }
   const fight = live?.fight;
@@ -47,12 +49,12 @@ export function BossBanner({ onOpen }: { onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className="raid-panel px-focus flex w-full items-center gap-3 p-3 text-left">
       <span className="flex h-16 w-20 shrink-0 items-end justify-center overflow-hidden">
-        <BossArt boss={shown ?? next.boss} scale={1} shadow={!shown} beaten={beaten || (!live && !!shown)} />
+        <BossArt boss={shown ?? next.boss} scale={1} shadow={!shown} beaten={!!shown && (beaten || !live)} />
       </span>
       <span className="min-w-0 flex-1 space-y-1">
         <span className="flex items-center gap-2">
           <span className="truncate text-base font-extrabold uppercase leading-tight text-[#ffd700]">{shown ? bossName(shown) : t('raid.title')}</span>
-          {live?.raid.level && <span className="shrink-0 bg-[#a3121f] px-1 text-xs font-extrabold uppercase text-[#fffbeb]">{t('raid.level', { level: live.raid.level })}</span>}
+          {shown && live?.raid.level && <span className="shrink-0 bg-[#a3121f] px-1 text-xs font-extrabold uppercase text-[#fffbeb]">{t('raid.level', { level: live.raid.level })}</span>}
         </span>
         {fight && !beaten && (
           <span className="block">

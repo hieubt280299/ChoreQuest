@@ -52,7 +52,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 | `golem` | Snow Golem / Người tuyết (winter only) | Heavy quests | 0.92 |
 | `dragon` | Dust Dragon / Rồng bụi | Cleaning | 0.92 |
 | `twins` | Mold Slime Twins / Song sinh nấm mốc | Laundry | 0.70 |
-| `ogre` | Hungry Ogre / Yêu tinh đói bụng | Cooking | 0.98 |
+| `ogre` | Hungry Ogre / Yêu tinh đói bụng | Cooking | 0.72 |
 | `goblin` | Clutter Goblin / Yêu tinh bừa bộn | Shopping and General | 0.64 |
 
 **Strengths.** "Midnight" here means the start of each boss day, Monday included. Random picks are seeded from the boss week and the date (or the log id), so both phones agree.
@@ -77,7 +77,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
         * **Healing:** +5% of max HP at the end of each day it stands.
         * **Wind:** each hit has a 50% chance to miss, picked from the log id.
         * **Shield:** −50% damage.
-    * A Both quest breaks the oldest totem before its hit lands. So does every 6th quest done alone this week (counting from Monday).
+    * Only a Both quest breaks a totem: the oldest, before its hit lands. (Until 2026-12-16 every 6th quest done alone did too; removed so the counter is teamwork.)
     * *Counter:* a Both quest early each day.
 * **Clutter Goblin: Guards** (an endurance fight).
     * Each midnight it calls 2 guards, up to 4 standing. Each has 4–6% of the goblin's max HP (seeded).
@@ -105,23 +105,27 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 
 #### Shown
 
-* **The Boss screen** (revised 2026-12-15, mobile first): a **Boss** tab in the bottom nav (Home, Quests, Boss, Skills, More; and in the desktop side menu), with a badge counting your reward card flips left. A 16-bit co-op boss fight, inspired by classic party-vs-boss screens, all original art:
-    * **The arena** (`BossArena`, a 128×104 pixel stage scaled to the width): the two heroes (the players' avatars, the husband in the back row, the wife in front) face the boss, which towers over them on the right: big, dark and menacing, with burning eyes (idle bob; still with reduced motion or low graphics).
+* **The Boss screen** (revised 2026-12-15 and 2026-12-16, mobile first): a **Boss** tab in the bottom nav (Home, Quests, Boss, Skills, More; and in the desktop side menu), with a badge counting your reward card flips left. A 16-bit co-op boss fight, inspired by classic party-vs-boss screens, all original art:
+    * **The arena** (`BossArena`, a 128×104 pixel stage scaled to the width): the two heroes (the players' avatars, the husband in the back row, the wife in front) face the boss, which towers over them on the right: big, dark and menacing, with burning eyes (idle bob; still with reduced motion or low graphics). Totems, guards, Sulan and the Dragon's shield stand 11+ pixels clear of the heroes.
+    * **Header:** the boss's name with an **(i)** (hover or tap, like the other info buttons): its weakness, its strength, how to counter it, and the goal (beat it before Sunday night for reward cards).
     * **Boss lairs** (`BossLair`): each boss fights in its own place. Snow Golem: frozen ruins under an aurora, with falling snow. Dust Dragon: a dusty crypt with torches. Sulan and Bulan: a mouldy cellar with glowing puddles and spores. Hungry Ogre: its den, lit by fire, with hooks and bones. Clutter Goblin: a junk cave with a hanging lantern.
     * **HUD**: each player's portrait with their damage this week (top left), the boss's name, level and HP bar with numbers (top right; Sulan and Bulan get one each).
     * **Anything that can be drawn is drawn, not written.** A tap (or hover) on a strength explains it in a short line:
         * **Snow Golem:** a frost aura, colder with each layer, and 5 frost pips over its head, lit up to the current layers.
         * **Dust Dragon:** its spiked shield, raised at the height of the hero it faces, with a red shield mark over that hero's head.
-        * **Sulan and Bulan:** a round blue bubble around Sulan on Bulan's shield days; a green bubble and rising pluses around Bulan on the nights Sulan heals it; a red trembling aura on a twin left alone (enraged); a fallen twin greyed out and flattened.
+        * **Sulan and Bulan:** a round blue bubble around Sulan on Bulan's shield days; a green bubble and rising pluses around Bulan on the nights Sulan heals it; a red trembling aura on a twin left alone (enraged); a fallen twin melted into its puddle.
         * **Hungry Ogre:** its skull totems in front of it, floating, glowing and moving (Healing: green light and rising pluses; Wind: a whirl around its head; Shield: a golden ring). The oldest, the next to break, is cracked.
         * **Clutter Goblin:** its guards in a row in front of it, each with its own HP bar.
     * **Under the arena:** the weakness chip and the days left ("Defeated!" once it's beaten).
     * **Hit replay** (`useBossReplay`): opening the screen replays the hits since your last visit (on this device; at most the last 6): the hero who struck lunges, a slash crosses the boss, it flashes white and shakes, and its damage pops up ("Missed!" on a Wind miss), with a hit sound; the HP bar and the strengths move hit by hit. A hit that lands while the screen is open (the partner's quest) replays too. Nothing moves with reduced motion or low graphics.
-    * **Battle log** (`BattleLog`): this week's hits, newest first: who struck (both avatars for a Both quest), the quest, its day, a sword "x2" on the boss's weakness, the damage or "Missed!".
-    * **Victory:** a "VICTORY!" banner over the beaten boss, who lies collapsed until the next boss arrives; the reward cards right under the arena.
-    * **Quiet week, or no boss yet:** the empty arena, with the next boss lurking in the dark (only its eyes burn) and a caption: "{boss} got away. Next boss Monday: {name}, level {n}." or "Next boss on {date}: {name}, level {n}."
+    * **Battle log** (`BattleLog`): this week's hits, newest first: who struck (both avatars for a Both quest), the quest, its day, a sword "x2" on the boss's weakness, the damage or "Missed!". Phones show the latest 5 and "Show all" (no scroll box inside the page).
+    * **Layout:** phones, one column (arena, reward cards, battle log); wide screens (lg), the arena and the cards on the left and the battle log beside them, scrolling in its column.
+    * **Victory** (decided 2026-12-16): the boss is never flattened or removed while cards are left. On the last hit it flashes white and is knocked back onto the ground (0–600 ms), lands in a 16×16 dust puff and settles into a slumped pose (`*_KO` sprites: the Ogre and Golem sitting, the Dragon flat on its belly, the twins melted into puddles, the Goblin against its tipped-over sack) with dizzy eyes (spirals or X's). Three yellow stars (#FACC15) orbit its head (6 frames), a sweat drop slides (2 frames), and 400 ms after landing a white flag pops up in its hand (3-frame flutter). A "VICTORY!" banner over the heroes, the reward cards under the arena. Opened by a win, the screen starts at the top.
+    * **After the cards:** once both players have flipped theirs, the beaten boss slinks off the screen (on screen if you're there) and the arena shows the next boss in the dark: "{boss} was defeated and fled in shame. The next boss arrives on {date}." / "{boss} đã bị đánh bại và tháo chạy trong nhục nhã. Trùm tiếp theo sẽ đến vào {date}." The cards stay until the next boss arrives.
+    * **Performance:** the bosses' idle bob is a CSS step animation on one drawing, so a boss's rects never re-render while it idles (an idle arena went from about 7,800 DOM changes in 4 seconds to 16); derived sprites (shadows, the white flash) are made once.
+    * **Quiet week, or no boss yet:** the empty arena, with the next boss lurking in the dark (only its eyes burn) and a caption: "{boss} got away. The next boss arrives on {date}." or "The next boss arrives on {date}." Who comes next is a surprise (decided 2026-12-16): captions give only the day, never its name or level, and a shadow's screen-reader label is "The next boss, still in the dark".
     * **During a break:** "No boss raids during the break", and the reward cards if some are still waiting.
-* **Home** (`BossBanner`, under the Today card): a slim banner that opens the Boss screen: the boss's picture, name, level, HP bar and days left; "Defeated!" with your flips left once it's beaten; who comes next in a quiet week (as a shadow). During a break, only if reward cards are waiting. The cabin scene stays as it was.
+* **Home** (`BossBanner`, under the Today card): a slim banner that opens the Boss screen: the boss's picture, name, level, HP bar and days left; knocked out, with "Defeated!" or your flips left, once it's beaten; who comes next (as a shadow) in a quiet week or once the cards are done. During a break, only if reward cards are waiting. The cabin scene stays as it was.
 * **Quest cards:** a sword "x2" chip on quests the boss is weak to, with a tooltip (like the Lucky chip). Not in the Yesterday view.
 * **After a quest:** the reward toast adds the hit ("−42 HP"; "Missed!" on a Wind miss).
 * **Sprites** (`assets/bossSprites.ts`, revised 2026-12-15 to be scary): the Snow Golem (a hunched giant of stone and ice, a crystal heart, frost eyes and fangs, 64×62), the Dust Dragon (horned and roaring, tattered wings spread, a barbed tail, 74×62), Sulan and Bulan (mould slimes with burning eyes and maws of fangs, 36×34 each), the Hungry Ogre (a rust-red brute with tusks, a bloodied apron and a huge cleaver, 66×64), the Clutter Goblin (long ears, burning eyes, a jagged dagger, a sack of junk, 48×48), a junk-heap guard, 3 skull totems, the Dragon's spiked shield, frost pips, the reward card items and the card back's crest and corners. A darker palette for them (blood, burning eyes, frost glow, slate, mould, bone, dust, soot). Original pixel art, no emoji, every text in EN + VI.
@@ -166,6 +170,7 @@ The household's 8 full weeks of play (2026-10-05 to 2026-11-29, export of 2026-1
 * **Level 1** is beaten in every usual week. The only miss is the household's weakest week (26/10: 811 on-time base XP against about 1,200 usually), which is meant to let a boss escape.
 * **Level 5** takes a strong week (about 1 week in 3), so the couple will usually move between levels 3 and 5.
 * **Base 75%:** the first check (70%, on the 6 weeks to 15/11) used one average over all weeks. With HP taken from the 4 weeks before each fight, as the app does, 70% let level 5 win half the time, because the household's play has grown over these weeks. At 80%, level 5 wins only 1 week in 5.
+* **Hungry Ogre, re-checked 2026-12-16:** with only Both quests breaking totems, the same replay at factor 0.98 won only 3 / 2 / 2 / 1 / 1 weeks (levels 1–5): its strength cost about 30% of the damage, against 6–11% for the Golem and Dragon. At **0.72** it wins 6 / 6 / 5 / 3 / 2, the row above, like the Dust Dragon. The other bosses' factors still sit 0.02–0.04 above their measured strength cost, so they stay.
 * **The factors** make each boss as hard as a boss with only a weakness: each was tuned on the first 6 weeks so its results over all levels match, and on all 8 they still agree within two wins per level.
 
 ---
@@ -306,7 +311,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
     * **Schedule:** the rotation, winter Golem, quiet week, level up / down, the first boss on 2026-12-28, and catching up missed weeks.
     * **HP:** the usual week, history skipping, the default 500, and the factor × level.
     * **Damage:** weakness, Lucky, Both, late = 0, hearts deal no damage, time order, undo heals, a win is final.
-    * **Each strength:** frost and melting; the shield side and Monday pick; twins heal, shield, no spill and enrage; totems (raise, break by Both and every 6th solo, Wind seeded, heal); guards (summon, cap, split, no spill, weakness bypass).
+    * **Each strength:** frost and melting; the shield side and Monday pick; twins heal, shield, no spill and enrage; totems (raise, break by Both only, Wind seeded, heal); guards (summon, cap, split, no spill, weakness bypass).
     * **Result:** the win from a quest and from `settle`, last hit (solo, Both), escape.
     * **Cards:** the seeded shuffle, flips (2 / 3, taken card, waiting, reveal), auto flips at expiry (after a rollover, dated in the running Chronicle), rewards (tickets, gold and XP kept on the flip and replayed in the race, level-ups, Streak Shields), and deck averages 1x–3x.
     * **Streak Shield:** the streaks it keeps (3+ days, not done today), no growth and no streak gold that day, quests still done that day, no Freeze spent on a shielded empty day, one a day, errors.

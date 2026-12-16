@@ -960,20 +960,107 @@ body,
     opacity: 0;
   }
 }
-.boss-collapse {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: px-boss-collapse 1s steps(5) 0.2s both;
+/* A boss idling: one pixel up and down, two steps a second (CSS, so its drawing never re-renders). */
+.raid-bob {
+  animation: px-raid-bob 1s steps(1) infinite;
 }
-@keyframes px-boss-collapse {
+.raid-bob-late {
+  animation-delay: -0.5s;
+}
+@keyframes px-raid-bob {
   0% {
-    transform: none;
+    transform: translateY(0);
   }
-  35% {
-    transform: scaleY(1.06);
+  50% {
+    transform: translateY(-1px);
+  }
+}
+/* The victory: the last hit knocks the boss back onto the ground, it lands with a bounce, and its white flag pops up.
+   Once every reward card is turned over it crawls away. */
+.raid-knockback {
+  animation: px-raid-knockback 0.6s steps(6) both;
+}
+@keyframes px-raid-knockback {
+  0% {
+    transform: translate(0, 0);
+  }
+  40% {
+    transform: translate(5px, -6px);
+  }
+  75% {
+    transform: translate(3px, 0) scaleY(0.92);
   }
   100% {
-    transform: scaleY(0.5);
+    transform: translate(3px, 1px) scaleY(0.85);
+  }
+}
+.raid-settle {
+  animation: px-raid-settle 0.3s steps(3) both;
+}
+@keyframes px-raid-settle {
+  0% {
+    transform: translateY(-3px);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-1px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.raid-flag-pop {
+  transform-origin: 50% 100%;
+  animation: px-raid-flag-pop 0.4s steps(4) both;
+}
+@keyframes px-raid-flag-pop {
+  0% {
+    transform: translateY(10px) scaleY(0.2);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(-2px) scaleY(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.raid-crawl {
+  animation: px-raid-crawl 1.6s steps(16) both;
+}
+@keyframes px-raid-crawl {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(56px);
+    opacity: 0;
+  }
+}
+/* The victory banner comes in once the boss is down. */
+.raid-banner-in {
+  animation: px-raid-banner-in 0.45s ease-out 0.6s both;
+}
+@keyframes px-raid-banner-in {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -987,7 +1074,12 @@ body,
   .raid-hit,
   .raid-flash,
   .raid-dmg,
-  .boss-collapse,
+  .raid-bob,
+  .raid-knockback,
+  .raid-settle,
+  .raid-flag-pop,
+  .raid-crawl,
+  .raid-banner-in,
   .rc-aura {
     animation: none;
   }

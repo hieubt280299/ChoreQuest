@@ -105,7 +105,7 @@ check('max HP = round(75% × usual week × factor × level HP), fixed when the b
       assert.equal(m.bossMaxHp(state, boss, index + 1, WEEK), Math.round(0.75 * usual * m.BOSS_FACTOR[boss] * share), `${boss} L${index + 1}`);
     });
   }
-  assert.deepEqual(m.BOSS_FACTOR, { golem: 0.92, dragon: 0.92, twins: 0.7, ogre: 0.98, goblin: 0.64 });
+  assert.deepEqual(m.BOSS_FACTOR, { golem: 0.92, dragon: 0.92, twins: 0.7, ogre: 0.72, goblin: 0.64 }, 'the Ogre at 0.72 since only Both quests break its totems');
 });
 
 // --- Damage ----------------------------------------------------------------------------------------------------------
@@ -203,16 +203,17 @@ check('Mold Slime Twins: hits split, A heals B (Mon/Wed/Fri nights), B shields A
   assert.equal(fight3.hits[wed.id].damage, 60);
 });
 
-check('Hungry Ogre: a new totem each midnight (max 3); Both and every 6th solo quest break the oldest; Wind seeded', () => {
+check('Hungry Ogre: a new totem each midnight (max 3); only Both quests break the oldest; Wind seeded', () => {
   assert.equal(m.bossFight(game(), raid('ogre'), day(0)).totems.length, 1);
   const three = m.bossFight(game(), raid('ogre'), day(4)).totems;
   assert.deepEqual([...three].sort(), ['healing', 'shield', 'wind']);
   const before = m.bossFight(game(), raid('ogre'), day(2)).totems;
   const both = log(day(2), 'both', { baseXp: 10 });
   assert.deepEqual(m.bossFight(game([both]), raid('ogre'), day(2)).totems, before.slice(1), 'Both breaks the oldest');
-  const solos = Array.from({ length: 6 }, () => log(day(0), 'wife', { baseXp: 1 }));
-  assert.deepEqual(m.bossFight(game(solos.slice(0, 5)), raid('ogre'), day(0)).totems.length, 1);
-  assert.deepEqual(m.bossFight(game(solos), raid('ogre'), day(0)).totems, [], 'the 6th solo quest breaks it');
+  // Quests done alone never break a totem, however many.
+  const solos = Array.from({ length: 12 }, () => log(day(0), 'wife', { baseXp: 1 }));
+  assert.equal(m.bossFight(game(solos), raid('ogre'), day(0)).totems.length, 1, 'solo quests leave the totem standing');
+  assert.equal(m.SOLO_TOTEM_BREAK, undefined, 'no solo rule');
   // Wind: a miss is picked from the log id, the same on every device.
   const wind = ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08']
     .map((week) => ({ week, totems: m.bossFight(game(), { ...raid('ogre'), week }, week).totems }))
@@ -585,6 +586,7 @@ check('boss sprites fit their grids and use the shared palette', () => {
   assert.deepEqual(blocks.map((block) => block[1]), [
     'GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN', 'GUARD', 'TOTEM_HEALING', 'TOTEM_WIND', 'TOTEM_SHIELD', 'WARD',
     'FROST_PIP', 'ITEM_TICKET', 'ITEM_GOLDEN_TICKET', 'ITEM_XP', 'ITEM_SHIELD', 'CARD_CREST', 'CARD_FILIGREE',
+    'GOLEM_KO', 'DRAGON_KO', 'TWIN_A_KO', 'TWIN_B_KO', 'OGRE_KO', 'GOBLIN_KO',
   ]);
   const rows = (name) => [...blocks.find((block) => block[1] === name)[2].matchAll(/'([^']*)'/g)].map((row) => row[1]);
   for (const [name] of blocks.map((block) => [block[1]])) {
@@ -598,10 +600,75 @@ check('boss sprites fit their grids and use the shared palette', () => {
   for (const name of ['TWIN_A', 'TWIN_B']) assert.ok(rows(name).length >= 2 * 17, name);
   // Burning eyes: every boss has glowing pixels (red, frost or toxic).
   for (const name of ['GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN']) assert.match(rows(name).join(''), /[UI(Yq]/, name);
-  // A beaten boss collapses once; never with reduced motion or low graphics.
+  // Knocked out: lower than standing (slumped on the ground), and dizzy (no burning eyes left).
+  for (const [ko, standing] of [['GOLEM_KO', 'GOLEM'], ['DRAGON_KO', 'DRAGON'], ['OGRE_KO', 'OGRE'], ['GOBLIN_KO', 'GOBLIN'], ['TWIN_A_KO', 'TWIN_A'], ['TWIN_B_KO', 'TWIN_B']]) {
+    assert.ok(rows(ko).length < rows(standing).length, `${ko} lies lower`);
+    assert.doesNotMatch(rows(ko).join(''), /U/, `${ko}: no burning red eyes`);
+  }
+  // Its props: three stars orbiting (6 frames), a sweat drop (2), a white flag (3), a 16x16 dust puff (4).
+  const frameCount = (name) => (sprites.match(new RegExp(`export const ${name}: Sprite\\[\\] = \\[([\\s\\S]*?)\\n\\];`))[1].match(/^  \[$/gm) ?? []).length;
+  assert.deepEqual(['KO_STARS', 'KO_SWEAT', 'KO_FLAG', 'KO_DUST'].map(frameCount), [6, 2, 3, 4]);
+  assert.equal(m.PIXEL_PALETTE['{'], '#facc15', 'the stars are bright yellow');
+  assert.match(sprites, /export const KO_ANCHORS = \{\n  golem: \{ head: \[/);
+});
+
+check('victory: the beaten boss stays knocked out, dizzy, with a white flag, until the cards are done, then crawls away', () => {
+  const arena = source('src/components/raid/BossArena.tsx');
+  const view = source('src/components/raid/BossView.tsx');
   const css = source('src/index.css');
-  assert.match(css, /\.boss-collapse \{[^}]*transform-origin: 50% 100%/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.boss-collapse,[^}]*\{\s*animation: none;/);
+  // Knocked back (600 ms), a dust puff, the flag 400 ms later; stars, a sweat drop and the flag loop.
+  assert.match(arena, /export const KO_KNOCK_MS = 600;/);
+  assert.match(arena, /export const KO_FLAG_DELAY_MS = 400;/);
+  assert.match(arena, /className="raid-fx raid-knockback"/);
+  assert.match(arena, /<DustPuff /);
+  assert.match(arena, /frames=\{KO_STARS\}\s+fps=\{6\}/);
+  assert.match(arena, /frames=\{KO_SWEAT\} fps=\{2\}/);
+  assert.match(arena, /frames=\{KO_FLAG\} fps=\{4\}/);
+  assert.match(arena, /if \(beaten\) return <KnockedOut koKey=\{boss\}/, 'never flattened or gone while cards are left');
+  assert.doesNotMatch(css, /boss-collapse/, 'the old squash is gone');
+  // Once both players have flipped their cards, it crawls away and the arena shows who comes next.
+  assert.match(view, /const cardsDone = beaten && !!rewardGrid && rewardGrid\.week === live\?\.raid\.week && gridRevealed\(rewardGrid\);/);
+  assert.match(view, /const boss = live\?\.raid\.boss && !gone \? live\.raid\.boss : null;/);
+  assert.match(arena, /className=\{leaving \? 'raid-fx raid-crawl' : undefined\}/);
+  // The idle bob is CSS (a boss's drawing never re-renders while it idles); all of it stops with reduced motion.
+  assert.match(arena, /className="raid-fx raid-bob"/);
+  assert.doesNotMatch(arena, /bob\(/, 'no two-frame sprite bob');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.raid-bob,[^}]*\.raid-knockback,[^}]*\.raid-settle,[^}]*\.raid-flag-pop,[^}]*\.raid-crawl,[^}]*\{\s*animation: none;/);
+  for (const key of ['raid.left', 'raid.info.weakness', 'raid.info.goal', 'raid.log.showAll']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+  // Who comes next is a surprise: captions tell only the day it arrives, never its name or level.
+  for (const lang of ['en', 'vi']) {
+    for (const key of ['raid.left', 'raid.quiet', 'raid.upcoming']) {
+      const text = m.translations[lang][key];
+      assert.match(text, /\{\{date\}\}/, `${lang} ${key}`);
+      assert.doesNotMatch(text, /\{\{(next|level)\}\}/, `${lang} ${key}`);
+    }
+  }
+  assert.match(m.translations.en['raid.left'], /defeated/, 'the boss leaves beaten, not just crawling off');
+  assert.match(source('src/components/raid/BossArt.tsx'), /aria-label=\{shadow \? t\('raid\.nextBoss'\)/, 'a shadow keeps its name to itself');
+  // Vietnamese: a totem is a "vật tổ".
+  const vi = Object.entries(m.translations.vi).filter(([key]) => key.startsWith('raid.'));
+  assert.ok(vi.some(([, text]) => text.includes('vật tổ') || text.includes('Vật tổ')));
+  assert.deepEqual(vi.filter(([, text]) => /cột|tô-tem/i.test(text)).map(([key]) => key), []);
+});
+
+check('Boss screen layout: room between heroes and minions, an (i) for the boss, the battle log beside the arena on wide screens', () => {
+  const arena = source('src/components/raid/BossArena.tsx');
+  const view = source('src/components/raid/BossView.tsx');
+  // The wife (front row, 16 wide) ends at x 39; totems, guards, Sulan and the Dragon's shield start 11+ pixels further.
+  assert.match(arena, /wife: \{ x: 23, feet: 101 \}/);
+  assert.match(arena, /const totemBox = \(index: number\) => place\(TOTEM_HEALING, 60 \+ index \* 13, 102\);/);
+  assert.match(arena, /const guardBox = \(index: number\) => place\(GUARD, 60 \+ index \* 12, 103\);/);
+  assert.match(arena, /place\(TWIN_SPRITES\[0\], 70, TWIN_FEET\.sulan\)/);
+  // The (i) next to the boss's name, with its weakness, strength, counter and goal, for every boss.
+  assert.match(view, /<BossInfo boss=\{boss\} level=\{live\?\.raid\.level\} \/>/);
+  for (const boss of ['golem', 'dragon', 'twins', 'ogre', 'goblin']) {
+    for (const part of ['strength', 'counter']) assert.ok(m.translations.en[`raid.info.${boss}.${part}`] && m.translations.vi[`raid.info.${boss}.${part}`], `${boss} ${part}`);
+  }
+  // Wide screens: two columns, the battle log beside the arena; phones: one column, the log shows 5 and "Show all".
+  assert.match(view, /lg:grid lg:grid-cols-\[minmax\(0,3fr\)_minmax\(17rem,2fr\)\]/);
+  const log = source('src/components/raid/BattleLog.tsx');
+  assert.match(log, /const PHONE_ROWS = 5;/);
+  assert.match(log, /lg:max-h-\[min\(70vh,40rem\)\] lg:overflow-y-auto/);
 });
 
 check('push: a fresh win is announced to the partner once per boss week', () => {

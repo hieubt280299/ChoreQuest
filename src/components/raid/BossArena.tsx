@@ -1,12 +1,31 @@
 import { Sword } from 'pixelarticons/react';
-import type { ReactNode } from 'react';
-import { bob, FROST_PIP, GUARD, TOTEM_HEALING, TOTEM_SHIELD, TOTEM_WIND, WARD } from '../../assets/bossSprites';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  DRAGON_KO,
+  FROST_PIP,
+  GOBLIN_KO,
+  GOLEM_KO,
+  GUARD,
+  KO_ANCHORS,
+  KO_DUST,
+  KO_FLAG,
+  KO_STARS,
+  KO_SWEAT,
+  OGRE_KO,
+  TOTEM_HEALING,
+  TOTEM_SHIELD,
+  TOTEM_WIND,
+  TWIN_A_KO,
+  TWIN_B_KO,
+  WARD,
+} from '../../assets/bossSprites';
 import type { Sprite } from '../../assets/sprites';
 import { FROST_MAX, TWIN_HEAL_DAYS, type Totem } from '../../constants/bosses';
 import { CHARACTER_IDS, recipientsOf, spouseOf } from '../../constants/characters';
 import { useActiveAvatar } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCharacterName } from '../../hooks/useCharacterName';
+import { getQuality, prefersReducedMotion } from '../../hooks/useQuality';
 import type { BossId, CharacterId } from '../../types';
 import { shownHp, type BossFight } from '../../utils/bossRaid';
 import { formatGold, parseDateKey } from '../../utils/calculations';
@@ -25,27 +44,31 @@ import type { ReplayFrame } from './useBossReplay';
 // shake, and the damage pop up; a beaten boss collapses.
 
 const BOSS_FEET = 99;
-const BOSS_CX = 88;
+/** Where each boss stands (its middle; feet on BOSS_FEET), far enough right that its totems or guards have room. */
+const BOSS_CX: Record<Exclude<BossId, 'twins'>, number> = { golem: 90, dragon: 88, ogre: 93, goblin: 98 };
 /** The heroes: the husband in the back row, the wife in front. */
-const HEROES: Record<CharacterId, { x: number; feet: number }> = { husband: { x: 8, feet: 88 }, wife: { x: 26, feet: 101 } };
+const HEROES: Record<CharacterId, { x: number; feet: number }> = { husband: { x: 8, feet: 88 }, wife: { x: 23, feet: 101 } };
 const TOTEMS: Record<Totem, Sprite> = { healing: TOTEM_HEALING, wind: TOTEM_WIND, shield: TOTEM_SHIELD };
 const TOTEM_GLOW: Record<Totem, string> = { healing: '#a6c23a', wind: '#6fd6ff', shield: '#f7c548' };
 const EPSILON = 1e-6;
 
 type Box = { x: number; y: number; w: number; h: number };
 
-function place(sprite: Sprite, cx = BOSS_CX, feet = BOSS_FEET): Box {
+function place(sprite: Sprite, cx: number, feet = BOSS_FEET): Box {
   const w = sprite[0].length;
   const h = sprite.length;
   return { x: Math.round(cx - w / 2), y: feet - h, w, h };
 }
-const twinBoxes = () => ({ sulan: place(TWIN_SPRITES[0], 66, 101), bulan: place(TWIN_SPRITES[1], 104, 94) });
-const totemBox = (index: number) => place(TOTEM_HEALING, 51 + index * 14, 102);
-/** Guards: a row in front of the goblin, between it and the heroes. */
-const guardBox = (index: number) => place(GUARD, 50 + index * 12, 103);
+const bossPlace = (boss: Exclude<BossId, 'twins'>) => place(BOSS_SPRITES[boss], BOSS_CX[boss]);
+const TWIN_FEET = { sulan: 101, bulan: 94 };
+const twinBoxes = () => ({ sulan: place(TWIN_SPRITES[0], 70, TWIN_FEET.sulan), bulan: place(TWIN_SPRITES[1], 107, TWIN_FEET.bulan) });
+/** The Ogre's totems: a row in front of it, well clear of the heroes. */
+const totemBox = (index: number) => place(TOTEM_HEALING, 60 + index * 13, 102);
+/** The Goblin's guards: a row in front of it, a wall between it and the heroes. */
+const guardBox = (index: number) => place(GUARD, 60 + index * 12, 103);
 const heroBox = (id: CharacterId): Box => ({ x: HEROES[id].x, y: HEROES[id].feet - 17, w: 16, h: 17 });
 /** The Dragon's shield, raised in front of it at the height of the hero it faces. */
-const wardBox = (faces: CharacterId): Box => ({ x: 47, y: HEROES[faces].feet - 19, w: WARD[0].length, h: WARD.length });
+const wardBox = (faces: CharacterId): Box => ({ x: 51, y: HEROES[faces].feet - 19, w: WARD[0].length, h: WARD.length });
 
 /** Where a boss stands (the twins: both). */
 export function bossBox(boss: BossId): Box {
@@ -53,11 +76,135 @@ export function bossBox(boss: BossId): Box {
     const { sulan, bulan } = twinBoxes();
     return { x: sulan.x, y: bulan.y, w: bulan.x + bulan.w - sulan.x, h: sulan.y + sulan.h - bulan.y };
   }
-  return place(BOSS_SPRITES[boss]);
+  return bossPlace(boss);
 }
 
-function BossSprite({ sprite, box, still = false, offset = 0 }: { sprite: Sprite; box: Box; still?: boolean; offset?: number }) {
-  return still ? <PixelRects sprite={sprite} x={box.x} y={box.y} /> : <AnimatedSprite frames={bob(sprite)} fps={2} offset={offset} x={box.x} y={box.y} />;
+/**
+ * A standing boss with its idle bob. The bob is a CSS step animation on one drawing (not two sprite frames swapped by
+ * React), so the hundreds of rects in a boss never re-render while it idles. Still with reduced motion or low graphics.
+ */
+function BossSprite({ sprite, box, offset = 0 }: { sprite: Sprite; box: Box; offset?: number }) {
+  return (
+    <g className="raid-fx raid-bob" style={offset ? { animationDelay: `-${offset * 0.5}s` } : undefined}>
+      <PixelRects sprite={sprite} x={box.x} y={box.y} />
+    </g>
+  );
+}
+
+// --- The victory: a beaten boss, knocked out ------------------------------------------------------------------------
+
+type KoKey = keyof typeof KO_ANCHORS;
+const KO_SPRITES: Record<KoKey, Sprite> = { golem: GOLEM_KO, dragon: DRAGON_KO, twinA: TWIN_A_KO, twinB: TWIN_B_KO, ogre: OGRE_KO, goblin: GOBLIN_KO };
+/** The knockback, then the dust settling before the white flag comes up. */
+export const KO_KNOCK_MS = 600;
+export const KO_FLAG_DELAY_MS = 400;
+/** How long the whole entrance takes (knockback, landing, the flag popping up). */
+export const KO_ENTRANCE_MS = KO_KNOCK_MS + KO_FLAG_DELAY_MS + 400;
+/** A beaten boss crawling away once every reward card is turned over. */
+export const KO_LEAVE_MS = 1600;
+
+const stillMotion = () => prefersReducedMotion() || getQuality() === 'low';
+
+/** Where a knocked-out pose lies: a few pixels back from where the boss stood, on the same floor, inside the arena. */
+function koBox(key: KoKey, standing: Box, feet: number): Box {
+  const sprite = KO_SPRITES[key];
+  const w = sprite[0].length;
+  const h = sprite.length;
+  return { x: Math.max(0, Math.min(ARENA_W - w, Math.round(standing.x + standing.w / 2 + 3 - w / 2))), y: feet - h, w, h };
+}
+
+/** A small dust puff where the boss hits the ground (played once). */
+function DustPuff({ x, y }: { x: number; y: number }) {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (frame >= KO_DUST.length) return;
+    const id = window.setTimeout(() => setFrame((current) => current + 1), 110);
+    return () => window.clearTimeout(id);
+  }, [frame]);
+  return frame < KO_DUST.length ? <PixelRects sprite={KO_DUST[frame]} x={x} y={y} /> : null;
+}
+
+/**
+ * A beaten boss, humbled until both players have flipped their reward cards: slumped on the ground with dizzy eyes,
+ * stars circling its head, a sweat drop and a little white flag of surrender. `entrance`: the win just happened, so it
+ * flashes white and bounces back onto the ground (0–600 ms), lands in a puff of dust, and the flag pops up 400 ms later.
+ * `leaving`: it crawls away. Loops stand still with reduced motion or low graphics.
+ */
+function KnockedOut({
+  koKey,
+  sprite,
+  standing,
+  feet,
+  entrance,
+  leaving,
+  knockback = true,
+  stars = true,
+  sweat = true,
+  flag = true,
+}: {
+  koKey: KoKey;
+  /** The standing sprite (knocked back first). */
+  sprite: Sprite;
+  standing: Box;
+  feet: number;
+  entrance: boolean;
+  leaving: boolean;
+  knockback?: boolean;
+  stars?: boolean;
+  sweat?: boolean;
+  flag?: boolean;
+}) {
+  // Fixed when it appears: the entrance plays once, even if the parent's flag clears halfway through.
+  const [animated] = useState(() => entrance && !stillMotion());
+  const [phase, setPhase] = useState<'knock' | 'down' | 'flag'>(() => (animated ? (knockback ? 'knock' : 'down') : 'flag'));
+  useEffect(() => {
+    if (!animated) return;
+    const down = knockback ? KO_KNOCK_MS : 0;
+    const ids = [window.setTimeout(() => setPhase('down'), down), window.setTimeout(() => setPhase('flag'), down + KO_FLAG_DELAY_MS)];
+    return () => ids.forEach((id) => window.clearTimeout(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (phase === 'knock') {
+    return (
+      <g className="raid-fx raid-knockback">
+        <PixelRects sprite={sprite} x={standing.x} y={standing.y} />
+        <g className="raid-flash">
+          <PixelRects sprite={tintOf(sprite, 'w')} x={standing.x} y={standing.y} />
+        </g>
+      </g>
+    );
+  }
+  const box = koBox(koKey, standing, feet);
+  const at = KO_ANCHORS[koKey];
+  return (
+    <g className={leaving ? 'raid-fx raid-crawl' : undefined}>
+      <g className={animated && phase === 'down' ? 'raid-fx raid-settle' : undefined}>
+        <PixelRects sprite={KO_SPRITES[koKey]} x={box.x} y={box.y} />
+      </g>
+      {/* The white flag, weakly raised in a hand (or stuck in the sack, in a puddle). */}
+      {flag && phase === 'flag' && (
+        <g className={animated ? 'raid-fx raid-flag-pop' : undefined}>
+          <AnimatedSprite frames={KO_FLAG} fps={4} x={box.x + at.flag[0] - 1} y={box.y + at.flag[1] - (KO_FLAG[0].length - 1)} />
+        </g>
+      )}
+      {animated && phase === 'down' && (
+        <>
+          <DustPuff x={box.x - 4} y={feet - KO_DUST[0].length + 1} />
+          {box.w > 40 && <DustPuff x={box.x + box.w - 12} y={feet - KO_DUST[0].length + 1} />}
+        </>
+      )}
+      {sweat && <AnimatedSprite frames={KO_SWEAT} fps={2} x={box.x + at.sweat[0]} y={box.y + at.sweat[1]} />}
+      {stars && (
+        <AnimatedSprite
+          frames={KO_STARS}
+          fps={6}
+          x={box.x + at.head[0] - Math.floor(KO_STARS[0][0].length / 2)}
+          y={box.y + at.head[1] - Math.floor(KO_STARS[0].length / 2)}
+        />
+      )}
+    </g>
+  );
 }
 
 /** A rounded pixel blob (three stacked bands), so a glow reads round. */
@@ -144,65 +291,73 @@ function ShieldMark({ id }: { id: CharacterId }) {
   );
 }
 
-/** The boss, standing (or collapsing), with its strength drawn around it. */
+/**
+ * The boss with its strength drawn around it; once beaten, knocked out (`entrance`: the win just happened; `leaving`:
+ * it crawls away once every reward card is turned over).
+ */
 function BossFigure({
   boss,
   fight,
   day,
   beaten,
-  collapsing,
+  entrance,
+  leaving,
   frame,
 }: {
   boss: BossId;
   fight: BossFight;
   day: string;
   beaten: boolean;
-  collapsing: boolean;
+  entrance: boolean;
+  leaving: boolean;
   frame: ReplayFrame | null;
 }) {
   const hitKey = frame?.hit && !frame.hit.missed ? `hit-${frame.step}` : 'still';
   const struck = hitKey !== 'still';
-  // A beaten boss lies squashed flat (after collapsing once on the victory).
-  const knocked = (sprite: Sprite, box: Box) => (
-    <g transform={`translate(${box.x} ${box.y + box.h / 2}) scale(1 0.5)`} opacity={0.85}>
-      <PixelRects sprite={sprite} />
+  const body = (sprite: Sprite, box: Box, offset = 0) => (
+    <g key={hitKey} className={struck ? 'raid-fx raid-hit' : undefined}>
+      <BossSprite sprite={sprite} box={box} offset={offset} />
+      {struck && (
+        <g className="raid-flash">
+          <PixelRects sprite={tintOf(sprite, 'w')} x={box.x} y={box.y} />
+        </g>
+      )}
     </g>
   );
-  const body = (sprite: Sprite, box: Box, offset = 0) => {
-    if (beaten && !collapsing) return knocked(sprite, box);
-    return (
-      <g key={hitKey} className={collapsing ? 'boss-collapse' : struck ? 'raid-fx raid-hit' : undefined}>
-        <BossSprite sprite={sprite} box={box} still={collapsing} offset={offset} />
-        {struck && (
-          <g className="raid-flash">
-            <PixelRects sprite={tintOf(sprite, 'w')} x={box.x} y={box.y} />
-          </g>
-        )}
-      </g>
-    );
-  };
 
   if (boss === 'twins') {
     const { sulan, bulan } = twinBoxes();
+    if (beaten) {
+      // Both melt into puddles, dizzy; one flag between them.
+      return (
+        <>
+          <KnockedOut koKey="twinB" sprite={TWIN_SPRITES[1]} standing={bulan} feet={TWIN_FEET.bulan} entrance={entrance} leaving={leaving} knockback={false} sweat={false} />
+          <KnockedOut koKey="twinA" sprite={TWIN_SPRITES[0]} standing={sulan} feet={TWIN_FEET.sulan} entrance={entrance} leaving={leaving} knockback={false} flag={false} />
+        </>
+      );
+    }
     const a = fight.twins?.a ?? 0;
     const b = fight.twins?.b ?? 0;
     const both = a > EPSILON && b > EPSILON;
-    const healTonight = both && !beaten && TWIN_HEAL_DAYS.includes(parseDateKey(day).getDay());
-    const shielded = both && !beaten && !!fight.twinShield;
-    const twin = (sprite: Sprite, box: Box, hp: number, offset: number, enraged: boolean) =>
-      hp <= EPSILON && !beaten ? (
-        <g opacity={0.35}>{knocked(sprite, box)}</g>
+    const healTonight = both && TWIN_HEAL_DAYS.includes(parseDateKey(day).getDay());
+    const shielded = both && !!fight.twinShield;
+    const twin = (key: KoKey, sprite: Sprite, box: Box, feet: number, hp: number, offset: number, enraged: boolean) =>
+      hp <= EPSILON ? (
+        // A twin that fell mid-fight: its puddle.
+        <g opacity={0.7}>
+          <PixelRects sprite={KO_SPRITES[key]} x={koBox(key, box, feet).x} y={koBox(key, box, feet).y} />
+        </g>
       ) : (
         <>
-          {enraged && !beaten && <Glow box={box} color="#ff3b2f" pad={3} opacity={0.4} />}
-          <g className={enraged && !beaten ? 'raid-fx raid-shake' : undefined}>{body(sprite, box, offset)}</g>
+          {enraged && <Glow box={box} color="#ff3b2f" pad={3} opacity={0.4} />}
+          <g className={enraged ? 'raid-fx raid-shake' : undefined}>{body(sprite, box, offset)}</g>
         </>
       );
     return (
       <>
         {healTonight && <Glow box={bulan} color="#a6c23a" pad={3} opacity={0.35} />}
-        {twin(TWIN_SPRITES[1], bulan, b, 1, b > EPSILON && a <= EPSILON)}
-        {twin(TWIN_SPRITES[0], sulan, a, 0, a > EPSILON && b <= EPSILON)}
+        {twin('twinB', TWIN_SPRITES[1], bulan, TWIN_FEET.bulan, b, 1, b > EPSILON && a <= EPSILON)}
+        {twin('twinA', TWIN_SPRITES[0], sulan, TWIN_FEET.sulan, a, 0, a > EPSILON && b <= EPSILON)}
         {shielded && (
           // Bulan's shield: a bubble around Sulan.
           <>
@@ -227,26 +382,27 @@ function BossFigure({
   }
 
   const sprite = BOSS_SPRITES[boss];
-  const box = place(sprite);
+  const box = bossPlace(boss);
+  if (beaten) return <KnockedOut koKey={boss} sprite={sprite} standing={box} feet={BOSS_FEET} entrance={entrance} leaving={leaving} />;
   const frost = fight.frost ?? 0;
   return (
     <>
-      {boss === 'golem' && frost > 0 && !beaten && (
+      {boss === 'golem' && frost > 0 && (
         // Its frost aura, colder with each layer.
         <Light id="golem-frost" cx={box.x + box.w / 2} cy={box.y + box.h / 2} rx={box.w / 2 + 8} ry={box.h / 2 + 6} color="#6fd6ff" opacity={0.1 + 0.07 * frost} />
       )}
       {body(sprite, box)}
-      {boss === 'golem' && !beaten && (
+      {boss === 'golem' && (
         // One pip per frost layer over its head, lit up to the current count.
         <g>
           {Array.from({ length: FROST_MAX }, (_, index) => (
             <g key={index} opacity={index < frost ? 1 : 0.25}>
-              <PixelRects sprite={FROST_PIP} x={BOSS_CX - 14 + index * 6} y={box.y - 6} />
+              <PixelRects sprite={FROST_PIP} x={BOSS_CX.golem - 14 + index * 6} y={box.y - 6} />
             </g>
           ))}
         </g>
       )}
-      {boss === 'dragon' && !beaten && fight.shieldFaces && (
+      {boss === 'dragon' && fight.shieldFaces && (
         <>
           <Glow box={wardBox(fight.shieldFaces)} color="#ff3b2f" pad={2} opacity={0.35} />
           <g className="raid-fx raid-float">
@@ -256,7 +412,6 @@ function BossFigure({
         </>
       )}
       {boss === 'ogre' &&
-        !beaten &&
         (fight.totems ?? []).map((totem, index) => {
           const at = totemBox(index);
           return (
@@ -299,7 +454,6 @@ function BossFigure({
           );
         })}
       {boss === 'goblin' &&
-        !beaten &&
         (fight.guards ?? []).map((guard, index) => {
           const at = guardBox(index);
           const filled = Math.max(1, Math.round((guard.hp / guard.max) * 9));
@@ -307,7 +461,7 @@ function BossFigure({
           return (
             <g key={index}>
               <g className="raid-fx raid-float" style={{ animationDelay: `${index * 0.3}s` }}>
-                <AnimatedSprite frames={bob(GUARD)} fps={2} offset={index} x={at.x} y={at.y} />
+                <PixelRects sprite={GUARD} x={at.x} y={at.y} />
               </g>
               {/* Each guard's own HP bar. */}
               <rect x={left} y={at.y - 5} width={11} height={4} fill="#140c16" />
@@ -343,7 +497,7 @@ function StrengthTips({ boss, fight, day, weakness }: { boss: BossId; fight: Bos
   const { t } = useLanguage();
   const { name } = useCharacterName();
   if (boss === 'golem') {
-    const box = place(BOSS_SPRITES.golem);
+    const box = bossPlace('golem');
     const frost = fight.frost ?? 0;
     return (
       <Tip box={{ ...box, y: box.y - 7, h: box.h + 7 }} label={t('boss.golem')}>
@@ -450,8 +604,10 @@ export interface ArenaProps {
   level?: number;
   day: string;
   beaten: boolean;
-  /** The victory: the boss collapses (once). */
-  collapsing: boolean;
+  /** The win just happened: the boss is knocked back onto the ground (once). */
+  entrance?: boolean;
+  /** Every reward card is turned over: the beaten boss crawls away. */
+  leaving?: boolean;
   frame: ReplayFrame | null;
   weakness?: string;
   /** Overlaid on the arena (an empty arena's caption, or the victory banner). */
@@ -462,7 +618,7 @@ export interface ArenaProps {
  * The arena: lair, heroes and boss in one pixel stage (scaled to the width, mobile first), with the HUD, the replay's
  * damage numbers and the strength tooltips laid over it.
  */
-export function BossArena({ boss, next, fight, level, day, beaten, collapsing, frame, weakness = '', children }: ArenaProps) {
+export function BossArena({ boss, next, fight, level, day, beaten, entrance = false, leaving = false, frame, weakness = '', children }: ArenaProps) {
   const { t } = useLanguage();
   const husbandAvatar = useActiveAvatar('husband');
   const wifeAvatar = useActiveAvatar('wife');
@@ -479,17 +635,17 @@ export function BossArena({ boss, next, fight, level, day, beaten, collapsing, f
         {CHARACTER_IDS.map((id) => (
           <rect key={id} x={HEROES[id].x + 1} y={HEROES[id].feet - 1} width={14} height={2} fill="#000" opacity={0.35} />
         ))}
-        {box && <rect x={box.x + 6} y={BOSS_FEET - 2} width={box.w - 12} height={4} fill="#000" opacity={0.35} />}
+        {box && !leaving && <rect x={box.x + 6} y={BOSS_FEET - 2} width={box.w - 12} height={4} fill="#000" opacity={0.35} />}
         {!boss && next && (
           // Who comes next, still in the dark: only its eyes burn.
           <g opacity={0.9}>
             {(next === 'twins' ? [TWIN_SPRITES[1], TWIN_SPRITES[0]] : [BOSS_SPRITES[next]]).map((sprite, index) => {
-              const at = next === 'twins' ? (index === 0 ? twinBoxes().bulan : twinBoxes().sulan) : place(sprite);
-              return <AnimatedSprite key={index} frames={bob(shadowOf(sprite))} fps={2} offset={index} x={at.x} y={at.y} />;
+              const at = next === 'twins' ? (index === 0 ? twinBoxes().bulan : twinBoxes().sulan) : bossPlace(next);
+              return <BossSprite key={index} sprite={shadowOf(sprite)} box={at} offset={index} />;
             })}
           </g>
         )}
-        {boss && fight && <BossFigure boss={boss} fight={fight} day={day} beaten={beaten} collapsing={collapsing} frame={frame} />}
+        {boss && fight && <BossFigure boss={boss} fight={fight} day={day} beaten={beaten} entrance={entrance} leaving={leaving} frame={frame} />}
         {/* The heroes, back row first; the one who struck lunges at the boss. */}
         {CHARACTER_IDS.map((id) => {
           const hero = heroBox(id);

@@ -24,7 +24,6 @@ import {
   LUCKY_MULTIPLIER,
   MAX_BOSS_LEVEL,
   RAID_WEEKS_KEPT,
-  SOLO_TOTEM_BREAK,
   TOTEM_HEAL,
   TOTEM_SHIELD_CUT,
   TOTEMS,
@@ -268,7 +267,6 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
   let faces: CharacterId = 'wife';
   let totems: Totem[] = [];
   let guards: { hp: number; max: number }[] = [];
-  let solo = 0;
   let twinShield = false;
   let defeated = false;
   let wonAt: number | undefined;
@@ -350,12 +348,8 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
         hp = Math.max(0, a) + Math.max(0, b);
         credit(removed);
       } else if (boss === 'ogre') {
-        // A Both quest, and every 6th quest done alone this week, breaks the oldest totem before the hit lands.
+        // Only a Both quest breaks a totem: the oldest, before its hit lands.
         if (log.completedBy === 'both') breakOldestTotem();
-        else {
-          solo += 1;
-          if (solo % SOLO_TOTEM_BREAK === 0) breakOldestTotem();
-        }
         missed = totems.includes('wind') && seededUnit(`${log.id}|wind`) < WIND_MISS_CHANCE;
         const removed = missed ? 0 : Math.min(hp, base * (totems.includes('shield') ? 1 - TOTEM_SHIELD_CUT : 1));
         hp -= removed;

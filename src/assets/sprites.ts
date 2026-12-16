@@ -94,6 +94,7 @@ export const PIXEL_PALETTE: Record<string, string> = {
   '[': '#3b2a52', // wing membrane dark
   ']': '#6a4f86', // wing membrane
   '-': '#c8b89a', // dust light
+  '{': '#facc15', // KO stars (the victory scene)
 };
 
 export type Sprite = readonly string[];
