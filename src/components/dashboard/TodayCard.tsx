@@ -9,9 +9,7 @@ import { addDays } from '../../utils/calculations';
 import type { TranslationKey } from '../../utils/i18n';
 import { taskName } from '../../utils/taskNames';
 import { firstSteps, todayStatus } from '../../utils/today';
-import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { Modal } from '../ui/Modal';
 import { CharacterName, NAME_SLOT, spliceName } from '../ui/CharacterName';
 import { Icon } from '../ui/Icon';
 import { Snowflake } from '../ui/pixel/SnowflakeIcon';
@@ -55,19 +53,13 @@ export function TodayCard({ onNavigate }: { onNavigate: (view: AppView) => void 
     state,
     today,
     activeCharacter,
-    canActAs,
     getTodayLog,
     getStreak,
     claimDailyTicket,
     freezesLeft,
     luckyTaskId,
-    shieldsOwned,
-    shieldUsedToday,
-    shieldableStreaks,
-    activateStreakShield,
   } = useGame();
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [shieldOpen, setShieldOpen] = useState(false);
   const character = state.characters[activeCharacter];
   // A streak a Streak Shield keeps today isn't at risk any more.
   const shieldedToday = state.shieldsUsed.find((use) => use.characterId === activeCharacter && use.date === today)?.taskIds ?? [];
@@ -81,16 +73,8 @@ export function TodayCard({ onNavigate }: { onNavigate: (view: AppView) => void 
   const frozeYesterday = state.freezes.some((freeze) => freeze.characterId === activeCharacter && freeze.date === addDays(today, -1));
   const freezes = freezesLeft(activeCharacter);
   const lucky = state.tasks.find((task) => task.id === luckyTaskId);
-  // Streak Shield (v1.11): offered while you own one, haven't used one today, and have a 3+ day streak not done yet.
-  const shields = shieldsOwned(activeCharacter);
+  // Streak Shield (v1.11): used from the Quests tab; once it's up, today's summary says so.
   const shieldUse = shieldedToday.length > 0 ? { taskIds: shieldedToday } : null;
-  const keepable = shieldableStreaks(activeCharacter);
-  const offerShield = canActAs(activeCharacter) && shields > 0 && !shieldUsedToday(activeCharacter) && keepable.length > 0;
-  const confirmShield = () => {
-    const result = activateStreakShield(activeCharacter);
-    setError(result.ok ? null : result.error);
-    setShieldOpen(false);
-  };
 
   const claim = () => {
     const result = claimDailyTicket(activeCharacter);
@@ -121,9 +105,6 @@ export function TodayCard({ onNavigate }: { onNavigate: (view: AppView) => void 
               label={status.streaksAtRisk === 1 ? t('today.streakOne') : t('today.streaks', { count: status.streaksAtRisk })}
               onClick={() => onNavigate('tasks')}
             />
-          )}
-          {offerShield && (
-            <Row icon={<Icon as={Shield} size={24} />} label={t('shield.useCount', { count: shields })} onClick={() => setShieldOpen(true)} />
           )}
           {status.ticketReady && <Row icon={ticketIcon} label={t('today.ticket', { xp: DAILY_TICKET_XP })} onClick={claim} />}
           {status.tickets > 0 && (
@@ -167,34 +148,6 @@ export function TodayCard({ onNavigate }: { onNavigate: (view: AppView) => void 
           {t(error)}
         </p>
       )}
-      {/* It always asks first: the streaks it will keep, and that it can't be taken back. */}
-      <Modal open={shieldOpen} onClose={() => setShieldOpen(false)} title={t('shield.confirmTitle')}>
-        <div className="space-y-4">
-          <p className="text-base leading-snug">{t('shield.confirmBody')}</p>
-          <ul className="px-slot space-y-1 p-3">
-            {keepable.map((streak) => {
-              const task = state.tasks.find((item) => item.id === streak.taskId);
-              return (
-                <li key={streak.taskId} className="flex items-center gap-2 text-base font-bold">
-                  <Icon as={Fire} size={12} className="shrink-0 text-brick-600" />
-                  {t('shield.streakDays', { quest: task ? taskName(task, language) : streak.taskId, days: streak.days })}
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-sm font-bold text-wood-600">{t('shield.help')}</p>
-          <p className="text-base font-extrabold text-brick-600">{t('shield.noUndo')}</p>
-          <div className="flex gap-3">
-            <Button className="flex-1" onClick={confirmShield}>
-              <Icon as={Shield} size={24} />
-              {t('shield.use')}
-            </Button>
-            <Button className="flex-1" variant="secondary" onClick={() => setShieldOpen(false)}>
-              {t('tasks.cancel')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </Card>
   );
 }

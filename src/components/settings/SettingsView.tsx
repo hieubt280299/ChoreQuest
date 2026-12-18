@@ -1,4 +1,4 @@
-import { Calendar, Check, CircleInfo, Coins, Hourglass, Lock, Monitor, Pencil, Script, Sparkles, Sword, Trophy } from 'pixelarticons/react';
+import { Calendar, Check, CircleInfo, Coins, Lock, Monitor, Pencil, Script, Sparkles } from 'pixelarticons/react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { TASK_GROUPS } from '../../constants/gameRules';
@@ -29,7 +29,6 @@ import { NotificationsSetting } from './NotificationsSetting';
 import { ResetQuestsButton } from './ResetQuestsButton';
 import { PatchNotesModal } from './PatchNotesModal';
 import { APP_VERSION } from '../../constants/patchNotes';
-import { DemoTryBoss } from './DemoTryBoss';
 
 function SectionTitle({ icon, children }: { icon: typeof Coins; children: string }) {
   return (
@@ -59,94 +58,6 @@ function ModeratorOnlyNote() {
       <Icon as={Lock} size={24} />
       {t('household.moderatorOnly')}
     </p>
-  );
-}
-
-/** The chronicle's rules in one card: its end date and the prize pool. */
-/** Demo only: end the chronicle with a month of sample quests, to see its results right away. */
-function FinishDemoChronicle() {
-  const { t } = useLanguage();
-  const { finishDemoChronicle } = useGame();
-  const [error, setError] = useState<TranslationKey | null>(null);
-  return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t('settings.demoFinishHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = finishDemoChronicle();
-          setError(result.ok ? null : result.error);
-        }}
-      >
-        <Icon as={Trophy} size={24} />
-        {t('settings.demoFinish')}
-      </Button>
-      {error && (
-        <p className="text-base font-bold text-brick-600" role="alert">
-          {t(error)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Demo only: beat this week's boss with sample quests, to try the victory screen and the reward cards (v1.11). */
-function DemoBoss() {
-  const { t } = useLanguage();
-  const { beatDemoBoss } = useGame();
-  const [error, setError] = useState<TranslationKey | null>(null);
-  return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t('settings.demoBossHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = beatDemoBoss();
-          setError(result.ok ? null : result.error);
-        }}
-      >
-        <Icon as={Sword} size={24} />
-        {t('settings.demoBoss')}
-      </Button>
-      {error && (
-        <p className="text-base font-bold text-brick-600" role="alert">
-          {t(error)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * Demo only: check a break from both ends. "Try a break" ends the chronicle and starts a short break; during it, "End the
- * break now" starts the new chronicle today.
- */
-function DemoBreak() {
-  const { t } = useLanguage();
-  const { onBreak, startDemoBreak, endDemoBreak } = useGame();
-  const [error, setError] = useState<TranslationKey | null>(null);
-  return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t(onBreak ? 'settings.demoEndBreakHint' : 'settings.demoBreakHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = onBreak ? endDemoBreak() : startDemoBreak();
-          setError(result.ok ? null : result.error);
-        }}
-      >
-        <Icon as={Hourglass} size={24} />
-        {t(onBreak ? 'settings.demoEndBreak' : 'settings.demoBreak')}
-      </Button>
-      {error && (
-        <p className="text-base font-bold text-brick-600" role="alert">
-          {t(error)}
-        </p>
-      )}
-    </div>
   );
 }
 
@@ -265,9 +176,9 @@ function NextStartSettings() {
   );
 }
 
+/** The chronicle's rules in one card: its end date and the prize pool. */
 function ChronicleCard() {
   const { t, locale } = useLanguage();
-  const { demoMode } = useAuth();
   const { state, canEditSettings, setChronicleEndDate, setPrizePool } = useGame();
   const [error, setError] = useState<TranslationKey | null>(null);
   const { chronicle } = state;
@@ -343,10 +254,6 @@ function ChronicleCard() {
         />
       </div>
       <NextStartSettings />
-      {demoMode && <FinishDemoChronicle />}
-      {demoMode && <DemoBreak />}
-      {demoMode && <DemoTryBoss />}
-      {demoMode && <DemoBoss />}
     </Card>
   );
 }

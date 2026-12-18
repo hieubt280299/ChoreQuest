@@ -585,8 +585,9 @@ check('boss sprites fit their grids and use the shared palette', () => {
   const blocks = [...sprites.matchAll(/export const (\w+): Sprite = \[([\s\S]*?)\];/g)];
   assert.deepEqual(blocks.map((block) => block[1]), [
     'GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN', 'GUARD', 'TOTEM_HEALING', 'TOTEM_WIND', 'TOTEM_SHIELD', 'WARD',
-    'FROST_PIP', 'ITEM_TICKET', 'ITEM_GOLDEN_TICKET', 'ITEM_XP', 'ITEM_SHIELD', 'CARD_CREST', 'CARD_FILIGREE',
+    'ITEM_TICKET', 'ITEM_GOLDEN_TICKET', 'ITEM_XP', 'ITEM_SHIELD', 'CARD_CREST', 'CARD_FILIGREE',
     'GOLEM_KO', 'DRAGON_KO', 'TWIN_A_KO', 'TWIN_B_KO', 'OGRE_KO', 'GOBLIN_KO',
+    'MYSTERY_BOSS', 'FROST_FLAKE', 'FROST_FLAKE_OFF',
   ]);
   const rows = (name) => [...blocks.find((block) => block[1] === name)[2].matchAll(/'([^']*)'/g)].map((row) => row[1]);
   for (const [name] of blocks.map((block) => [block[1]])) {
@@ -600,6 +601,12 @@ check('boss sprites fit their grids and use the shared palette', () => {
   for (const name of ['TWIN_A', 'TWIN_B']) assert.ok(rows(name).length >= 2 * 17, name);
   // Burning eyes: every boss has glowing pixels (red, frost or toxic).
   for (const name of ['GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN']) assert.match(rows(name).join(''), /[UI(Yq]/, name);
+  // Who comes next: one hooded shape for every boss, dark but for its burning eyes, as big as a boss.
+  assert.match(rows('MYSTERY_BOSS').join(''), /U/);
+  assert.deepEqual([...new Set(rows('MYSTERY_BOSS').join('').replace(/\./g, ''))].sort(), ['D', 'I', 'U', '['].sort());
+  assert.ok(rows('MYSTERY_BOSS').length >= 3 * 17, 'it towers like a boss');
+  // The frost counter: a 7x7 snowflake, lit and unlit.
+  assert.deepEqual([rows('FROST_FLAKE').length, rows('FROST_FLAKE')[0].length, rows('FROST_FLAKE_OFF').length], [7, 7, 7]);
   // Knocked out: lower than standing (slumped on the ground), and dizzy (no burning eyes left).
   for (const [ko, standing] of [['GOLEM_KO', 'GOLEM'], ['DRAGON_KO', 'DRAGON'], ['OGRE_KO', 'OGRE'], ['GOBLIN_KO', 'GOBLIN'], ['TWIN_A_KO', 'TWIN_A'], ['TWIN_B_KO', 'TWIN_B']]) {
     assert.ok(rows(ko).length < rows(standing).length, `${ko} lies lower`);
@@ -662,13 +669,35 @@ check('Boss screen layout: room between heroes and minions, an (i) for the boss,
   // The (i) next to the boss's name, with its weakness, strength, counter and goal, for every boss.
   assert.match(view, /<BossInfo boss=\{boss\} level=\{live\?\.raid\.level\} \/>/);
   for (const boss of ['golem', 'dragon', 'twins', 'ogre', 'goblin']) {
-    for (const part of ['strength', 'counter']) assert.ok(m.translations.en[`raid.info.${boss}.${part}`] && m.translations.vi[`raid.info.${boss}.${part}`], `${boss} ${part}`);
+    assert.ok(m.translations.en[`raid.info.${boss}.strength`] && m.translations.vi[`raid.info.${boss}.strength`], boss);
+    // Rules only, no tips on how to play.
+    assert.equal(m.translations.en[`raid.info.${boss}.counter`], undefined, `${boss}: no tip line`);
+    assert.doesNotMatch(m.translations.en[`raid.info.${boss}.strength`], /so do|each day, let|finish it|do one/i, boss);
+    assert.doesNotMatch(m.translations.vi[`raid.info.${boss}.strength`], /hãy|nên /i, boss);
   }
   // Wide screens: two columns, the battle log beside the arena; phones: one column, the log shows 5 and "Show all".
   assert.match(view, /lg:grid lg:grid-cols-\[minmax\(0,3fr\)_minmax\(17rem,2fr\)\]/);
   const log = source('src/components/raid/BattleLog.tsx');
   assert.match(log, /const PHONE_ROWS = 5;/);
   assert.match(log, /lg:max-h-\[min\(70vh,40rem\)\] lg:overflow-y-auto/);
+});
+
+check('the arena shows what can be counted: the next boss unknown, the twins named, the Golem\'s frost as ice', () => {
+  const arena = source('src/components/raid/BossArena.tsx');
+  const art = source('src/components/raid/BossArt.tsx');
+  // The next boss: the same hooded shape for every boss, in the empty arena and on the Home banner.
+  assert.match(arena, /<BossSprite sprite=\{MYSTERY_BOSS\} box=\{place\(MYSTERY_BOSS, 92\)\} \/>/);
+  assert.match(art, /if \(shadow\) return \[MYSTERY_BOSS\];/);
+  assert.doesNotMatch(art, /shadowOf/, 'no boss-shaped shadows left');
+  // Sulan and Bulan: their names over their heads and on their HP bars, in their own colours.
+  assert.match(arena, /const TWIN_COLOR = \{ sulan: '#a6c23a', bulan: '#c39bf0' \};/);
+  assert.match(arena, /\{boss === 'twins' && fight && !beaten && <TwinNames fight=\{fight\} \/>\}/);
+  assert.match(arena, /labelColor=\{TWIN_COLOR\.sulan\}/);
+  assert.match(arena, /labelColor=\{TWIN_COLOR\.bulan\}/);
+  // The Snow Golem: ice creeps up from its feet, a fifth per frost layer, and five snowflakes light up over its head.
+  assert.match(art, /const edge = height - \(\(height - top\) \* layers\) \/ 5/);
+  assert.match(arena, /\{body\(frostedOf\(sprite, frost\), box\)\}/);
+  assert.match(arena, /sprite=\{index < frost \? FROST_FLAKE : FROST_FLAKE_OFF\}/);
 });
 
 check('push: a fresh win is announced to the partner once per boss week', () => {
@@ -718,9 +747,8 @@ check('demo "Try a boss": the fight can be shown as on any day of this week, to 
   const state = m.tryDemoBoss(game(), day(1), 'goblin', 2);
   assert.equal(m.bossFight(state, state.raids[0], m.demoBossDay(day(0), day(1))).guards.length, 2);
   assert.equal(m.bossFight(state, state.raids[0], m.demoBossDay(day(3), day(1))).guards.length, 4);
-  // Demo only, in Settings next to "Beat this week's boss".
-  const settings = source('src/components/settings/SettingsView.tsx');
-  assert.match(settings, /\{demoMode && <DemoTryBoss \/>\}/);
+  // Demo only, on the Demo mode tab next to "Beat this week's boss".
+  assert.match(source('src/components/demo/DemoView.tsx'), /<DemoTryBoss \/>\s*<DemoBoss \/>/);
   assert.match(source('src/context/GameContext.tsx'), /const bossDay = demo \? demoBossDay\(bossPreview, today\) : today;/);
   for (const language of ['en', 'vi']) {
     for (const key of ['settings.demoTryBoss', 'settings.demoTryBossHint', 'settings.demoBossPick', 'settings.demoLevelPick', 'settings.demoTryBossStart', 'settings.demoBossDay', 'settings.demoBossDayHint', 'raid.demoDay']) {
@@ -814,6 +842,71 @@ check('reward cards are readable: big text, an item sized to the card, rarity be
   for (const key of ['raid.cards.notTaken', 'raid.cards.takenBy', 'raid.cards.takenRandom', 'raid.cards.youGot', 'raid.rarity.common', 'raid.rarity.legendary']) {
     assert.ok(m.translations.en[key] && m.translations.vi[key], key);
   }
+});
+
+check('demo "Get a Streak Shield": a shield for the player, and a 3-day streak if none needs one yet', () => {
+  const today = day(3); // Thursday of the first boss week
+  const base = game();
+  const given = m.giveDemoShield(base, today, 'wife');
+  assert.equal(m.shieldsOwned(given, 'wife'), 1);
+  assert.equal(m.shieldsOwned(given, 'husband'), 0, 'only the player playing');
+  // A 3-day streak on one quest, ending yesterday, so the shield has something to keep today.
+  const sample = given.logs.filter((log) => log.id.startsWith('demo-shield-wife-'));
+  assert.deepEqual(sample.map((log) => log.date).sort(), [day(0), day(1), day(2)]);
+  assert.equal(new Set(sample.map((log) => log.taskId)).size, 1);
+  assert.ok(sample.every((log) => log.completedBy === 'wife'));
+  const keep = m.shieldableStreaks(given, 'wife', today);
+  assert.ok(keep.length >= 1 && keep[0].days >= 3, JSON.stringify(keep));
+  // Again: one more shield, no more sample quests (a streak already needs one).
+  const again = m.giveDemoShield(given, today, 'wife');
+  assert.equal(m.shieldsOwned(again, 'wife'), 2);
+  assert.equal(again.logs.length, given.logs.length);
+  // Then the shield can be used as usual.
+  const used = m.shieldStreaksOnState(given, 'wife', today);
+  assert.equal(typeof used, 'object');
+  assert.equal(m.shieldsOwned(used, 'wife'), 0);
+  // Not during a break (shields can't be used then).
+  assert.equal(m.giveDemoShield(m.advanceDays(withBreak(game()), '2027-01-02'), '2027-01-02', 'wife'), 'break.error.closed');
+  // Demo only, on the Demo mode tab.
+  assert.match(source('src/context/GameContext.tsx'), /getDemoShield: \(\) =>\s*demo\s*\? done\(commit\(\{ id: newOpId\(\), update: \(current\) => giveDemoShield\(current, localDateKey\(\), myCharacter\) \}\)\.result\)\s*: fail\('household\.error\.notAllowed'\)/);
+  assert.match(source('src/components/demo/DemoView.tsx'), /<DemoShield \/>/);
+  // Used from the Quests tab (any player, before or after their first skill); the count shows on the character card.
+  const today2 = source('src/components/dashboard/TodayCard.tsx');
+  assert.doesNotMatch(today2, /shield\.useCount|activateStreakShield/, 'not on the Today card any more');
+  assert.match(today2, /t\('shield\.doneOne'\)/, 'Home still says when a shield is up');
+  const tasks = source('src/components/tasks/TasksView.tsx');
+  assert.match(tasks, /\{!showingYesterday && <StreakShieldAction \/>\}/);
+  const action = source('src/components/tasks/StreakShieldAction.tsx');
+  assert.match(action, /const offer = canActAs\(activeCharacter\) && shields > 0 && !shieldUsedToday\(activeCharacter\) && keepable\.length > 0;/);
+  assert.match(action, /<Modal open=\{open\} onClose=\{\(\) => setOpen\(false\)\} title=\{t\('shield\.confirmTitle'\)\}>/, 'it always asks first');
+  const card = source('src/components/dashboard/CharacterCard.tsx');
+  assert.match(card, /\{shields > 0 && \(\s*<InventoryItem label=\{shieldLabel\}>/);
+  // Five slots (with big counts) don't fit one row on a phone: each is a slot of its own, and they wrap.
+  assert.match(card, /<div className="flex flex-wrap gap-x-2\.5 gap-y-3">/);
+  assert.match(card, /wrapperClassName="px-slot inline-flex h-10"/);
+  assert.doesNotMatch(card, /divide-x-2/, 'no single strip that runs off the card');
+  for (const key of ['shield.tooltip', 'shield.tooltipOne']) {
+    assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+    assert.match(m.translations.en[key], /Quests tab/);
+  }
+  for (const key of ['settings.demoShield', 'settings.demoShieldHint', 'settings.demoShieldDone']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+});
+
+check('the Demo mode tab: every demo tool in one place, only in demo mode', () => {
+  const nav = source('src/components/auth/Navigation.tsx');
+  assert.match(nav, /\{ id: 'demo', icon: Gamepad, label: 'nav\.demo', demoOnly: true \}/);
+  assert.match(nav, /return items\.filter\(\(item\) => !item\.demoOnly \|\| demoMode\);/);
+  assert.doesNotMatch(nav, /\{items\.map|\{items\s*\.filter/, 'both navs use the filtered list');
+  const app = source('src/App.tsx');
+  assert.match(app, /\{view === 'demo' && demoMode && <DemoView \/>\}/);
+  assert.match(app, /if \(!demoMode && view === 'demo'\) setViewState\('dashboard'\);/, 'leaving the demo goes back Home');
+  const view = source('src/components/demo/DemoView.tsx');
+  for (const tool of ['FinishDemoChronicle', 'DemoBreak', 'DemoTryBoss', 'DemoBoss', 'DemoShield', 'ChristmasMusicPreview']) assert.match(view, new RegExp(`<${tool} />`), tool);
+  // Nothing demo-only is left in Settings or the sound card (the account card still says it's a demo and can exit it).
+  const settings = source('src/components/settings/SettingsView.tsx');
+  assert.doesNotMatch(settings, /DemoTryBoss|FinishDemoChronicle|DemoBreak|DemoBoss|DemoShield/);
+  assert.doesNotMatch(source('src/components/settings/AudioSettingsCard.tsx'), /previewChristmasMusic|demoMode/);
+  for (const key of ['nav.demo', 'demo.title', 'demo.chronicle', 'demo.boss', 'demo.shield', 'demo.music']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
 });
 
 check("version, What's New and CHANGELOG are 1.11.0", () => {

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Check, Crown, Pencil, Trophy } from 'pixelarticons/react';
+import { Check, Crown, Pencil, Shield, Trophy } from 'pixelarticons/react';
 import { useState, type ReactNode } from 'react';
 import { MAX_LEVEL, SKILL_POOL } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
@@ -25,10 +25,14 @@ import { ReceivedHearts } from './ReceivedHearts';
 import { RenameCharacterModal } from './RenameCharacterModal';
 import { SkillChip } from './SkillChip';
 
-/** One part of the inventory strip (gold or a ticket count), with its meaning in a tooltip. */
+/**
+ * One inventory slot (gold, a ticket count, Streak Freezes or Shields): a small sunken slot of its own, so the slots
+ * wrap onto a second row on a narrow card instead of running off it. Its meaning is in a tooltip.
+ */
 function InventoryItem({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Tooltip
+      wrapperClassName="px-slot inline-flex h-10"
       label={
         <>
           <span aria-hidden className="inline-flex items-center gap-1.5">
@@ -38,7 +42,7 @@ function InventoryItem({ label, children }: { label: string; children: ReactNode
         </>
       }
       content={label}
-      triggerClassName="px-hit inline-flex h-full items-center gap-1.5 px-3 text-base font-extrabold leading-none"
+      triggerClassName="px-hit inline-flex h-full items-center gap-1.5 px-2.5 text-base font-extrabold leading-none"
     />
   );
 }
@@ -49,7 +53,7 @@ function InventoryItem({ label, children }: { label: string; children: ReactNode
  */
 export function CharacterCard({ character, active }: { character: Character; active?: boolean }) {
   const { t } = useLanguage();
-  const { state, today, activeCharacter, canRename, canActAs, claimDailyTicket, freezesLeft } = useGame();
+  const { state, today, activeCharacter, canRename, canActAs, claimDailyTicket, freezesLeft, shieldsOwned } = useGame();
   const { role, hasCustomName } = useCharacterName();
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -64,6 +68,8 @@ export function CharacterCard({ character, active }: { character: Character; act
   // Got a heart from the partner today: shown on this card to both players.
   const heart = state.hearts.find((item) => item.to === id && item.date === today);
   const freezeLabel = freezes === 1 ? t('freeze.tooltipOne') : t('freeze.tooltip', { count: freezes });
+  const shields = shieldsOwned(id);
+  const shieldLabel = shields === 1 ? t('shield.tooltipOne') : t('shield.tooltip', { count: shields });
   // Won the last chronicle: a crown for the whole of this one. Wins are counted for good.
   const reigning = reigningChampions(state).includes(id);
   const wins = character.chronicleWins ?? 0;
@@ -144,9 +150,9 @@ export function CharacterCard({ character, active }: { character: Character; act
           <ProgressBar percent={progress.percent} label="XP" />
         </div>
 
-        {/* Inventory in one sunken strip: gold, Golden Tickets (when there are any), Normal Tickets. Counts only; each
-            part's tooltip spells it out. */}
-        <div className="px-slot flex h-10 w-fit max-w-full items-stretch divide-x-2 divide-ink/15">
+        {/* Inventory slots: gold, Golden Tickets (when there are any), Normal Tickets, Streak Freezes and Streak Shields
+            (when there are any). Counts only; each slot's tooltip spells it out. They wrap on a narrow card. */}
+        <div className="flex flex-wrap gap-x-2.5 gap-y-3">
           <InventoryItem label={`${t('character.gold')}: ${formatGold(character.gold)}`}>
             <GoldCounter amount={character.gold} spin />
           </InventoryItem>
@@ -171,6 +177,15 @@ export function CharacterCard({ character, active }: { character: Character; act
               <span className="font-arcade text-[10px]">{freezes}</span>
             </span>
           </InventoryItem>
+          {/* Streak Shields won on boss reward cards, kept until used (v1.11). */}
+          {shields > 0 && (
+            <InventoryItem label={shieldLabel}>
+              <span className="inline-flex items-center gap-1.5 text-moss-700">
+                <Icon as={Shield} size={24} />
+                <span className="font-arcade text-[10px]">{shields}</span>
+              </span>
+            </InventoryItem>
+          )}
         </div>
 
         {/* Skills as a plain line ("Master Chef 1 · Fast Learner 1"); tap a name for its description. */}

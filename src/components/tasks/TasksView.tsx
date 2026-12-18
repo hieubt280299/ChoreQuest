@@ -21,6 +21,7 @@ import { QuestToast } from './QuestToast';
 import { TaskCard } from './TaskCard';
 import { TaskEditorModal } from './TaskEditorModal';
 import { CompleterPicker, WhoDidItModal } from './WhoDidItModal';
+import { StreakShieldAction } from './StreakShieldAction';
 import { useMinuteNow, YesterdaysQuestsBanner } from './YesterdaysQuestsBanner';
 
 function sortTasks(
@@ -244,6 +245,8 @@ export function TasksView() {
           {t('tasks.create')}
         </Button>
       )}
+      {/* The Streak Shield: today only, so not in yesterday's view. */}
+      {!showingYesterday && <StreakShieldAction />}
       <div className="flex items-center gap-3">
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">{t('tasks.search')}</span>

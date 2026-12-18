@@ -518,8 +518,9 @@ check('demo: "Finish this Chronicle" plays a sample month and ends it, so its re
   assert.deepEqual(m.reigningChampions(next), [winner]);
   assert.equal(m.rewardOffer(next, winner).tickets, true);
   assert.deepEqual(m.finishDemoChronicle(s, today).prizeHistory[0].goldSnapshot, result.goldSnapshot, 'the same day gives the same month');
-  const settings = source('src/components/settings/SettingsView.tsx');
-  assert.match(settings, /\{demoMode && <FinishDemoChronicle \/>\}/, 'demo only');
+  // Demo only: on the Demo mode tab (v1.11), which only demo mode shows.
+  assert.match(source('src/components/demo/DemoView.tsx'), /<FinishDemoChronicle \/>/);
+  assert.match(source('src/App.tsx'), /\{view === 'demo' && demoMode && <DemoView \/>\}/, 'demo only');
   assert.match(source('src/context/GameContext.tsx'), /demo\s*\? done\(commit\(\{ id: newOpId\(\), update: \(current\) => finishDemoChronicle\(current, localDateKey\(\)\) \}\)\.result\)\s*: fail\('household\.error\.notAllowed'\)/);
 });
 

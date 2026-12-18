@@ -468,13 +468,6 @@ export const WARD: Sprite = [
   '..................',
 ];
 
-/** One of the Snow Golem's frost layers. */
-export const FROST_PIP: Sprite = [
-  '.!.',
-  '!w!',
-  '.!.',
-];
-
 /** Reward card items: a Normal Ticket, a Golden Ticket, XP and a Streak Shield (gold uses COIN). */
 export const ITEM_TICKET: Sprite = [
   'kkkkkkkkkkkk',
@@ -1084,3 +1077,93 @@ export const KO_DUST: Sprite[] = [
 ];
 
 // --- end of the knocked-out poses ---
+
+// --- The next boss, unknown; the frost counter (generated) ---
+
+/** Who comes next, still unknown: a hooded shape with burning eyes, the same for every boss. */
+export const MYSTERY_BOSS: Sprite = [
+  '........................................................',
+  '...........................DD...........................',
+  '...........................DD...........................',
+  '..........................DDDD..........................',
+  '.........................DDDDDD.........................',
+  '.........................DDDDDD.........[...............',
+  '..................[.....DDDDDDDD........................',
+  '........................DDDDDDDD........................',
+  '.......................DDDDDDDDDD......[................',
+  '......................DDDDDDDDDDDD......................',
+  '.....................DDDDDDDDDDDDDD.....................',
+  '....................DDDDDDDDDDDDDDDD....................',
+  '...................D[[[[[[DDDDDDDDDDD...................',
+  '..................D[[[[[DDDDDDDDDDDDDD..................',
+  '..................D[[[DDDDDDDDDDDDDDDD..................',
+  '..................D[[DDDDDDDDDDDDDDDDD..................',
+  '.................D[DDDDDDDDDDDDDDDDDDDD.................',
+  '.................DDDDDDDDDDDDDDDDDDDDDD.................',
+  '.................DDDDDDDDDDDDDDDDDDDDDD.................',
+  '.................DDDDDUDDDDDDDDDDUDDDDD.................',
+  '.....[...........DDDDDUIUUDDDDUUIUDDDDD.................',
+  '.................DDDDDUUUDDDDDDUUUDDDDD.............[...',
+  '....[.....DDDDDD..DDDDDDDDDDDDDDDDDDDD..DDDDDD..........',
+  '.......DDD[[[[[DDDDDDDDDDDDDDDDDDDDDDDDD[[[[[DDDD.......',
+  '......D[[[[[[DDDDDDDDDDDDDDDDDDDDDDDDD[[[[[DDDDDDD.[....',
+  '.....D[[[[[DDDDDDDDDDDDDDDDDDDDDDDDDD[[[[DDDDDDDDDD.....',
+  '....D[[[[[DDDDDDDDDDDDDDDDDDDDDDDDDD[[[[DDDDDDDDDDDD....',
+  '....D[[[DDDDDDDDDDDDDDDDDDDDDDDDDDD[[[DDDDDDDDDDDDDD....',
+  '...D[[DDDDDDDDDDDDDDDDDDDDDDDDDDDD[[DDDDDDDDDDDDDDDDD...',
+  '...DDDDDDDDDDDDDDDDDDDD[[DDDDDDDDDDDDDDDDDDDDDDDDDDDD...',
+  '...DDDDDDDDDDDDDDDDDDDD[DDDDDDDDDDDDDDDDDDDDDDDDDDDDD...',
+  '...DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD...',
+  '...DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD...',
+  '...DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD...',
+  '....DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD....',
+  '....DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD....',
+  '.....DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.....',
+  '......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD......',
+  '.......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......',
+  '.........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.........',
+  '.........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.........',
+  '.........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.........',
+  '.........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.........',
+  '........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD........',
+  '........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD........',
+  '........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD........',
+  '........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD........',
+  '........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD........',
+  '........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD........',
+  '........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD........',
+  '.......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......',
+  '.......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......',
+  '.......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......',
+  '.......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......',
+  '.......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......',
+  '.......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.......',
+  '......DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D......',
+  '......DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D......',
+  '......DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D.DD.D......',
+  '........................................................',
+];
+
+/** One of the Snow Golem's frost layers, lit (a row of five over its head). */
+export const FROST_FLAKE: Sprite = [
+  '...j...',
+  '.(.(.(.',
+  '..(((..',
+  'j((w((j',
+  '..(((..',
+  '.(.(.(.',
+  '...j...',
+];
+
+/** A frost layer it does not have yet. */
+export const FROST_FLAKE_OFF: Sprite = [
+  '...V...',
+  '.V.V.V.',
+  '..VVV..',
+  'VVVZVVV',
+  '..VVV..',
+  '.V.V.V.',
+  '...V...',
+];
+
+// --- end of the mystery silhouette ---

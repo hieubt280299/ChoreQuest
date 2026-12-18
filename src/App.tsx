@@ -26,6 +26,7 @@ import { SyncErrorToast } from './components/ui/SyncErrorToast';
 import { StartupNotices } from './components/chronicle/StartupNotices';
 import { BossVictoryWatcher } from './components/raid/BossVictoryWatcher';
 import { BossView } from './components/raid/BossView';
+import { DemoView } from './components/demo/DemoView';
 import { useAudio } from './context/AudioContext';
 import { useAuth } from './context/AuthContext';
 import { useGame } from './context/GameContext';
@@ -52,6 +53,10 @@ export default function App() {
   }, [status]);
   const { state, loading: gameLoading, activeCharacter, canActAs, onBreak } = useGame();
   const [view, setViewState] = useState<AppView>('dashboard');
+  // The Demo mode tab is only there in demo mode: leaving the demo goes back Home.
+  useEffect(() => {
+    if (!demoMode && view === 'demo') setViewState('dashboard');
+  }, [demoMode, view]);
   // No leaving the Home tab while the wheel spins: its result card would never show.
   const setView = (next: AppView) => {
     if (!isWheelBusy()) setViewState(next);
@@ -107,6 +112,7 @@ export default function App() {
           {view === 'history' && <HistoryView />}
           {view === 'calendar' && <CalendarView />}
           {view === 'settings' && <SettingsView />}
+          {view === 'demo' && demoMode && <DemoView />}
         </main>
       </div>
       <BottomNav view={view} onChange={setView} onOpenWardrobe={() => setWardrobeOpen(true)} />

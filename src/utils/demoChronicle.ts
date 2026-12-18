@@ -1,15 +1,17 @@
 // Demo only: "Finish this Chronicle" fills the last month with sample quests for both players and ends the chronicle,
 // so the results (pop-up, gold race, awards, crown, wins and rewards) can be tried without waiting a month.
 
-import type { BossId, BossLevel, Completer, GameState, RaidWeek, Task, TaskLog } from '../types';
+import type { BossId, BossLevel, CharacterId, Completer, GameState, RaidWeek, Task, TaskLog } from '../types';
 import { addDays, computeRewardBreakdown, defaultChronicle, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
 import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
 import { SKILL_POOL } from '../constants/gameRules';
 import { advanceDays } from './gameState';
 import { luckyBase, luckyQuestId } from './lucky';
-import { CHARACTER_IDS } from '../constants/characters';
-import { bossFight, bossMaxHp, isWeakTo, latestBossWeek, levelAfter, nextBossAfter, weekStart } from './bossRaid';
+import { CHARACTER_IDS, recipientsOf } from '../constants/characters';
+import { bossFight, bossMaxHp, breakDayChecker, isWeakTo, latestBossWeek, levelAfter, nextBossAfter, weekStart } from './bossRaid';
+import { shieldableStreaks, shieldsOwned } from './streakShield';
+import { STREAK_MIN_DAYS } from './streaks';
 
 /** Days of sample play before today. */
 export const DEMO_CHRONICLE_DAYS = 30;
@@ -113,12 +115,19 @@ export function endDemoBreak(state: GameState, today: string): GameState | Trans
 }
 
 /** A sample quest on `day`, paid through the normal reward code (Lucky Quest included), as the demo logs it. */
-function sampleLog(state: GameState, task: Task, day: string, completedBy: Completer, order: number): { state: GameState; log: TaskLog } {
+function sampleLog(
+  state: GameState,
+  task: Task,
+  day: string,
+  completedBy: Completer,
+  order: number,
+  prefix = 'demo-boss',
+): { state: GameState; log: TaskLog } {
   const lucky = luckyQuestId(state.tasks, day, state.logs) === task.id;
   const base = luckyBase(task, lucky);
   const split = splitFromBreakdown(computeRewardBreakdown(base, completedBy, state.characters, SKILL_POOL, {}, {}, day));
   const log: TaskLog = {
-    id: `demo-boss-${task.id}-${day}`,
+    id: `${prefix}-${task.id}-${day}`,
     taskId: task.id,
     date: day,
     completedBy,
@@ -194,6 +203,34 @@ export function tryDemoBoss(state: GameState, today: string, boss: BossId, level
     raid = { ...raid, maxHp: Math.max(full, Math.round((raid.maxHp ?? full) + (fight.defeated ? full : short))) };
   }
   return advanceDays({ ...state, raids: [raid, ...earlier] }, today);
+}
+
+/**
+ * Demo only ("Get a Streak Shield"): the player gets one Streak Shield. If none of their streaks needs one yet, they also
+ * get a 3-day streak on one quest they haven't done today (sample quests, rewards as usual, on the last 3 days that
+ * aren't break days), so the Today card offers the shield at once. Refused during a break, when shields can't be used.
+ */
+export function giveDemoShield(state: GameState, today: string, characterId: CharacterId): GameState | TranslationKey {
+  if (onBreak(state, today)) return 'break.error.closed';
+  let next: GameState = { ...state, streakShields: { ...state.streakShields, [characterId]: shieldsOwned(state, characterId) + 1 } };
+  if (shieldableStreaks(next, characterId, today).length > 0) return next;
+  const mine = (log: TaskLog) => recipientsOf(log.completedBy).includes(characterId);
+  const doneToday = new Set(state.logs.filter((log) => log.date === today && mine(log)).map((log) => log.taskId));
+  // The cheapest quest not done today, so the sample streak changes the totals as little as it can.
+  const task = state.tasks
+    .filter((item) => item.enabled && !doneToday.has(item.id))
+    .sort((a, b) => a.xp - b.xp || a.id.localeCompare(b.id))[0];
+  if (!task) return next;
+  const breakDay = breakDayChecker(state);
+  const days: string[] = [];
+  for (let day = addDays(today, -1); days.length < STREAK_MIN_DAYS && day >= addDays(today, -30); day = addDays(day, -1)) {
+    if (!breakDay(day)) days.push(day);
+  }
+  days.forEach((day, order) => {
+    if (next.logs.some((log) => log.taskId === task.id && log.date === day && mine(log))) return;
+    next = sampleLog(next, task, day, characterId, order, `demo-shield-${characterId}`).state;
+  });
+  return advanceDays(next, today);
 }
 
 /**

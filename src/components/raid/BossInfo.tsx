@@ -7,7 +7,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { weaknessLabel } from './weakness';
 
 /**
- * The (i) next to the boss's name on the Boss screen: what it's weak to, its strength, how to counter it, and the goal.
+ * The (i) next to the boss's name on the Boss screen: what it's weak to, its strength (and what gets past it), and the goal.
  * Opens on hover or tap, like the other info buttons.
  */
 export function BossInfo({ boss, level }: { boss: BossId; level?: number }) {
@@ -29,7 +29,6 @@ export function BossInfo({ boss, level }: { boss: BossId; level?: number }) {
             <span>{t('raid.info.weakness', { weakness })}</span>
           </span>
           <span className="block">{t(`raid.info.${boss}.strength` as TranslationKey, { weakness })}</span>
-          <span className="block text-wood-700">{t(`raid.info.${boss}.counter` as TranslationKey, { weakness })}</span>
           <span className="block text-wood-700">{t('raid.info.goal')}</span>
         </span>
       }

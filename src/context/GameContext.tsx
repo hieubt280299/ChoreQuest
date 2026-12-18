@@ -55,7 +55,7 @@ import { shieldableStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, st
 import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
-import { beatDemoBoss, breakDemoChronicle, demoBossDay, endDemoBreak, finishDemoChronicle, tryDemoBoss } from '../utils/demoChronicle';
+import { beatDemoBoss, breakDemoChronicle, demoBossDay, endDemoBreak, finishDemoChronicle, giveDemoShield, tryDemoBoss } from '../utils/demoChronicle';
 import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState } from '../utils/chronicleBreak';
 import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
@@ -207,6 +207,8 @@ interface GameContextValue {
   beatDemoBoss: () => ActionResult;
   /** Demo only: this week gets this boss at this level, at full HP ("Try a boss"). */
   tryDemoBoss: (boss: BossId, level: BossLevel) => ActionResult;
+  /** Demo only: a Streak Shield for the player you're playing as, and a 3-day streak if none needs a shield yet. */
+  getDemoShield: () => ActionResult;
   /** Demo only: show this week's fight as on another day of the week (null: today). */
   previewBossDay: (day: string | null) => void;
   unlockSkill: (characterId: CharacterId, skillId: string) => ActionResult;
@@ -920,6 +922,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       beatDemoBoss: () =>
         demo
           ? done(commit({ id: newOpId(), update: (current) => beatDemoBoss(current, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
+      getDemoShield: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => giveDemoShield(current, localDateKey(), myCharacter) }).result)
           : fail('household.error.notAllowed'),
       saveHeroPairs: (ms, moves) => {
         if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');

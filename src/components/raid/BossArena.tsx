@@ -2,7 +2,8 @@ import { Sword } from 'pixelarticons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   DRAGON_KO,
-  FROST_PIP,
+  FROST_FLAKE,
+  FROST_FLAKE_OFF,
   GOBLIN_KO,
   GOLEM_KO,
   GUARD,
@@ -11,6 +12,7 @@ import {
   KO_FLAG,
   KO_STARS,
   KO_SWEAT,
+  MYSTERY_BOSS,
   OGRE_KO,
   TOTEM_HEALING,
   TOTEM_SHIELD,
@@ -34,7 +36,7 @@ import { avatarFrames, CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
 import { AnimatedSprite, PixelRects } from '../ui/pixel/PixelSprite';
 import { Tooltip } from '../ui/Tooltip';
-import { BOSS_SPRITES, shadowOf, tintOf, TWIN_SPRITES } from './BossArt';
+import { BOSS_SPRITES, frostedOf, tintOf, TWIN_SPRITES } from './BossArt';
 import { ARENA_H, ARENA_W, BossLair, Light } from './BossLair';
 import type { ReplayFrame } from './useBossReplay';
 
@@ -61,6 +63,8 @@ function place(sprite: Sprite, cx: number, feet = BOSS_FEET): Box {
 }
 const bossPlace = (boss: Exclude<BossId, 'twins'>) => place(BOSS_SPRITES[boss], BOSS_CX[boss]);
 const TWIN_FEET = { sulan: 101, bulan: 94 };
+/** Each twin's colour, for its name tag and its HUD label (light enough to read on the dark HUD). */
+const TWIN_COLOR = { sulan: '#a6c23a', bulan: '#c39bf0' };
 const twinBoxes = () => ({ sulan: place(TWIN_SPRITES[0], 70, TWIN_FEET.sulan), bulan: place(TWIN_SPRITES[1], 107, TWIN_FEET.bulan) });
 /** The Ogre's totems: a row in front of it, well clear of the heroes. */
 const totemBox = (index: number) => place(TOTEM_HEALING, 60 + index * 13, 102);
@@ -384,21 +388,25 @@ function BossFigure({
   const sprite = BOSS_SPRITES[boss];
   const box = bossPlace(boss);
   if (beaten) return <KnockedOut koKey={boss} sprite={sprite} standing={box} feet={BOSS_FEET} entrance={entrance} leaving={leaving} />;
-  const frost = fight.frost ?? 0;
+  const frost = boss === 'golem' ? (fight.frost ?? 0) : 0;
   return (
     <>
       {boss === 'golem' && frost > 0 && (
         // Its frost aura, colder with each layer.
         <Light id="golem-frost" cx={box.x + box.w / 2} cy={box.y + box.h / 2} rx={box.w / 2 + 8} ry={box.h / 2 + 6} color="#6fd6ff" opacity={0.1 + 0.07 * frost} />
       )}
-      {body(sprite, box)}
+      {/* The Golem is encased in ice from the feet up, a fifth of it per frost layer. */}
+      {body(frostedOf(sprite, frost), box)}
       {boss === 'golem' && (
-        // One pip per frost layer over its head, lit up to the current count.
+        // Five snowflakes over its head, one lit per frost layer.
         <g>
           {Array.from({ length: FROST_MAX }, (_, index) => (
-            <g key={index} opacity={index < frost ? 1 : 0.25}>
-              <PixelRects sprite={FROST_PIP} x={BOSS_CX.golem - 14 + index * 6} y={box.y - 6} />
-            </g>
+            <PixelRects
+              key={index}
+              sprite={index < frost ? FROST_FLAKE : FROST_FLAKE_OFF}
+              x={BOSS_CX.golem - Math.floor((FROST_MAX * 9 - 2) / 2) + index * 9}
+              y={box.y - 9}
+            />
           ))}
         </g>
       )}
@@ -557,14 +565,48 @@ function StrengthTips({ boss, fight, day, weakness }: { boss: BossId; fight: Bos
   return null;
 }
 
+/**
+ * Sulan's and Bulan's names over their heads (over the puddle of one that has fallen), in each twin's colour, so they
+ * can be told apart at a glance; the same colours name their HP bars in the HUD.
+ */
+function TwinNames({ fight }: { fight: BossFight }) {
+  const { t } = useLanguage();
+  const { sulan, bulan } = twinBoxes();
+  const tags = [
+    { id: 'sulan' as const, name: t('raid.twinA'), box: sulan, feet: TWIN_FEET.sulan, key: 'twinA' as const, hp: fight.twins?.a ?? 0, lift: fight.twinShield ? 5 : 2 },
+    { id: 'bulan' as const, name: t('raid.twinB'), box: bulan, feet: TWIN_FEET.bulan, key: 'twinB' as const, hp: fight.twins?.b ?? 0, lift: 2 },
+  ];
+  return (
+    <>
+      {tags.map(({ id, name, box, feet, key, hp, lift }) => {
+        const at = hp <= EPSILON ? koBox(key, box, feet) : box;
+        return (
+          <span
+            key={id}
+            aria-hidden
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full bg-[#140c16]/85 px-1 py-px text-xs font-extrabold uppercase leading-tight"
+            style={{ left: `${((at.x + at.w / 2) / ARENA_W) * 100}%`, top: `${((at.y - lift) / ARENA_H) * 100}%`, color: TWIN_COLOR[id], boxShadow: `0 0 0 1px ${TWIN_COLOR[id]}` }}
+          >
+            {name}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 /** An HP bar for the HUD, red on black, with its numbers. */
-function HudBar({ label, hp, max }: { label?: string; hp: number; max: number }) {
+function HudBar({ label, labelColor, hp, max }: { label?: string; labelColor?: string; hp: number; max: number }) {
   const shown = shownHp(hp);
   const total = shownHp(max);
   return (
     <div className="w-full">
       <div className="flex items-baseline justify-between gap-1 text-xs font-extrabold uppercase leading-tight text-[#fffbeb]">
-        {label && <span className="truncate">{label}</span>}
+        {label && (
+          <span className="truncate" style={labelColor ? { color: labelColor } : undefined}>
+            {label}
+          </span>
+        )}
         <span className="ml-auto shrink-0 font-arcade text-[11px]">
           {formatGold(shown)}/{formatGold(total)}
         </span>
@@ -637,12 +679,9 @@ export function BossArena({ boss, next, fight, level, day, beaten, entrance = fa
         ))}
         {box && !leaving && <rect x={box.x + 6} y={BOSS_FEET - 2} width={box.w - 12} height={4} fill="#000" opacity={0.35} />}
         {!boss && next && (
-          // Who comes next, still in the dark: only its eyes burn.
-          <g opacity={0.9}>
-            {(next === 'twins' ? [TWIN_SPRITES[1], TWIN_SPRITES[0]] : [BOSS_SPRITES[next]]).map((sprite, index) => {
-              const at = next === 'twins' ? (index === 0 ? twinBoxes().bulan : twinBoxes().sulan) : bossPlace(next);
-              return <BossSprite key={index} sprite={shadowOf(sprite)} box={at} offset={index} />;
-            })}
+          // Who comes next, still unknown: the same hooded shape with burning eyes for every boss.
+          <g opacity={0.95}>
+            <BossSprite sprite={MYSTERY_BOSS} box={place(MYSTERY_BOSS, 92)} />
           </g>
         )}
         {boss && fight && <BossFigure boss={boss} fight={fight} day={day} beaten={beaten} entrance={entrance} leaving={leaving} frame={frame} />}
@@ -682,8 +721,8 @@ export function BossArena({ boss, next, fight, level, day, beaten, entrance = fa
             <div className="mt-1 space-y-1">
               {fight.twins ? (
                 <>
-                  <HudBar label={t('raid.twinA')} hp={fight.twins.a} max={fight.twins.max} />
-                  <HudBar label={t('raid.twinB')} hp={fight.twins.b} max={fight.twins.max} />
+                  <HudBar label={t('raid.twinA')} labelColor={TWIN_COLOR.sulan} hp={fight.twins.a} max={fight.twins.max} />
+                  <HudBar label={t('raid.twinB')} labelColor={TWIN_COLOR.bulan} hp={fight.twins.b} max={fight.twins.max} />
                 </>
               ) : (
                 <HudBar hp={fight.hp} max={fight.maxHp} />
@@ -692,6 +731,8 @@ export function BossArena({ boss, next, fight, level, day, beaten, entrance = fa
           </div>
         </div>
       )}
+
+      {boss === 'twins' && fight && !beaten && <TwinNames fight={fight} />}
 
       {/* The replayed hit's damage, popping over the boss */}
       {box && frame?.hit && (
