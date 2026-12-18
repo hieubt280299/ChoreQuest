@@ -101,6 +101,8 @@ export interface SkillEffect {
   xp?: number[];
   /** Bonus gold at levels 1-4 as fractions. */
   gold?: number[];
+  /** Gold added on top of the `gold` bonus at levels 1-4, whenever the skill applies (Tag Team: 5 at every level). */
+  flatGold?: number[];
   /** Other per-level values: ticket counts or interest rates. */
   values?: number[];
   /** Most gold a day at levels 1-4 (Gold Interest). */
@@ -520,6 +522,8 @@ export interface GameState {
   streakShields: Record<CharacterId, number>;
   /** Streak Shields used, kept as long as quest logs (v1.11). */
   shieldsUsed: StreakShieldUse[];
+  /** Each player's own Wheel misses since the last jackpot (anyone's): their bad-luck protection (v1.11). */
+  wheelMisses: Record<CharacterId, number>;
 }
 
 /**
@@ -612,5 +616,6 @@ export interface HouseholdDoc {
     raids?: RaidWeek[];
     streakShields?: Record<CharacterId, number>;
     shieldsUsed?: StreakShieldUse[];
+    wheelMisses?: Record<CharacterId, number>;
   };
 }

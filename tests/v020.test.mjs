@@ -40,7 +40,7 @@ check('undo then redo a level-up does not pay tickets twice', () => {
 });
 
 // --- Wheel odds -----------------------------------------------------------
-check('prize table maps the roll to 35 / 30 / 15 / 2 / 18', () => {
+check('prize table maps the roll to 35 / 30 / 15 / 0.5 / 19.5 (v1.11 base odds)', () => {
   const at = (r) => m.rollWheelPrize(() => r);
   assert.equal(at(0), 'small');
   assert.equal(at(0.3499), 'small');
@@ -49,8 +49,8 @@ check('prize table maps the roll to 35 / 30 / 15 / 2 / 18', () => {
   assert.equal(at(0.65), 'big');
   assert.equal(at(0.7999), 'big');
   assert.equal(at(0.8), 'jackpot');
-  assert.equal(at(0.8199), 'jackpot');
-  assert.equal(at(0.82), 'none');
+  assert.equal(at(0.8049), 'jackpot');
+  assert.equal(at(0.805), 'none');
   assert.equal(at(0.99999), 'none');
 });
 
@@ -58,7 +58,7 @@ check('random rolls land near the published odds', () => {
   const counts = { small: 0, normal: 0, big: 0, jackpot: 0, none: 0 };
   const n = 200000;
   for (let i = 0; i < n; i += 1) counts[m.rollWheelPrize()] += 1;
-  const expect = { small: 0.35, normal: 0.3, big: 0.15, jackpot: 0.02, none: 0.18 };
+  const expect = { small: 0.35, normal: 0.3, big: 0.15, jackpot: 0.005, none: 0.195 };
   for (const [prize, p] of Object.entries(expect)) assert.ok(Math.abs(counts[prize] / n - p) < 0.01, `${prize} ${counts[prize] / n}`);
 });
 

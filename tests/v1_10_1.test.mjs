@@ -39,7 +39,7 @@ const interestOn = (state, id, date) => state.events.find((event) => event.type 
 // --- Level up, upgrade Gold Interest, next day ----------------------------------------
 check('a quest that levels up, then an upgraded Gold Interest: the next day pays at the new rate and cap', () => {
   let s = household({
-    xp: xpForLevel(10) - 5, gold: 1300, ticketLevel: 9, interestOn: D1,
+    xp: xpForLevel(10) - 5, gold: 1600, ticketLevel: 9, interestOn: D1,
     skills: [{ skillId: 'gold-interest', level: 3 }, { skillId: 'zen-housekeeper', level: 2 }, { skillId: 'gold-doubler', level: 3 }, { skillId: 'quick-hands', level: 1 }],
   });
   s = roundTrip(m.applyOp(s, questOp(D1, 'husband', 10, 20), D1).state);
@@ -49,7 +49,7 @@ check('a quest that levels up, then an upgraded Gold Interest: the next day pays
   assert.equal(s.characters.husband.interestOn, D1, 'an upgrade keeps the marker');
   const before = s.characters.husband.gold;
   s = roundTrip(m.applyOp(s, SETTLE, D2).state);
-  assert.equal(interestOn(s, 'husband', D2)?.gold, 36, "4% of 1,370 is 55: level 4's cap of 36, not level 3's 28");
+  assert.equal(interestOn(s, 'husband', D2)?.gold, 36, "2.5% of about 1,670 is 42: level 4's cap of 36, not level 3's 27");
   assert.equal(s.characters.husband.gold, before + 36);
 });
 

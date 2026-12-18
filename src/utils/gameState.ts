@@ -151,7 +151,8 @@ function parseShieldsUsed(raw: unknown): StreakShieldUse[] {
 }
 
 /** Streak Shields owned (v1.11): whole, non-negative counts. */
-function parseShieldCounts(raw: unknown): Record<CharacterId, number> {
+/** A whole, non-negative count per player (Streak Shields owned, Wheel misses). */
+function parsePlayerCounts(raw: unknown): Record<CharacterId, number> {
   const data = (raw ?? {}) as Partial<Record<CharacterId, unknown>>;
   return { husband: Math.floor(count(data.husband)), wife: Math.floor(count(data.wife)) };
 }
@@ -238,6 +239,7 @@ export function createInitialState(today = localDateKey()): GameState {
     raids: [],
     streakShields: { husband: 0, wife: 0 },
     shieldsUsed: [],
+    wheelMisses: { husband: 0, wife: 0 },
   };
 }
 
@@ -468,8 +470,9 @@ export function parseGameState(raw: unknown, today = localDateKey(), advance = t
     ...(parseNextStart(data.nextChronicleStart) ? { nextChronicleStart: parseNextStart(data.nextChronicleStart) } : {}),
     ...(parseHeroPairs(data.heroPairs) ? { heroPairs: parseHeroPairs(data.heroPairs) } : {}),
     raids: parseRaids(data.raids),
-    streakShields: parseShieldCounts(data.streakShields),
+    streakShields: parsePlayerCounts(data.streakShields),
     shieldsUsed: parseShieldsUsed(data.shieldsUsed),
+    wheelMisses: parsePlayerCounts(data.wheelMisses),
   };
   return advance ? advanceDays(state, today) : state;
 }
@@ -639,7 +642,7 @@ export function advanceDays(state: GameState, today = localDateKey()): GameState
 
 /**
  * Hall of Fame: at each day's end the day's MVP (most quest gold) gets +1 MVP day for the chronicle, and
- * every 3rd one (`HALL_OF_FAME_EVERY`) pays the skill's Golden Tickets. Each day is settled once (`mvpSettledOn`), and only
+ * every 2nd one (`HALL_OF_FAME_EVERY`) pays the skill's Golden Tickets. Each day is settled once (`mvpSettledOn`), and only
  * days inside the running chronicle count. Without a marker (older saves) counting starts now, so nothing
  * is paid out retroactively.
  */
@@ -743,6 +746,7 @@ export function toHouseholdSections(state: GameState): HouseholdSections {
       raids: state.raids ?? [],
       streakShields: state.streakShields ?? { husband: 0, wife: 0 },
       shieldsUsed: state.shieldsUsed ?? [],
+      wheelMisses: state.wheelMisses ?? { husband: 0, wife: 0 },
     },
   };
 }

@@ -333,8 +333,11 @@ check('the deck: 12 cards, the same at every level with bigger amounts; averages
     assert.ok(Math.abs(ratio - (1 + 0.5 * (level - 1))) <= 0.01 * (1 + 0.5 * (level - 1)), `L${level}: ${ratio}`);
   }
   close(Math.round(average(1)), 31, 'level 1 ≈ 31 gold');
-  assert.equal(m.CARD_GOLD_VALUE.tickets, 17);
-  assert.equal(m.CARD_GOLD_VALUE.goldenTickets, 37);
+  // v1.11: tickets are worth what the new Wheel odds pay over the long run; the ticket cards carry gold to make up for it.
+  assert.equal(m.CARD_GOLD_VALUE.tickets, 14.5);
+  assert.equal(m.CARD_GOLD_VALUE.goldenTickets, 31.5);
+  assert.deepEqual(m.BOSS_DECKS[0].find((card) => card.kind === 'top').reward, { goldenTickets: 2, gold: 10 });
+  assert.deepEqual(m.BOSS_DECKS[4].find((card) => card.kind === 'tickets').reward, { tickets: 6, gold: 15 });
 });
 
 check('the grid is shuffled from the week and the boss: reopening never reshuffles', () => {
@@ -506,14 +509,32 @@ check('Weekday Warrior (Mon–Fri) and Weekend Hero (Sat–Sun): XP and gold by 
 });
 
 // --- Rebalance -------------------------------------------------------------------------------------------------------
-check('rebalance: Fortune\'s Favor pays no level-up tickets; Laundry Pro splits XP and gold; Team Player stronger', () => {
+check('rebalance: Fortune\'s Favor, Laundry Pro, Team Player, Tag Team, Master Chef, Speed Cleaner, Seesaw, Gold Interest, Golden Touch', () => {
   const skill = (id) => m.SKILL_POOL.find((item) => item.id === id);
   assert.deepEqual(skill('fortunes-favor').effect, { kind: 'spin_gold', gold: [0.2, 0.4, 0.6, 0.8] });
   assert.equal(m.fortunesFavorTickets, undefined);
   assert.deepEqual([skill('iron-will').effect.xp, skill('iron-will').effect.gold], [[0.3, 0.6, 0.9, 1.2], [0.25, 0.5, 0.75, 1]]);
   assert.deepEqual(skill('team-player').effect.xp, [0.3, 0.6, 0.9, 1.2]);
-  assert.deepEqual(skill('team-player').effect.gold, [0.3, 0.6, 0.9, 1.2]);
-  assert.deepEqual(skill('zen-housekeeper').effect.xp, [0.16, 0.24, 0.32, 0.4], 'Fast Learner kept');
+  assert.deepEqual(skill('team-player').effect.gold, [0.4, 0.8, 1.2, 1.6]);
+  // Revised 2026-12-19.
+  assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', gold: [0.5, 0.7, 0.9, 1.1], flatGold: [5, 5, 5, 5] });
+  assert.deepEqual([skill('master-chef').effect.xp, skill('master-chef').effect.gold], [[0.15, 0.3, 0.45, 0.6], [0.15, 0.3, 0.45, 0.6]]);
+  assert.deepEqual([skill('speed-cleaner').effect.xp, skill('speed-cleaner').effect.gold], [[0.1, 0.2, 0.3, 0.4], [0.1, 0.2, 0.3, 0.4]]);
+  assert.deepEqual([skill('seesaw').effect.gold, skill('seesaw').effect.xp], [[0.1, 0.2, 0.3, 0.4], [0.1, 0.2, 0.3, 0.4]]);
+  assert.deepEqual([skill('gold-interest').effect.values, skill('gold-interest').effect.caps], [[0.01, 0.015, 0.02, 0.025], [9, 18, 27, 36]]);
+  assert.deepEqual(skill('gold-doubler').effect.gold, [0.07, 0.12, 0.17, 0.22]);
+  assert.equal(m.HALL_OF_FAME_EVERY, 2, 'Hall of Fame: every 2nd MVP day (was every 3rd)');
+  assert.deepEqual(skill('hall-of-fame').effect.values, [1, 2, 3, 4]);
+  for (const language of ['en', 'vi']) assert.match(m.translations[language]['skill.hallOfFame.desc'], language === 'en' ? /every 2nd/ : /mỗi 2 ngày/);
+  // Tag Team's flat gold comes on top of its % (and of the partner's streak gold, done alone).
+  const tagTeam = m.computeRewardBreakdown({ xp: 40, gold: 50, category: 'general', group: 'quick' }, 'husband', { ...m.createInitialState(day(0)).characters, husband: { ...m.createInitialState(day(0)).characters.husband, skills: [{ skillId: 'synergistic-streak', level: 1 }] } }, m.SKILL_POOL, {}, { husband: 4 }).husband;
+  close(tagTeam.gold, 50 * 1.5 + 5 + m.streakBonusGold(4), 'Tag Team L1');
+  for (const language of ['en', 'vi']) {
+    assert.match(m.translations[language]['skill.synergy.desc'], /\{\{flatGold\}\}.*\{\{gold\}\}/);
+    assert.match(m.translations[language]['skill.teamPlayer.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
+    assert.ok(m.translations[language]['skills.table.flatGold'], 'its tier pip row');
+  }
+  assert.deepEqual(skill('zen-housekeeper').effect, { kind: 'all', xp: [0.1, 0.2, 0.3, 0.4], xpPerCharacterLevel: [0.005, 0.01, 0.015, 0.02] }, 'Fast Learner: 10/20/30/40%, per character level unchanged');
   assert.equal(m.SKILL_REFUND_VERSION, '1.8.0', 'no refund');
   assert.match(m.translations.en['skill.ironWill.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
   assert.match(m.translations.vi['skill.ironWill.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
@@ -907,6 +928,47 @@ check('the Demo mode tab: every demo tool in one place, only in demo mode', () =
   assert.doesNotMatch(settings, /DemoTryBoss|FinishDemoChronicle|DemoBreak|DemoBoss|DemoShield/);
   assert.doesNotMatch(source('src/components/settings/AudioSettingsCard.tsx'), /previewChristmasMusic|demoMode/);
   for (const key of ['nav.demo', 'demo.title', 'demo.chronicle', 'demo.boss', 'demo.shield', 'demo.music']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+});
+
+check('Wheel bad-luck protection: each own miss moves 0.1% from a miss to the jackpot (max 20%), anyone\'s jackpot resets both', () => {
+  const odds = (misses) => Object.fromEntries(m.wheelOdds(misses).map((entry) => [entry.prize, entry.weight]));
+  assert.deepEqual(odds(0), { small: 35, normal: 30, big: 15, jackpot: 0.5, none: 19.5 });
+  assert.deepEqual(odds(1), { small: 35, normal: 30, big: 15, jackpot: 0.6, none: 19.4 });
+  assert.deepEqual(odds(25), { small: 35, normal: 30, big: 15, jackpot: 3, none: 17 });
+  assert.deepEqual(odds(195), { small: 35, normal: 30, big: 15, jackpot: 20, none: 0 }, 'the caps, together');
+  assert.deepEqual(odds(500), odds(195), 'never past them');
+  // The roll is read against the player's own chances.
+  assert.equal(m.pickWheelPrize(0.806, 0), 'none', 'past the 0.5% jackpot slice (0.800–0.805)');
+  assert.equal(m.pickWheelPrize(0.806, 10), 'jackpot', 'inside it at 1.5% (0.800–0.815)');
+  // Each player's own misses only; a jackpot (anyone's) resets both.
+  let misses = { husband: 0, wife: 0 };
+  misses = m.nextWheelMisses('none', 'wife', misses);
+  misses = m.nextWheelMisses('none', 'wife', misses);
+  misses = m.nextWheelMisses('small', 'wife', misses);
+  misses = m.nextWheelMisses('none', 'husband', misses);
+  assert.deepEqual(misses, { husband: 1, wife: 2 });
+  assert.deepEqual(m.nextWheelMisses('jackpot', 'husband', misses), { husband: 0, wife: 0 });
+  // A spin counts it in the game (a Golden Ticket miss too), and it's saved and loaded back.
+  const base = game();
+  const ready = { ...base, characters: { ...base.characters, wife: { ...base.characters.wife, tickets: 1, goldenTickets: 1 } } };
+  const golden = m.spinOnState(ready, 'wife', 'none', { id: 's1', date: day(0), timestamp: 1 }).state;
+  const normal = m.spinOnState(golden, 'wife', 'none', { id: 's2', date: day(0), timestamp: 2 }).state;
+  assert.deepEqual(normal.wheelMisses, { husband: 0, wife: 2 });
+  assert.equal(m.wheelMissesOf(normal, 'wife'), 2);
+  const doc = m.toHouseholdSections(normal);
+  assert.deepEqual(doc.game.wheelMisses, { husband: 0, wife: 2 });
+  assert.deepEqual(m.fromHouseholdDoc(JSON.parse(JSON.stringify(doc)), undefined, false).wheelMisses, { husband: 0, wife: 2 });
+  assert.deepEqual(m.fromHouseholdDoc({ ...JSON.parse(JSON.stringify(doc)), game: { ...doc.game, wheelMisses: undefined } }, undefined, false).wheelMisses, { husband: 0, wife: 0 }, 'older saves: none yet');
+  // The spin rolls once and reads the prize against the saved state.
+  assert.match(source('src/context/GameContext.tsx'), /const prize = pickWheelPrize\(roll, wheelMissesOf\(current, characterId\)\);/);
+  // Developer info only: the odds and the bad-luck rule never show in the game (the Wheel, its texts, What's New).
+  assert.doesNotMatch(source('src/components/dashboard/WheelOfFortune.tsx'), /wheelOdds|wheelMissesOf|WHEEL_LUCK_STEP|WHEEL_JACKPOT_MAX/);
+  for (const language of ['en', 'vi']) {
+    const texts = Object.entries(m.translations[language]).filter(([key]) => key.startsWith('wheel.')).map(([, text]) => text).join(' ');
+    assert.doesNotMatch(texts, /%|0[.,]5|bad luck|xui|cơ hội/i, `${language}: no odds in the Wheel's texts`);
+    const notes = JSON.stringify(m.PATCH_NOTES[0].notes).toLowerCase();
+    assert.doesNotMatch(notes, /jackpot chance|bad.luck|0\.5%|0,5%|cơ hội trúng/, `${language}: not in What's New`);
+  }
 });
 
 check("version, What's New and CHANGELOG are 1.11.0", () => {

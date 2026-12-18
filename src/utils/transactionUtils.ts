@@ -94,6 +94,7 @@ export function householdPatch(prev: GameState, next: GameState): Record<string,
     'game.raids': [before.game.raids, after.game.raids],
     'game.streakShields': [before.game.streakShields, after.game.streakShields],
     'game.shieldsUsed': [before.game.shieldsUsed, after.game.shieldsUsed],
+    'game.wheelMisses': [before.game.wheelMisses, after.game.wheelMisses],
   };
   const patch: Record<string, unknown> = {};
   for (const [path, [a, b]] of Object.entries(fields)) {

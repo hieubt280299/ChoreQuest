@@ -20,30 +20,31 @@ const quest = { xp: 100, gold: 100, category: 'general', group: 'quick' };
 // --- Skill values ------------------------------------------------------------------
 check('skill values (v1.9.0, with the v1.11 changes)', () => {
   const both = (id) => [skill(id).effect.xp, skill(id).effect.gold];
-  assert.deepEqual(skill('gold-interest').effect.values, [0.01, 0.02, 0.03, 0.04]);
-  assert.deepEqual(skill('gold-interest').effect.caps, [12, 20, 28, 36]);
+  assert.deepEqual(skill('gold-interest').effect.values, [0.01, 0.015, 0.02, 0.025], 'v1.11: 1/1.5/2/2.5%');
+  assert.deepEqual(skill('gold-interest').effect.caps, [9, 18, 27, 36], 'v1.11');
   assert.equal(skill('fortunes-favor').effect.values, undefined, 'v1.11: no level-up tickets');
   assert.deepEqual(skill('fortunes-favor').effect.gold, [0.2, 0.4, 0.6, 0.8], 'spin bonus unchanged');
-  assert.deepEqual(skill('zen-housekeeper').effect.xp, [0.16, 0.24, 0.32, 0.4]);
+  assert.deepEqual(skill('zen-housekeeper').effect.xp, [0.1, 0.2, 0.3, 0.4], 'v1.11');
   assert.deepEqual(skill('zen-housekeeper').effect.xpPerCharacterLevel, [0.005, 0.01, 0.015, 0.02]);
   assert.deepEqual(both('quick-hands'), [[0.15, 0.25, 0.35, 0.45], [0.15, 0.25, 0.35, 0.45]]);
   assert.deepEqual(both('shop-savvy'), [[0.25, 0.4, 0.55, 0.7], [0.25, 0.4, 0.55, 0.7]]);
   assert.deepEqual(both('iron-will'), [[0.3, 0.6, 0.9, 1.2], [0.25, 0.5, 0.75, 1]], 'v1.11');
   assert.deepEqual(both('raid-master'), [[0.15, 0.3, 0.45, 0.6], [0.2, 0.4, 0.6, 0.8]]);
-  assert.deepEqual(both('master-chef'), [[0.14, 0.28, 0.42, 0.56], [0.14, 0.28, 0.42, 0.56]]);
-  assert.deepEqual(both('team-player'), [[0.3, 0.6, 0.9, 1.2], [0.3, 0.6, 0.9, 1.2]], 'v1.11');
+  assert.deepEqual(both('master-chef'), [[0.15, 0.3, 0.45, 0.6], [0.15, 0.3, 0.45, 0.6]], 'v1.11');
+  assert.deepEqual(both('team-player'), [[0.3, 0.6, 0.9, 1.2], [0.4, 0.8, 1.2, 1.6]], 'v1.11');
   assert.deepEqual(both('steady-worker'), [[0.09, 0.18, 0.27, 0.36], [0.09, 0.18, 0.27, 0.36]]);
-  assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', gold: [0.25, 0.5, 0.75, 1] });
+  assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', gold: [0.5, 0.7, 0.9, 1.1], flatGold: [5, 5, 5, 5] }, 'v1.11');
+  assert.deepEqual(both('speed-cleaner'), [[0.1, 0.2, 0.3, 0.4], [0.1, 0.2, 0.3, 0.4]], 'v1.11');
+  assert.deepEqual(skill('gold-doubler').effect.gold, [0.07, 0.12, 0.17, 0.22], 'v1.11');
   // Unchanged.
-  assert.deepEqual(both('speed-cleaner'), [[0.08, 0.16, 0.24, 0.32], [0.08, 0.16, 0.24, 0.32]]);
-  assert.deepEqual(skill('gold-doubler').effect.gold, [0.07, 0.14, 0.21, 0.28]);
   assert.deepEqual(skill('hall-of-fame').effect.values, [1, 2, 3, 4]);
   assert.equal(m.SKILL_REFUND_VERSION, '1.8.0', 'no new refund');
 });
 
 check('Fast Learner: +0.5 / 1 / 1.5 / 2% per character level, by skill level', () => {
   const xpForLevel = (level) => m.XP_CURVE.slice(0, level - 1).reduce((sum, value) => sum + value, 0);
-  for (const [skillLevel, expected] of [[1, 118.5], [2, 129], [3, 139.5], [4, 150]]) {
+  // At character level 5: 10/20/30/40% (v1.11) plus 5 × 0.5/1/1.5/2%.
+  for (const [skillLevel, expected] of [[1, 112.5], [2, 125], [3, 137.5], [4, 150]]) {
     const s = withChar(m.createInitialState(today), 'wife', { skills: [{ skillId: 'zen-housekeeper', level: skillLevel }], xp: xpForLevel(5) });
     const r = m.computeRewardBreakdown(quest, 'wife', s.characters, m.SKILL_POOL).wife;
     close(r.xp, expected);
@@ -56,12 +57,12 @@ const seesaw = (level, husbandGold, wifeGold) =>
   withChar(withChar(m.createInitialState(today), 'husband', { skills: [{ skillId: 'seesaw', level }], gold: husbandGold }), 'wife', { gold: wifeGold });
 
 check('Seesaw: behind or tied pays gold, leading pays XP instead', () => {
-  assert.deepEqual(skill('seesaw').effect, { kind: 'gold_position', gold: [0.06, 0.12, 0.18, 0.24], xp: [0.1, 0.2, 0.3, 0.4] });
+  assert.deepEqual(skill('seesaw').effect, { kind: 'gold_position', gold: [0.1, 0.2, 0.3, 0.4], xp: [0.1, 0.2, 0.3, 0.4] }, 'v1.11: gold 10/20/30/40%');
   const behind = m.computeRewardBreakdown(quest, 'husband', seesaw(4, 50, 80).characters, m.SKILL_POOL).husband;
-  close(behind.gold, 124);
+  close(behind.gold, 140);
   close(behind.xp, 100);
   const tied = m.computeRewardBreakdown(quest, 'husband', seesaw(1, 0, 0).characters, m.SKILL_POOL).husband;
-  close(tied.gold, 106);
+  close(tied.gold, 110);
   close(tied.xp, 100);
   const leading = m.computeRewardBreakdown(quest, 'husband', seesaw(4, 81, 80).characters, m.SKILL_POOL).husband;
   close(leading.gold, 100);
@@ -72,7 +73,7 @@ check('Seesaw on a Both quest: each owner checks their own position', () => {
   let s = seesaw(2, 50, 80);
   s = withChar(s, 'wife', { skills: [{ skillId: 'seesaw', level: 2 }] });
   const r = m.computeRewardBreakdown(quest, 'both', s.characters, m.SKILL_POOL);
-  close(r.husband.gold, 50 * 1.12);
+  close(r.husband.gold, 50 * 1.2); // level 2: +20% gold while behind (v1.11)
   close(r.husband.xp, 50);
   close(r.wife.gold, 50);
   close(r.wife.xp, 50 * 1.2);
@@ -80,7 +81,7 @@ check('Seesaw on a Both quest: each owner checks their own position', () => {
 
 check('Seesaw late: half gold when behind, nothing while leading; undo takes back exactly what was paid', () => {
   const lateBehind = m.lateRewardBreakdown(m.computeRewardBreakdown(quest, 'husband', seesaw(4, 0, 10).characters, m.SKILL_POOL)).husband;
-  assert.equal(lateBehind.gold, Math.floor(124 / 2));
+  assert.equal(lateBehind.gold, Math.floor(140 / 2));
   assert.equal(lateBehind.xp, 0);
   const lateLeading = m.lateRewardBreakdown(m.computeRewardBreakdown(quest, 'husband', seesaw(4, 10, 0).characters, m.SKILL_POOL)).husband;
   assert.equal(lateLeading.gold, 50);
@@ -117,8 +118,8 @@ check('Gold Interest pays only the day after an on-time quest', () => {
   assert.equal(interest([log(day(-2), 'wife')]), 500, 'a quest the day before yesterday');
   assert.equal(interest([log(day(-1), 'wife', { late: true })]), 500, 'only a late quest');
   assert.equal(interest([log(day(-1), 'husband')]), 500, "the spouse's quest");
-  assert.equal(interest([log(day(-1), 'wife')]), 520, '4% of 500');
-  assert.equal(interest([log(day(-1), 'both')]), 520, 'a Both quest counts');
+  assert.equal(interest([log(day(-1), 'wife')]), 513, '2.5% of 500, rounded');
+  assert.equal(interest([log(day(-1), 'both')]), 513, 'a Both quest counts');
 });
 
 // --- Fortune's Favor -------------------------------------------------------------------

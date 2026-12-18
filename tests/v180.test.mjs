@@ -47,12 +47,12 @@ check('Gold Interest stops at the level\'s daily cap', () => {
   }
 });
 
-check('Hall of Fame pays at every 3rd MVP day', () => {
+check('Hall of Fame pays at every 2nd MVP day (v1.11)', () => {
   let s = m.createInitialState(day(-10));
   s = { ...s, chronicle: { ...s.chronicle, startDate: day(-10), endDate: day(20) }, mvpSettledOn: day(-8) };
   s = withChar(s, 'wife', { skills: [{ skillId: 'hall-of-fame', level: 2 }] });
   s = { ...s, logs: [-7, -6, -5, -4, -3, -2].map((d) => log(day(d), 'wife')) };
-  assert.equal(m.advanceDays(s, today).characters.wife.goldenTickets, 4, '3rd and 6th MVP days, 2 each');
+  assert.equal(m.advanceDays(s, today).characters.wife.goldenTickets, 6, '2nd, 4th and 6th MVP days, 2 each');
 });
 
 check('Mop House: saved v1.5 values move to the default, edited ones stay', () => {
@@ -98,17 +98,18 @@ check('Tag Team: done alone on the spouse\'s 3+ day streak quest, +% gold plus t
   const s = withChar(m.createInitialState(today), 'husband', { skills: [{ skillId: 'synergistic-streak', level: 4 }] });
   const base = { xp: 40, gold: 50, category: 'cleaning', group: 'heavy' };
   const tag = 1 + skill('synergistic-streak').effect.gold[3];
+  const flat = skill('synergistic-streak').effect.flatGold[3]; // v1.11: 5 gold on top
   const solo = m.computeRewardBreakdown(base, 'husband', s.characters, m.SKILL_POOL, { husband: 1 }, { husband: 6 }).husband;
   close(solo.xp, 40);
   assert.equal(solo.coverGold, m.streakBonusGold(6), "the wife's 6-day streak bonus");
   assert.equal(solo.coveredFor, 'wife');
-  close(solo.gold, 50 * tag + m.streakBonusGold(6));
+  close(solo.gold, 50 * tag + flat + m.streakBonusGold(6));
   close(solo.baseGold + solo.skillGold + solo.streakGold, solo.gold);
   const together = m.computeRewardBreakdown(base, 'both', s.characters, m.SKILL_POOL, {}, { husband: 6 }).husband;
-  close(together.gold, 25 * tag);
+  close(together.gold, 25 * tag + flat);
   assert.equal(together.coveredFor, undefined, 'together, the spouse keeps their own streak');
   const late = m.lateRewardBreakdown({ husband: solo, wife: null }).husband;
-  assert.equal(late.gold, Math.floor((50 * tag) / 2), 'late: no streak gold');
+  assert.equal(late.gold, Math.floor((50 * tag + flat) / 2), 'late: no streak gold');
   assert.equal(late.coveredFor, 'wife', 'but the streak is still kept');
   const short = m.computeRewardBreakdown(base, 'husband', s.characters, m.SKILL_POOL, {}, { husband: 2 }).husband;
   assert.equal(short.coveredFor, undefined);
@@ -318,7 +319,8 @@ check('every skill description names exactly what the skill boosts, in both lang
       const text = m.translations[language][descriptionKey];
       const where = `${id} (${language})`;
       assert.equal(text.includes('{{xp}}'), !!effect.xp, `${where}: XP`);
-      if (effect.xp && effect.gold && same(effect.xp, effect.gold)) {
+      // Seesaw pays one or the other (gold while behind, XP while leading), so it names both even when they're equal.
+      if (effect.xp && effect.gold && same(effect.xp, effect.gold) && effect.kind !== 'gold_position') {
         // Equal XP and gold bonuses are written once: "Gain 8% more XP and gold…".
         assert.ok(!text.includes('{{gold}}'), `${where}: one value for both`);
         assert.match(text, language === 'en' ? /\{\{xp\}\} more XP and gold/ : /\{\{xp\}\} kinh nghiệm và vàng/, where);
@@ -326,6 +328,7 @@ check('every skill description names exactly what the skill boosts, in both lang
         assert.equal(text.includes('{{gold}}'), !!effect.gold, `${where}: gold`);
       }
       assert.equal(text.includes('{{values}}'), !!effect.values, `${where}: values`);
+      assert.equal(text.includes('{{flatGold}}'), !!effect.flatGold, `${where}: flat gold`);
       assert.equal(text.includes('{{cap}}'), !!effect.caps, `${where}: cap`);
     }
   }

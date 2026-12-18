@@ -210,18 +210,19 @@ The same 12 cards at every level, with bigger amounts. Tickets and freezes come 
 
 | Card (copies) | Level 1 | Level 2 | Level 3 | Level 4 | Level 5 |
 | --- | --- | --- | --- | --- | --- |
-| Top prize (1) | 2 Golden Tickets | 3 Golden Tickets | 4 Golden Tickets | 5 Golden Tickets | 6 Golden Tickets |
-| Golden (1) | 1 Golden Ticket | 1 Golden Ticket + 20 gold | 2 Golden Tickets | 2 Golden Tickets + 20 gold | 3 Golden Tickets |
+| Top prize (1) | 2 Golden Tickets + 10 gold | 3 Golden Tickets + 15 gold | 4 Golden Tickets + 20 gold | 5 Golden Tickets + 30 gold | 6 Golden Tickets + 35 gold |
+| Golden (1) | 1 Golden Ticket + 5 gold | 1 Golden Ticket + 30 gold | 2 Golden Tickets + 10 gold | 2 Golden Tickets + 30 gold | 3 Golden Tickets + 5 gold |
 | Big gold (1) | 60 gold | 90 gold | 120 gold | 150 gold | 180 gold |
-| Tickets (1) | 2 Normal Tickets | 3 Normal Tickets | 4 Normal Tickets | 5 Normal Tickets | 6 Normal Tickets |
+| Tickets (1) | 2 Normal Tickets + 10 gold | 3 Normal Tickets + 10 gold | 4 Normal Tickets + 10 gold | 5 Normal Tickets + 10 gold | 6 Normal Tickets + 15 gold |
 | Gold (2) | 30 gold | 45 gold | 60 gold | 75 gold | 90 gold |
-| Ticket (2) | 1 Normal Ticket | 1 Normal Ticket + 10 gold | 2 Normal Tickets | 2 Normal Tickets + 10 gold | 3 Normal Tickets |
+| Ticket (2) | 1 Normal Ticket | 1 Normal Ticket + 10 gold | 2 Normal Tickets + 5 gold | 2 Normal Tickets + 15 gold | 3 Normal Tickets + 10 gold |
 | XP (2) | 40 XP | 60 XP | 80 XP | 100 XP | 120 XP |
 | Shield (1) | 1 Streak Shield | 1 Streak Shield + 10 gold | 2 Streak Shields | 2 Streak Shields + 10 gold | 3 Streak Shields |
 | Small (1) | 5 gold | 5 gold | 10 gold | 10 gold | 15 gold |
-| **Average card** | **≈ 31 gold** | **≈ 47 (1.5x)** | **≈ 62 (2x)** | **≈ 78 (2.5x)** | **≈ 94 (3x)** |
+| **Average card** | **≈ 31 gold** | **≈ 47 (1.5x)** | **≈ 62 (2x)** | **≈ 78 (2.5x)** | **≈ 93 (3x)** |
 
-* **How the averages are counted:** Normal Ticket ≈ 17 gold (its average Wheel prize at the base jackpot), Golden Ticket ≈ 37, 2 XP ≈ 1 gold, Streak Shield ≈ 30 (a Streak Freeze would be ≈ 20; a Shield does more).
+* **How the averages are counted:** Normal Ticket ≈ 14.5 gold (its average Wheel prize over the long run with the v1.11 odds and bad-luck protection, simulated; was 17 at the old base jackpot), Golden Ticket ≈ 31.5 (double gold, and a miss, 18.9% of spins, refunds a Normal Ticket; was 37), 2 XP ≈ 1 gold, Streak Shield ≈ 30 (a Streak Freeze would be ≈ 20; a Shield does more).
+* **Rebalanced 2026-12-19** for the new Wheel odds: tickets lost about 15% of their value, so the ticket cards now carry some gold, giving each card back what its tickets lost (in steps of 5). Every level is on 1x–3x within 0.04%, and each card stays within about a gold of its old value, so the rarities don't move.
 * **`BOSS_DECKS`** in `constants/gameRules.ts`; a unit test checks each level's average against 1x–3x (±1%).
 * **Luck is part of it**, as with the Wheel: gold cards add to the player's Chronicle gold and so to the split, about 10 gold per flip at level 1.
 
@@ -295,7 +296,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 * **Why they were out of line:**
     * **Fortune's Favor:** each player spins about twice a day (the daily ticket and a heart), so its spin bonus is most of its value. Without the level-up tickets it's still the strongest skill (136%), and reward-card tickets will add spins (about +10% at boss level 3). Kept at this by choice; recheck after a month of v1.11.
     * **Team Player:** only 13% of quests are done Both. It also helps against the Hungry Ogre now.
-* **Fast Learner** (134%) keeps its v1.9 values by choice: 16 / 24 / 32 / 40% XP + 0.5 / 1 / 1.5 / 2% per character level.
+* **Fast Learner** (134%) first kept its v1.9 values by choice (16 / 24 / 32 / 40% XP + 0.5 / 1 / 1.5 / 2% per character level); revised 2026-12-19 to 10 / 20 / 30 / 40% XP, see below.
 * **Unchanged**, within range: Golden Touch and Gold Interest (127%), Steady Worker (117%), Hall of Fame (113%), Errand Runner, Quick Hands, Seesaw, Heavy Lifter, Speed Cleaner, Master Chef (86–100%).
 * **New skills:** Weekend Hero 119% and Weekday Warrior 107% in this window. Over all 9 weeks both give about +17%, so their values stay.
 * **Tag Team** is worth almost nothing (15 a week, 9%): a cover only pays when the spouse has a 3+ day streak on that quest and skipped it, which is rare. A bigger number can't fix that, so v2.0.0 removes it (decided 2026-12-09), along with a reset of every skill point, so nobody loses the points in it.
@@ -304,6 +305,56 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
     * `SKILL_POOL` values and tier pip rows.
     * Fortune's Favor: drop its level-up tickets (`fortunesFavorTickets` and the grant in `grantRewards` go). New description: "Gain {{gold}} more gold from spins with {{normalTickets}}." / "Thêm {{gold}} vàng khi quay bằng {{normalTickets}}." (`SkillDescription` fills `{{normalTickets}}` with the ticket tooltip; there's no singular placeholder.)
     * Laundry Pro: XP and gold differ again, so `skill.ironWill.desc` names both: "Gain {{xp}} more XP and {{gold}} more gold from {{target}} quests." (EN + VI).
+
+#### Revised 2026-12-19
+
+| Skill | Draft above | Now |
+| --- | --- | --- |
+| Tag Team | 25 / 50 / 75 / 100% gold | **5 gold plus 50 / 70 / 90 / 110%** gold (done alone, still the partner's streak gold too) |
+| Team Player | 30 / 60 / 90 / 120% XP and gold | XP unchanged, gold **40 / 80 / 120 / 160%** |
+| Master Chef | 14 / 28 / 42 / 56% | **15 / 30 / 45 / 60%** |
+| Speed Cleaner | 8 / 16 / 24 / 32% | **10 / 20 / 30 / 40%** |
+| Seesaw (gold while behind or tied) | 6 / 12 / 18 / 24% | **10 / 20 / 30 / 40%** (XP while leading unchanged) |
+| Gold Interest | 1 / 2 / 3 / 4% a day, at most 12 / 20 / 28 / 36 gold | **1 / 1.5 / 2 / 2.5%** a day, at most **9 / 18 / 27 / 36** gold |
+| Golden Touch | 7 / 14 / 21 / 28% gold | **7 / 12 / 17 / 22%** gold |
+| Fast Learner | 16 / 24 / 32 / 40% XP | **10 / 20 / 30 / 40%** XP (0.5 / 1 / 1.5 / 2% per character level unchanged) |
+| Hall of Fame | 1 / 2 / 3 / 4 Golden Tickets every 3rd MVP day | the same, **every 2nd** MVP day |
+
+**Wheel of Fortune odds, with bad-luck protection** (2026-12-19):
+
+* The jackpot starts at **0.5%** (was 2%) and a miss at **19.5%** (was 18%); small, normal and big prizes keep 35 / 30 / 15%.
+* Each of a player's **own** misses since the last jackpot moves **0.1%** from their miss chance to their jackpot chance: the jackpot at most **20%**, the miss chance at least 0% (both reached after 195 misses). A Golden Ticket miss counts too.
+* **Anyone's jackpot resets both players** to 0.5% / 19.5%. The jackpot's gold still grows by 10 on every miss (anyone's) and resets on a jackpot, as before.
+* **Saved:** `game.wheelMisses: Record<CharacterId, number>`, a household field outside the characters. A spin draws its roll once and reads it against the player's chances in the state it's saved on (`pickWheelPrize(roll, misses)`).
+* **Not shown** (decided 2026-12-19): the odds and the bad-luck protection are developer info only. Nothing in the game, its texts or What's New mentions them; the Wheel's info tooltip still lists the prizes only.
+* **Long run** (simulated, two players spinning alike): a jackpot every ~90 spins (was ~50), but a bigger pot when it lands; a spin pays ~14.5 gold on average (was ~18.8), about 23% less. Tickets and Fortune's Favor are worth that much less; the reward-card values and decks were rebalanced for it (Reward Cards, The deck: a Normal Ticket 14.5, a Golden Ticket 31.5).
+
+**Balance at level 1 and level 4** (same method and data as above: both players' real quests from 2026-11-05 to 2026-12-02, gold per player per week, 2 XP = 1 gold, a Golden Ticket = 31.5 (the v1.11 card value); each level against its own median: **45** at L1, **168** at L4; sorted by L4, L1 rank in brackets; Fortune's Favor priced at the new Wheel odds' long-run spin):
+
+| # | Skill | L1 gold/week | L1 vs median | L4 gold/week | L4 vs median |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Hall of Fame | 51 | 113% (#2) | 205 | 122% |
+| 2 | Fast Learner | 51 | 113% (#3) | 204 | 121% |
+| 3 | Weekend Hero | 48 | 105% (#7) | 190 | 113% |
+| 4 | Gold Interest | 49 | 108% (#6) | 187 | 111% |
+| 5 | Steady Worker | 46 | 103% (#8) | 186 | 110% |
+| 6 | Seesaw | 44 | 98% (#10) | 177 | 105% |
+| 7 | Speed Cleaner | 44 | 97% (#11) | 175 | 104% |
+| 8 | Fortune's Favor | 43 | 95% (#12) | 173 | 103% |
+| 9 | Weekday Warrior | 45 | 100% (#9) | 168 | 100% |
+| 10 | Team Player | 40 | 89% (#13) | 161 | 96% |
+| 11 | Golden Touch | 51 | 113% (#4) | 161 | 95% |
+| 12 | Errand Runner | 57 | 126% (#1) | 160 | 95% |
+| 13 | Quick Hands | 50 | 110% (#5) | 149 | 89% |
+| 14 | Master Chef | 37 | 81% (#14) | 146 | 87% |
+| 15 | Heavy Lifter | 36 | 80% (#15) | 146 | 87% |
+| 16 | Laundry Pro | 35 | 78% (#16) | 142 | 84% |
+| 17 | Tag Team | 28 | 62% (#17) | 40 | 24% |
+
+* **At level 4** every skill but Tag Team sits within the 80–130% range. Hall of Fame, every 2nd MVP day since 2026-12-19, leads at L4 (it had fallen to 85%, 77% at L1, when Golden Tickets lost value). It pays the day's leader most: in this data the wife was MVP on 18 of 28 days, so at L4 it's worth about 284 gold a week to her and 126 to the husband. Fortune's Favor fell from 140% to 107% with the new Wheel odds (tickets pay ~23% less). Tag Team (25%) still pays only when the partner has a 3+ day streak on a quest, which is rare; v2.0.0 removes it.
+* **At level 1** the early-heavy skills lead: Errand Runner (25%, 129%), Fast Learner (10% XP plus 0.5% per character level, 116%; was 154% at 16%) and Golden Touch (7%, 115%); Gold Interest fell from 140% to 110% with its level 1 cap at 9. The steep ones start low and catch up: Laundry Pro, Heavy Lifter and Master Chef are 78–81% at L1 but 88–91% at L4.
+* **Who it touches today:** both players own Golden Touch (wife L4: 28% → 22%, husband L3: 21% → 17%) and Gold Interest (wife L4: 4% → 2.5%, husband L3: 3% → 2%), with no refund (`SKILL_REFUND_VERSION` stays `1.8.0`; v2.0.0 resets every skill point). The wife's Laundry Pro L2 gets the change above.
+* **Implementation:** `SKILL_POOL` values; new effect field `flatGold` (added in `applySkillBonuses` whenever the skill applies, shown as a "Flat gold" tier pip row and `{{flatGold}}` in descriptions). Team Player's and Tag Team's descriptions name both values ("Gain {{xp}} more XP and {{gold}} more gold…", "Earn {{flatGold}} gold plus {{gold}} more gold…").
 
 ---
 

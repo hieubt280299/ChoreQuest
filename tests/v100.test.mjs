@@ -37,9 +37,9 @@ check('Tag Team only when the spouse has a 3+ day streak on that quest', () => {
   const off = m.computeRewardBreakdown(base, 'wife', s.characters, m.SKILL_POOL, {}, { wife: 2 });
   close(off.wife.gold, 100);
   const on = m.computeRewardBreakdown(base, 'wife', s.characters, m.SKILL_POOL, {}, { wife: 3 });
-  // The level-2 gold bonus, plus the 3-day streak's bonus since it was done alone; no XP bonus.
-  const bonus = m.SKILL_POOL.find((d) => d.id === 'synergistic-streak').effect.gold[1];
-  close(on.wife.gold, 100 * (1 + bonus) + m.streakBonusGold(3));
+  // The level-2 gold bonus and its flat gold (v1.11), plus the 3-day streak's bonus since it was done alone; no XP bonus.
+  const { gold, flatGold } = m.SKILL_POOL.find((d) => d.id === 'synergistic-streak').effect;
+  close(on.wife.gold, 100 * (1 + gold[1]) + flatGold[1] + m.streakBonusGold(3));
   close(on.wife.xp, 100);
 });
 
@@ -64,7 +64,7 @@ const log = (date, by, gold) => ({
   goldAwarded: { husband: by === 'husband' ? gold : 0, wife: by === 'wife' ? gold : 0 }, timestamp: 1,
 });
 
-check('Hall of Fame: each finished day settles once; every 3rd MVP pays tickets', () => {
+check('Hall of Fame: each finished day settles once; every 2nd MVP pays tickets (v1.11)', () => {
   let s = m.createInitialState(day(-10));
   s = { ...s, chronicle: { ...s.chronicle, startDate: day(-10), endDate: day(20) }, mvpSettledOn: day(-8) };
   s = withSkills(s, 'husband', [{ skillId: 'hall-of-fame', level: 3 }]);
@@ -76,7 +76,7 @@ check('Hall of Fame: each finished day settles once; every 3rd MVP pays tickets'
   const next = m.advanceDays(s, today);
   assert.equal(next.characters.husband.mvpDays, 6);
   assert.equal(next.characters.wife.mvpDays, 1);
-  assert.equal(next.characters.husband.goldenTickets, 6, 'the 3rd and 6th MVP days each pay lv3 = 3 Golden Tickets');
+  assert.equal(next.characters.husband.goldenTickets, 9, 'the 2nd, 4th and 6th MVP days each pay lv3 = 3 Golden Tickets');
   assert.equal(next.characters.husband.tickets, 0);
   assert.equal(next.mvpSettledOn, day(-1));
   assert.equal(m.advanceDays(next, today), next, 'idempotent');

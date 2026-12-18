@@ -64,7 +64,7 @@ import { currentStreak, streakIfCompletedOn, type StreakIndex } from '../utils/s
 import { claimRewardOnState, rewardOffer, type RewardOffer } from '../utils/chronicleRewards';
 import { trackSave } from '../utils/savesInFlight';
 import { applyOp, replayOps, type GameOp, type OpResult } from '../utils/transactionUtils';
-import { isFreshSpin, rollWheelPrize, spinOnState, spinRevealDelay, withoutSpins } from '../utils/wheel';
+import { isFreshSpin, pickWheelPrize, secureRandom, spinOnState, spinRevealDelay, wheelMissesOf, withoutSpins } from '../utils/wheel';
 import { useAuth } from './AuthContext';
 import { useHousehold } from './HouseholdContext';
 import { CHARACTER_IDS, recipientsOf, spouseOf } from '../constants/characters';
@@ -577,8 +577,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const spinWheel = useCallback(
     async (characterId: CharacterId, spinMs?: number): Promise<SpinResult> => {
       if (!canActAs(characterId)) return { ok: false, error: 'household.error.ownCharacter' };
-      // The prize is rolled once; the gold it pays (jackpot, Fortune's Favor) comes from the state it lands on.
-      const prize = rollWheelPrize();
+      // The roll is drawn once; the prize it lands on (the player's own chances, from their misses since the last jackpot)
+      // and the gold it pays (jackpot, Fortune's Favor) come from the state it's saved on.
+      const roll = secureRandom();
       const now = Date.now();
       const date = localDateKey();
       const spinId = `spin-${characterId}-${now}`;
@@ -589,6 +590,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           if (onBreak(current, date)) return 'break.error.closed';
           // Golden Tickets go first (2x gold; a miss refunds a Normal Ticket), see `spinOnState`.
           // `spinMs` (how long this wheel turns) tells the spouse's screen when to show the result.
+          const prize = pickWheelPrize(roll, wheelMissesOf(current, characterId));
           const outcome = spinOnState(current, characterId, prize, { id: spinId, date, timestamp: now, ...(spinMs ? { spinMs } : {}) });
           if (!outcome) return 'wheel.error.noTickets';
           seen.jackpotBefore = current.wheel.jackpotBonus;

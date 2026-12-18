@@ -31,9 +31,17 @@ export const WHEEL_PRIZES: { prize: WheelPrize; gold: number; weight: number }[]
   { prize: 'small', gold: 5, weight: 35 },
   { prize: 'normal', gold: 10, weight: 30 },
   { prize: 'big', gold: 15, weight: 15 },
-  { prize: 'jackpot', gold: 500, weight: 2 },
-  { prize: 'none', gold: 0, weight: 18 },
+  // v1.11: the base jackpot and miss chances (were 2% and 18%); see WHEEL_LUCK_STEP.
+  { prize: 'jackpot', gold: 500, weight: 0.5 },
+  { prize: 'none', gold: 0, weight: 19.5 },
 ];
+/**
+ * Bad-luck protection (v1.11): each of a player's own misses since the last jackpot moves this much (in %) of their
+ * miss chance to their jackpot chance, up to WHEEL_JACKPOT_MAX (the miss chance never goes below 0). Anyone's jackpot
+ * resets both players. Weights in WHEEL_PRIZES are percents.
+ */
+export const WHEEL_LUCK_STEP = 0.1;
+export const WHEEL_JACKPOT_MAX = 20;
 export const JACKPOT_BASE_GOLD = 500;
 export const JACKPOT_MISS_BONUS = 10;
 /** A Golden Ticket doubles every gold prize; a miss on one refunds a Normal Ticket. */
@@ -203,7 +211,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.speedCleaner.desc',
     icon: 'sparkles',
     maxLevel: 4,
-    effect: { kind: 'category', categories: ['cleaning'], xp: levels(0.08, 0.16, 0.24, 0.32), gold: levels(0.08, 0.16, 0.24, 0.32) },
+    // v1.11: 10/20/30/40% (was 8/16/24/32%).
+    effect: { kind: 'category', categories: ['cleaning'], xp: levels(0.1, 0.2, 0.3, 0.4), gold: levels(0.1, 0.2, 0.3, 0.4) },
   },
   {
     id: 'master-chef',
@@ -211,7 +220,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.masterChef.desc',
     icon: 'chef',
     maxLevel: 4,
-    effect: { kind: 'category', categories: ['cooking'], xp: levels(0.14, 0.28, 0.42, 0.56), gold: levels(0.14, 0.28, 0.42, 0.56) },
+    // v1.11: 15/30/45/60% (was 14/28/42/56%).
+    effect: { kind: 'category', categories: ['cooking'], xp: levels(0.15, 0.3, 0.45, 0.6), gold: levels(0.15, 0.3, 0.45, 0.6) },
   },
   {
     id: 'gold-doubler',
@@ -219,7 +229,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.goldDoubler.desc',
     icon: 'coins',
     maxLevel: 4,
-    effect: { kind: 'all', gold: levels(0.07, 0.14, 0.21, 0.28) },
+    // v1.11: 7/12/17/22% (was 7/14/21/28%).
+    effect: { kind: 'all', gold: levels(0.07, 0.12, 0.17, 0.22) },
   },
   {
     id: 'quick-hands',
@@ -235,8 +246,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.teamPlayer.desc',
     icon: 'hearts',
     maxLevel: 4,
-    // v1.11: 30/60/90/120% (was 20/40/60/80%): only 13% of quests are done together.
-    effect: { kind: 'together', xp: levels(0.3, 0.6, 0.9, 1.2), gold: levels(0.3, 0.6, 0.9, 1.2) },
+    // v1.11: XP 30/60/90/120%, gold 40/80/120/160% (both were 20/40/60/80%): only 13% of quests are done together.
+    effect: { kind: 'together', xp: levels(0.3, 0.6, 0.9, 1.2), gold: levels(0.4, 0.8, 1.2, 1.6) },
   },
   {
     id: 'iron-will',
@@ -262,8 +273,9 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.zenHousekeeper.desc',
     icon: 'lightbulb',
     maxLevel: 4,
-    // XP grows with the character: 16/24/32/40% plus 0.5/1/1.5/2% (by skill level) per character level.
-    effect: { kind: 'all', xp: levels(0.16, 0.24, 0.32, 0.4), xpPerCharacterLevel: levels(0.005, 0.01, 0.015, 0.02) },
+    // XP grows with the character: 10/20/30/40% (v1.11; was 16/24/32/40%) plus 0.5/1/1.5/2% (by skill level) per
+    // character level.
+    effect: { kind: 'all', xp: levels(0.1, 0.2, 0.3, 0.4), xpPerCharacterLevel: levels(0.005, 0.01, 0.015, 0.02) },
   },
   {
     id: 'raid-master',
@@ -296,7 +308,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.goldInterest.desc',
     icon: 'trending',
     maxLevel: 4,
-    effect: { kind: 'daily_interest', values: levels(0.01, 0.02, 0.03, 0.04), caps: levels(12, 20, 28, 36) },
+    // v1.11: 1/1.5/2/2.5% a day (was 1/2/3/4%), at most 9/18/27/36 gold (was 12/20/28/36).
+    effect: { kind: 'daily_interest', values: levels(0.01, 0.015, 0.02, 0.025), caps: levels(9, 18, 27, 36) },
   },
   {
     // Tag Team (was Synergistic Streak). Done alone, the quest also pays the spouse's streak bonus gold and keeps their
@@ -306,7 +319,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.synergy.desc',
     icon: 'link',
     maxLevel: 4,
-    effect: { kind: 'spouse_streak', gold: levels(0.25, 0.5, 0.75, 1) },
+    // v1.11: 5 gold plus 50/70/90/110% (was 25/50/75/100%); done alone it still pays the partner's streak gold.
+    effect: { kind: 'spouse_streak', gold: levels(0.5, 0.7, 0.9, 1.1), flatGold: levels(5, 5, 5, 5) },
   },
   {
     id: 'hall-of-fame',
@@ -324,7 +338,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.seesaw.desc',
     icon: 'seesaw',
     maxLevel: 4,
-    effect: { kind: 'gold_position', gold: levels(0.06, 0.12, 0.18, 0.24), xp: levels(0.1, 0.2, 0.3, 0.4) },
+    // v1.11: gold while behind 10/20/30/40% (was 6/12/18/24%); XP while leading unchanged.
+    effect: { kind: 'gold_position', gold: levels(0.1, 0.2, 0.3, 0.4), xp: levels(0.1, 0.2, 0.3, 0.4) },
   },
   {
     // v1.11: every quest done Monday to Friday (the quest's date, so a late entry counts for its own day).
@@ -347,7 +362,8 @@ export const SKILL_POOL: SkillDefinition[] = [
 ];
 
 /** Hall of Fame pays at every this-many MVP days in a chronicle. */
-export const HALL_OF_FAME_EVERY = 3;
+/** Hall of Fame pays on every this-many-th MVP day of a chronicle (v1.11: every 2nd, was every 3rd). */
+export const HALL_OF_FAME_EVERY = 2;
 
 /** A character's level in a skill (0 = not learned). */
 export function skillLevel(character: Pick<Character, 'skills'>, skillId: string): number {
@@ -430,14 +446,29 @@ const DECK_COPIES: [BossCardKind, number][] = [
   ['small', 1],
 ];
 
-/** Each card kind's reward at boss levels 1–5. */
+/**
+ * Each card kind's reward at boss levels 1–5. The ticket cards carry some gold (v1.11, with the new Wheel odds): tickets
+ * are worth less, so the gold gives each card back what its tickets lost and keeps every level on 1x–3x.
+ */
 const CARD_REWARDS: Record<BossCardKind, CardReward[]> = {
-  top: [{ goldenTickets: 2 }, { goldenTickets: 3 }, { goldenTickets: 4 }, { goldenTickets: 5 }, { goldenTickets: 6 }],
-  golden: [{ goldenTickets: 1 }, { goldenTickets: 1, gold: 20 }, { goldenTickets: 2 }, { goldenTickets: 2, gold: 20 }, { goldenTickets: 3 }],
+  top: [
+    { goldenTickets: 2, gold: 10 },
+    { goldenTickets: 3, gold: 15 },
+    { goldenTickets: 4, gold: 20 },
+    { goldenTickets: 5, gold: 30 },
+    { goldenTickets: 6, gold: 35 },
+  ],
+  golden: [
+    { goldenTickets: 1, gold: 5 },
+    { goldenTickets: 1, gold: 30 },
+    { goldenTickets: 2, gold: 10 },
+    { goldenTickets: 2, gold: 30 },
+    { goldenTickets: 3, gold: 5 },
+  ],
   bigGold: [{ gold: 60 }, { gold: 90 }, { gold: 120 }, { gold: 150 }, { gold: 180 }],
-  tickets: [{ tickets: 2 }, { tickets: 3 }, { tickets: 4 }, { tickets: 5 }, { tickets: 6 }],
+  tickets: [{ tickets: 2, gold: 10 }, { tickets: 3, gold: 10 }, { tickets: 4, gold: 10 }, { tickets: 5, gold: 10 }, { tickets: 6, gold: 15 }],
   gold: [{ gold: 30 }, { gold: 45 }, { gold: 60 }, { gold: 75 }, { gold: 90 }],
-  ticket: [{ tickets: 1 }, { tickets: 1, gold: 10 }, { tickets: 2 }, { tickets: 2, gold: 10 }, { tickets: 3 }],
+  ticket: [{ tickets: 1 }, { tickets: 1, gold: 10 }, { tickets: 2, gold: 5 }, { tickets: 2, gold: 15 }, { tickets: 3, gold: 10 }],
   xp: [{ xp: 40 }, { xp: 60 }, { xp: 80 }, { xp: 100 }, { xp: 120 }],
   shield: [{ shields: 1 }, { shields: 1, gold: 10 }, { shields: 2 }, { shields: 2, gold: 10 }, { shields: 3 }],
   small: [{ gold: 5 }, { gold: 5 }, { gold: 10 }, { gold: 10 }, { gold: 15 }],
@@ -454,10 +485,11 @@ export const BOSS_DECKS: BossCard[][] = [0, 1, 2, 3, 4].map((level) =>
 );
 
 /**
- * What a card is worth in gold, to balance the decks: a Normal Ticket's average Wheel prize at the base jackpot (17), a
- * Golden Ticket's (37: double gold, a miss refunds a Normal Ticket), 2 XP = 1 gold, a Streak Shield 30.
+ * What a card is worth in gold, to balance the decks: a Normal Ticket's average Wheel prize over the long run with the
+ * v1.11 odds and bad-luck protection (14.5, simulated; was 17 at the old base jackpot), a Golden Ticket's (31.5: double
+ * gold, and a miss, 18.9% of spins, refunds a Normal Ticket; was 37), 2 XP = 1 gold, a Streak Shield 30.
  */
-export const CARD_GOLD_VALUE = { tickets: 17, goldenTickets: 37, xp: 0.5, shields: 30, gold: 1 } as const;
+export const CARD_GOLD_VALUE = { tickets: 14.5, goldenTickets: 31.5, xp: 0.5, shields: 30, gold: 1 } as const;
 
 export function cardGoldValue(reward: CardReward): number {
   return (Object.keys(CARD_GOLD_VALUE) as (keyof CardReward)[]).reduce(
