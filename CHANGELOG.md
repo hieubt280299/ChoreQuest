@@ -43,6 +43,10 @@ Spec: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md)
 - New household fields `game.raids`, `game.streakShields`, `game.shieldsUsed` (in `householdPatch`), never on the characters, so a phone still on v1.10 can't drop them.
 - The Lucky Quest's hash moved to `utils/seed.ts`, shared with the boss's seeded picks (same results).
 
+### Fixed
+
+- **The Wheel of Fortune gave its result away on the spinner's own screen.** The spin is saved before the wheel turns, so a Golden Ticket miss's Normal Ticket back and a win's gold showed in the counts while it was still spinning. Now the spinner's screen keeps the outcome hidden until the wheel stops (`turningSpins` in `GameContext`, `withoutSpins(…, { keepSpentTicket: true })`): the ticket used is gone at once, and the gold, the ticket back, the jackpot and the log entry show with the result card (`revealSpin`), or once the wheel would have stopped if it never says so.
+
 ## [1.10.1] - 2026-12-12
 
 Spec: [UPDATE_v1.10.1.md](docs/updates/UPDATE_v1.10.1.md)

@@ -970,6 +970,29 @@ check('the Demo mode tab: every demo tool in one place, only in demo mode', () =
   for (const key of ['nav.demo', 'demo.title', 'demo.chronicle', 'demo.boss', 'demo.shield', 'demo.music']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
 });
 
+check('own spin: while the wheel turns, the ticket is spent but the gold, a Golden miss\'s Normal Ticket back and the jackpot stay hidden', () => {
+  const base = m.createInitialState(day(0));
+  let s = { ...base, wheel: { jackpotBonus: 40 }, characters: { ...base.characters, wife: { ...base.characters.wife, tickets: 0, goldenTickets: 2, gold: 100 } } };
+  const meta = (id) => ({ id, date: day(0), timestamp: 1, spinMs: 5000 });
+  const miss = m.spinOnState(s, 'wife', 'none', meta('g1')); // Golden miss: a Normal Ticket back, +10 pot
+  assert.deepEqual([miss.state.characters.wife.tickets, miss.state.characters.wife.goldenTickets, miss.state.wheel.jackpotBonus], [1, 1, 50]);
+  const turning = m.withoutSpins(miss.state, ['g1'], { keepSpentTicket: true });
+  assert.equal(turning.characters.wife.goldenTickets, 1, 'the Golden Ticket is gone at once');
+  assert.equal(turning.characters.wife.tickets, 0, 'the Normal Ticket back waits for the wheel to stop');
+  assert.equal(turning.wheel.jackpotBonus, 40, 'and so does the bigger pot');
+  assert.equal(turning.events.length, 0, 'and the log entry');
+  const win = m.spinOnState(miss.state, 'wife', 'big', meta('g2')); // Golden win: 2x gold
+  const turningWin = m.withoutSpins(win.state, ['g2'], { keepSpentTicket: true });
+  assert.deepEqual([turningWin.characters.wife.gold, turningWin.characters.wife.goldenTickets, turningWin.characters.wife.tickets], [100, 0, 1], 'the gold waits; the ticket is spent');
+  // The spouse's screen still undoes the whole spin, ticket included.
+  assert.equal(m.withoutSpins(win.state, ['g2']).characters.wife.goldenTickets, 1);
+  // Held in the same render as the save, shown when the wheel stops (with a timed fallback).
+  const context = source('src/context/GameContext.tsx');
+  assert.match(context, /setTurningSpins\(\(current\) => \(\{ \.\.\.current, \[spinId\]: Number\.POSITIVE_INFINITY \}\)\);\s+const \{ result, saved \} = commit\(/);
+  assert.match(context, /Object\.keys\(turningSpins\), \{ keepSpentTicket: true \}/);
+  assert.match(source('src/components/dashboard/WheelOfFortune.tsx'), /const finish = \(\) => \{[\s\S]*?revealSpin\(spin\.id\);[\s\S]*?setResult\(spin\)/);
+});
+
 check('Wheel bad-luck protection: each own miss moves 0.1% from a miss to the jackpot (max 20%), anyone\'s jackpot resets both', () => {
   const odds = (misses) => Object.fromEntries(m.wheelOdds(misses).map((entry) => [entry.prize, entry.weight]));
   assert.deepEqual(odds(0), { small: 35, normal: 30, big: 15, jackpot: 0.5, none: 19.5 });
@@ -1021,7 +1044,7 @@ check("version, What's New and CHANGELOG are 1.11.0", () => {
   assert.equal(release.version, '1.11.0');
   assert.equal(release.date, '2026-12-26');
   for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
-  assert.deepEqual(Object.keys(release.notes), ['features', 'skills', 'quests'], 'balance split into Skills and Quests');
+  assert.deepEqual(Object.keys(release.notes), ['features', 'skills', 'quests', 'fixes'], 'balance split into Skills and Quests');
   // Buffs and nerfs; a change that's stronger one way and weaker another is "Adjusted" / "Điều chỉnh".
   for (const line of release.notes.skills.en) assert.match(line, /^(Buff|Nerf|Adjusted): /);
   for (const line of release.notes.skills.vi) assert.match(line, /^((Tăng|Giảm) sức mạnh|Điều chỉnh): /);

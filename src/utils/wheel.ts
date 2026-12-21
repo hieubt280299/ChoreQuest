@@ -176,9 +176,13 @@ const isSpin = (event: GameEvent): event is WheelSpinEvent => event.type === 'sp
  * The state as it looked before these spins: what the spouse's screen shows while the spinner's wheel is still
  * turning, so the jackpot, the spinner's gold and tickets, the payout split and the day log don't give the result away.
  * Spins are undone newest first; the jackpot goes back to what it was before the oldest one.
+ *
+ * `keepSpentTicket`: the spinner's own screen while their wheel turns. The ticket stays spent (it went the moment they
+ * tapped), and only the outcome is undone: the gold, a Golden Ticket miss's Normal Ticket back, the jackpot and the log.
  */
-export function withoutSpins(state: GameState, spinIds: Iterable<string>): GameState {
+export function withoutSpins(state: GameState, spinIds: Iterable<string>, { keepSpentTicket = false } = {}): GameState {
   const hidden = new Set(spinIds);
+  const spent = keepSpentTicket ? 0 : 1;
   const spins = state.events.filter((event): event is WheelSpinEvent => isSpin(event) && hidden.has(event.id));
   if (spins.length === 0) return state;
   const characters = { ...state.characters };
@@ -188,8 +192,8 @@ export function withoutSpins(state: GameState, spinIds: Iterable<string>): GameS
     characters[spin.characterId] = {
       ...character,
       gold: character.gold - spin.gold,
-      goldenTickets: character.goldenTickets + (spin.ticket === 'golden' ? 1 : 0),
-      tickets: character.tickets + (spin.ticket === 'golden' ? 0 : 1) - (spin.refunded ? 1 : 0),
+      goldenTickets: character.goldenTickets + (spin.ticket === 'golden' ? spent : 0),
+      tickets: character.tickets + (spin.ticket === 'golden' ? 0 : spent) - (spin.refunded ? 1 : 0),
     };
     // Spins saved before `jackpotBefore` existed: a miss can still be undone; a jackpot's old pot is unknown.
     jackpotBonus = spin.jackpotBefore ?? (spin.prize === 'none' ? Math.max(0, jackpotBonus - JACKPOT_MISS_BONUS) : jackpotBonus);

@@ -87,6 +87,10 @@ export const PATCH_NOTES: VersionConfig[] = [
           'Việc nặng giờ bắt đầu từ 36 EXP thay vì 41.',
         ],
       },
+      fixes: {
+        en: ['Fixed the Wheel of Fortune showing your new gold, or the Normal Ticket back from a Golden Ticket, before it stopped.'],
+        vi: ['Đã sửa lỗi Vòng quay may mắn hiện vàng mới, hoặc vé thường được trả lại từ Vé vàng, trước khi vòng quay dừng.'],
+      },
     },
   },
   {

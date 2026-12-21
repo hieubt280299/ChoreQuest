@@ -218,7 +218,7 @@ function SpinResultCard({ spin, onClose }: { spin: WheelSpinEvent; onClose: () =
 /** Wheel of Fortune: spend a ticket to spin for gold; misses grow a shared jackpot. */
 export function WheelOfFortune() {
   const { t, locale } = useLanguage();
-  const { state, activeCharacter, canActAs, spinWheel, onBreak } = useGame();
+  const { state, activeCharacter, canActAs, spinWheel, revealSpin, onBreak } = useGame();
   // The wheel dresses up with the player's theme (the Christmas wheel with Christmas Eve).
   const { theme } = useTheme();
   const skin = wheelSkinFor(theme);
@@ -299,6 +299,8 @@ export function WheelOfFortune() {
     pending.current = null;
     setSpinning(false);
     setShownBonus(null);
+    // Only now do the gold, a Golden Ticket miss's Normal Ticket back and the jackpot show (with the result card).
+    revealSpin(spin.id);
     // Jackpots get the full celebration; other results a card like "Quest complete!".
     if (spin.prize === 'jackpot') {
       playJackpotSFX();

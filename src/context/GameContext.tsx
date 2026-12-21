@@ -152,6 +152,11 @@ interface GameContextValue {
    * latest household data, so the prize and jackpot are the server's), so the wheel can stay locked till then.
    */
   spinWheel: (characterId: CharacterId, spinMs?: number) => Promise<SpinResult>;
+  /**
+   * The player's own wheel has stopped: show what the spin won. Until then its gold, a Golden Ticket miss's Normal
+   * Ticket back, the jackpot and its log entry stay hidden (the ticket it used is gone at once).
+   */
+  revealSpin: (spinId: string) => void;
   /** Send the partner a heart from this character (once per local day); it gives them a Normal Ticket. */
   sendHeart: (from: CharacterId) => ActionResult;
   /** Whether this character has sent their heart today. */
@@ -576,6 +581,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [canActAs, commit],
   );
 
+  // The player's own spins whose wheel is still turning (spin id -> when to show it anyway, should the wheel never say it
+  // stopped): their outcome stays hidden so the gold and ticket counts can't give the result away (`withoutSpins`).
+  const [turningSpins, setTurningSpins] = useState<Record<string, number>>({});
+  const revealSpin = useCallback((spinId: string) => {
+    setTurningSpins((current) => {
+      if (!(spinId in current)) return current;
+      const { [spinId]: _shown, ...rest } = current;
+      return rest;
+    });
+  }, []);
+
   const spinWheel = useCallback(
     async (characterId: CharacterId, spinMs?: number): Promise<SpinResult> => {
       if (!canActAs(characterId)) return { ok: false, error: 'household.error.ownCharacter' };
@@ -586,6 +602,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const date = localDateKey();
       const spinId = `spin-${characterId}-${now}`;
       const seen: { jackpotBefore?: number } = {};
+      // Hidden from the start, in the same render as the save: the wheel turns only once it's stored.
+      setTurningSpins((current) => ({ ...current, [spinId]: Number.POSITIVE_INFINITY }));
       const { result, saved } = commit({
         id: newOpId(),
         update: (current) => {
@@ -599,15 +617,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
           return outcome.state;
         },
       });
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        revealSpin(spinId);
+        return { ok: false, error: result.error };
+      }
       // The wheel turns only once the spin is stored, and shows what the server recorded.
       const final = await saved;
-      if (!final.ok) return { ok: false, error: final.error };
-      const spin = final.state.events.find((event): event is WheelSpinEvent => event.type === 'spin' && event.id === spinId);
-      if (!spin) return { ok: false, error: 'sync.error.saveFailed' };
+      const spin = final.ok ? final.state.events.find((event): event is WheelSpinEvent => event.type === 'spin' && event.id === spinId) : undefined;
+      if (!final.ok || !spin) {
+        revealSpin(spinId);
+        return { ok: false, error: final.ok ? 'sync.error.saveFailed' : final.error };
+      }
+      // The wheel shows it when it stops (`revealSpin`); in case it never does, it shows once it would have stopped.
+      setTurningSpins((current) => (spinId in current ? { ...current, [spinId]: Date.now() + spinRevealDelay({ spinMs }) } : current));
       return { ok: true, spin, jackpotBefore: seen.jackpotBefore ?? 0 };
     },
-    [canActAs, commit],
+    [canActAs, commit, revealSpin],
   );
 
   const sendHeart = useCallback(
@@ -768,6 +793,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     seenSpins.current = null;
     setHeldSpins({});
+    setTurningSpins({});
   }, [householdId, demo]);
   useEffect(() => {
     if (demo || loading) return;
@@ -804,7 +830,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
     );
     return () => window.clearTimeout(id);
   }, [heldSpins]);
-  const shownState = useMemo(() => withoutSpins(state, Object.keys(heldSpins)), [state, heldSpins]);
+  useEffect(() => {
+    const times = Object.values(turningSpins).filter(Number.isFinite);
+    if (times.length === 0) return;
+    const id = window.setTimeout(
+      () => {
+        const now = Date.now();
+        setTurningSpins((current) => Object.fromEntries(Object.entries(current).filter(([, revealAt]) => revealAt > now)));
+      },
+      Math.max(0, Math.min(...times) - Date.now()) + 20,
+    );
+    return () => window.clearTimeout(id);
+  }, [turningSpins]);
+  const shownState = useMemo(
+    () => withoutSpins(withoutSpins(state, Object.keys(heldSpins)), Object.keys(turningSpins), { keepSpentTicket: true }),
+    [state, heldSpins, turningSpins],
+  );
 
   const streakIndex = useMemo(
     () => streakIndexOf(state),
@@ -850,6 +891,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       completeTask,
       claimDailyTicket,
       spinWheel,
+      revealSpin,
       sendHeart,
       heartSentToday: (from) => heartSentOn(state, from, today),
       freezesLeft: (characterId) => Math.max(0, STREAK_FREEZES_PER_CHRONICLE - freezesUsed(state, characterId)),
@@ -1006,6 +1048,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       completeTask,
       claimDailyTicket,
       spinWheel,
+      revealSpin,
       sendHeart,
       dismissRefundNotice,
       undoLog,
