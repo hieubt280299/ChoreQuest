@@ -55,7 +55,7 @@ import { shieldableStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, st
 import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
-import { beatDemoBoss, breakDemoChronicle, demoBossDay, endDemoBreak, finishDemoChronicle, giveDemoShield, tryDemoBoss } from '../utils/demoChronicle';
+import { beatDemoBoss, breakDemoChronicle, demoBossDay, endDemoBreak, escapeDemoBoss, finishDemoChronicle, giveDemoShield, tryDemoBoss } from '../utils/demoChronicle';
 import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState } from '../utils/chronicleBreak';
 import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
@@ -205,6 +205,8 @@ interface GameContextValue {
   activateStreakShield: (characterId: CharacterId) => ActionResult;
   /** Demo only: fill this week with sample quests until the boss falls, to try the reward cards. */
   beatDemoBoss: () => ActionResult;
+  /** Demo only: this week's boss escapes (shown as last week's), so this week is the quiet week after an escape. */
+  escapeDemoBoss: () => ActionResult;
   /** Demo only: this week gets this boss at this level, at full HP ("Try a boss"). */
   tryDemoBoss: (boss: BossId, level: BossLevel) => ActionResult;
   /** Demo only: a Streak Shield for the player you're playing as, and a 3-day streak if none needs a shield yet. */
@@ -924,6 +926,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       beatDemoBoss: () =>
         demo
           ? done(commit({ id: newOpId(), update: (current) => beatDemoBoss(current, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
+      escapeDemoBoss: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => escapeDemoBoss(current, localDateKey()) }).result)
           : fail('household.error.notAllowed'),
       getDemoShield: () =>
         demo

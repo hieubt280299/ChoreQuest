@@ -49,8 +49,8 @@ check('a quest that levels up, then an upgraded Gold Interest: the next day pays
   assert.equal(s.characters.husband.interestOn, D1, 'an upgrade keeps the marker');
   const before = s.characters.husband.gold;
   s = roundTrip(m.applyOp(s, SETTLE, D2).state);
-  assert.equal(interestOn(s, 'husband', D2)?.gold, 36, "2.5% of about 1,670 is 42: level 4's cap of 36, not level 3's 27");
-  assert.equal(s.characters.husband.gold, before + 36);
+  assert.equal(interestOn(s, 'husband', D2)?.gold, 32, "2% of about 1,670 is 33: level 4's cap of 32, not level 3's 24");
+  assert.equal(s.characters.husband.gold, before + 32);
 });
 
 check('no on-time quest the day before, no interest (the rule, upgrade or not)', () => {
@@ -70,7 +70,7 @@ check('Gold Interest learned late at night starts the next day, even if its save
   s = roundTrip(m.applyOp(s, learn, D1).state);
   assert.equal(s.characters.husband.interestOn, D1);
   s = roundTrip(m.applyOp(s, SETTLE, D2).state);
-  assert.equal(interestOn(s, 'husband', D2)?.gold, 6, "1% of the day's 610 gold");
+  assert.equal(interestOn(s, 'husband', D2)?.gold, 3, "0.5% (level 1, v1.11) of the day's 610 gold");
 });
 
 check('learning and upgrading refuse what the rules refuse', () => {

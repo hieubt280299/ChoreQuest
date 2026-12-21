@@ -8,7 +8,7 @@ import { taskName } from '../../utils/taskNames';
 import { Tooltip } from '../ui/Tooltip';
 import { FastLearnerTooltip, MvpTooltip, TicketTooltip } from './FastLearnerTooltip';
 
-type ValueField = 'xp' | 'gold' | 'flatGold' | 'values' | 'caps' | 'xpPerCharacterLevel';
+type ValueField = 'xp' | 'gold' | 'values' | 'caps' | 'xpPerCharacterLevel';
 
 /** A fraction as a percentage with at most one decimal: 0.25 → "25%", 0.015 → "1.5%", 0.375 → "37.5%". */
 export function formatPercent(fraction: number): string {
@@ -21,7 +21,7 @@ export function formatPercent(fraction: number): string {
  */
 export function skillLevelValues(skill: SkillDefinition, field: ValueField = 'values'): string[] {
   const list = skill.effect[field] ?? [];
-  const asCount = field === 'caps' || field === 'flatGold' || (field === 'values' && skill.effect.kind === 'mvp_tickets');
+  const asCount = field === 'caps' || (field === 'values' && skill.effect.kind === 'mvp_tickets');
   return list.map((value) => (asCount ? String(value) : formatPercent(value)));
 }
 
@@ -40,10 +40,17 @@ export function skillLevelTable(skill: SkillDefinition): { label: TranslationKey
   if (kind === 'mvp_tickets') rows.push({ label: 'skills.table.goldenTickets', field: 'values' });
   if (skill.effect.xp) rows.push({ label: 'skills.table.xp', field: 'xp' });
   if (skill.effect.xpPerCharacterLevel) rows.push({ label: 'skills.table.perLevel', field: 'xpPerCharacterLevel' });
-  if (skill.effect.flatGold) rows.push({ label: 'skills.table.flatGold', field: 'flatGold' });
   if (skill.effect.gold) rows.push({ label: kind === 'spin_gold' ? 'skills.table.spinGold' : 'skills.table.gold', field: 'gold' });
   return rows;
 }
+
+/** The description placeholders that show a skill's value at its level (and the next). */
+const PLACEHOLDER_FIELDS: Record<string, ValueField | undefined> = {
+  '{{xp}}': 'xp',
+  '{{gold}}': 'gold',
+  '{{values}}': 'values',
+  '{{cap}}': 'caps',
+};
 
 /** Highlighted category/group name with a tooltip listing the active quests it covers. */
 function SkillTarget({ skill, interactive }: { skill: SkillDefinition; interactive: boolean }) {
@@ -105,7 +112,7 @@ export function SkillDescription({
 }) {
   const { t } = useLanguage();
   const parts = t(skill.descriptionKey as TranslationKey).split(
-    /(\{\{(?:values|xp|gold|flatGold|cap|target|levelBonus|mvp|normalTickets|goldenTickets)\}\})/,
+    /(\{\{(?:values|xp|gold|cap|target|levelBonus|mvp|normalTickets|goldenTickets)\}\})/,
   );
 
   return (
@@ -118,18 +125,7 @@ export function SkillDescription({
         if (part === '{{mvp}}') return <MvpTooltip key={partIndex} interactive={interactive} />;
         if (part === '{{normalTickets}}') return <TicketTooltip key={partIndex} kind="normal" interactive={interactive} />;
         if (part === '{{goldenTickets}}') return <TicketTooltip key={partIndex} kind="golden" interactive={interactive} />;
-        const field =
-          part === '{{xp}}'
-            ? 'xp'
-            : part === '{{gold}}'
-              ? 'gold'
-              : part === '{{flatGold}}'
-                ? 'flatGold'
-                : part === '{{values}}'
-                  ? 'values'
-                  : part === '{{cap}}'
-                    ? 'caps'
-                    : null;
+        const field = PLACEHOLDER_FIELDS[part];
         if (!field) return <Fragment key={partIndex}>{part}</Fragment>;
         const values = skillLevelValues(skill, field);
         const current = values[level - 1];

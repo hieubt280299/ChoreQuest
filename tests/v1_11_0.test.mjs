@@ -483,20 +483,20 @@ check('Streak Shield: refused during a break; saved and loaded with the househol
 check('Weekday Warrior (Mon–Fri) and Weekend Hero (Sat–Sun): XP and gold by the quest\'s own day', () => {
   const skill = (id) => m.SKILL_POOL.find((item) => item.id === id);
   assert.deepEqual(skill('weekday-warrior').effect, { kind: 'day_of_week', days: [1, 2, 3, 4, 5], xp: [0.07, 0.13, 0.2, 0.26], gold: [0.07, 0.13, 0.2, 0.26] });
-  assert.deepEqual(skill('weekend-hero').effect, { kind: 'day_of_week', days: [6, 0], xp: [0.12, 0.24, 0.36, 0.48], gold: [0.12, 0.24, 0.36, 0.48] });
+  assert.deepEqual(skill('weekend-hero').effect, { kind: 'day_of_week', days: [6, 0], xp: [0.1, 0.2, 0.3, 0.4], gold: [0.1, 0.2, 0.3, 0.4] }, 'revised 2026-12-21');
   const s = m.createInitialState('2027-01-04');
   const chars = { ...s.characters, wife: { ...s.characters.wife, skills: [{ skillId: 'weekday-warrior', level: 4 }, { skillId: 'weekend-hero', level: 4 }] } };
   const base = { xp: 100, gold: 100, category: 'general', group: 'main' };
   const on = (date, by = 'wife') => m.computeRewardBreakdown(base, by, chars, m.SKILL_POOL, {}, {}, date).wife;
   close(on('2027-01-04').xp, 126, 'Monday');
   close(on('2027-01-08').gold, 126, 'Friday');
-  close(on('2027-01-09').xp, 148, 'Saturday');
-  close(on('2027-01-10').gold, 148, 'Sunday');
-  close(on('2027-01-09', 'both').xp, 74, 'Both: on the base share');
+  close(on('2027-01-09').xp, 140, 'Saturday');
+  close(on('2027-01-10').gold, 140, 'Sunday');
+  close(on('2027-01-09', 'both').xp, 70, 'Both: on the base share');
   close(m.computeRewardBreakdown(base, 'wife', chars, m.SKILL_POOL).wife.xp, 100, 'no date, no bonus');
   // A late entry belongs to its own day (yesterday, Sunday): late rules on top, 0 XP and half gold.
   const late = m.lateRewardBreakdown(m.computeRewardBreakdown(base, 'wife', chars, m.SKILL_POOL, {}, {}, '2027-01-10')).wife;
-  assert.deepEqual([late.xp, late.gold], [0, 74]);
+  assert.deepEqual([late.xp, late.gold], [0, 70]);
   assert.match(source('src/context/GameContext.tsx'), /partnerStreaks\(index, entry\.taskId, completer, entry\.date\),\r?\n\s+entry\.date,/);
   for (const language of ['en', 'vi']) {
     for (const key of ['skill.weekdayWarrior.name', 'skill.weekdayWarrior.desc', 'skill.weekendHero.name', 'skill.weekendHero.desc']) {
@@ -509,39 +509,56 @@ check('Weekday Warrior (Mon–Fri) and Weekend Hero (Sat–Sun): XP and gold by 
 });
 
 // --- Rebalance -------------------------------------------------------------------------------------------------------
-check('rebalance: Fortune\'s Favor, Laundry Pro, Team Player, Tag Team, Master Chef, Speed Cleaner, Seesaw, Gold Interest, Golden Touch', () => {
+check('rebalance (final, 2026-12-21): every changed skill, Hall of Fame every 3rd MVP day, Cooking and Heavy quests -5', () => {
   const skill = (id) => m.SKILL_POOL.find((item) => item.id === id);
+  const both = (id) => [skill(id).effect.xp, skill(id).effect.gold];
   assert.deepEqual(skill('fortunes-favor').effect, { kind: 'spin_gold', gold: [0.2, 0.4, 0.6, 0.8] });
   assert.equal(m.fortunesFavorTickets, undefined);
-  assert.deepEqual([skill('iron-will').effect.xp, skill('iron-will').effect.gold], [[0.3, 0.6, 0.9, 1.2], [0.25, 0.5, 0.75, 1]]);
-  assert.deepEqual(skill('team-player').effect.xp, [0.3, 0.6, 0.9, 1.2]);
-  assert.deepEqual(skill('team-player').effect.gold, [0.4, 0.8, 1.2, 1.6]);
-  // Revised 2026-12-19.
-  assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', gold: [0.5, 0.7, 0.9, 1.1], flatGold: [5, 5, 5, 5] });
-  assert.deepEqual([skill('master-chef').effect.xp, skill('master-chef').effect.gold], [[0.15, 0.3, 0.45, 0.6], [0.15, 0.3, 0.45, 0.6]]);
-  assert.deepEqual([skill('speed-cleaner').effect.xp, skill('speed-cleaner').effect.gold], [[0.1, 0.2, 0.3, 0.4], [0.1, 0.2, 0.3, 0.4]]);
-  assert.deepEqual([skill('seesaw').effect.gold, skill('seesaw').effect.xp], [[0.1, 0.2, 0.3, 0.4], [0.1, 0.2, 0.3, 0.4]]);
-  assert.deepEqual([skill('gold-interest').effect.values, skill('gold-interest').effect.caps], [[0.01, 0.015, 0.02, 0.025], [9, 18, 27, 36]]);
-  assert.deepEqual(skill('gold-doubler').effect.gold, [0.07, 0.12, 0.17, 0.22]);
-  assert.equal(m.HALL_OF_FAME_EVERY, 2, 'Hall of Fame: every 2nd MVP day (was every 3rd)');
+  assert.deepEqual(both('iron-will'), [[0.3, 0.55, 0.8, 1.05], [0.3, 0.55, 0.8, 1.05]], 'Laundry Pro');
+  assert.deepEqual(both('team-player'), [[0.3, 0.6, 0.9, 1.2], [0.4, 0.8, 1.2, 1.6]], 'Team Player');
+  assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', xp: [0.4, 0.7, 1, 1.3], gold: [0.4, 0.7, 1, 1.3] }, 'Tag Team: XP too, no flat bonus');
+  assert.deepEqual(both('master-chef'), [[0.15, 0.3, 0.45, 0.6], [0.15, 0.3, 0.45, 0.6]], 'Master Chef');
+  assert.deepEqual(both('speed-cleaner'), [[0.08, 0.16, 0.24, 0.32], [0.1, 0.2, 0.3, 0.4]], 'Speed Cleaner');
+  assert.deepEqual([skill('seesaw').effect.gold, skill('seesaw').effect.xp], [[0.1, 0.2, 0.3, 0.4], [0.08, 0.16, 0.24, 0.32]], 'Seesaw');
+  assert.deepEqual([skill('gold-interest').effect.values, skill('gold-interest').effect.caps], [[0.005, 0.01, 0.015, 0.02], [8, 16, 24, 32]], 'Gold Interest');
+  assert.deepEqual(skill('gold-doubler').effect.gold, [0.06, 0.12, 0.18, 0.24], 'Golden Touch');
+  assert.deepEqual(both('quick-hands'), [[0.12, 0.24, 0.36, 0.48], [0.12, 0.24, 0.36, 0.48]], 'Quick Hands');
+  assert.deepEqual(both('shop-savvy'), [[0.2, 0.4, 0.6, 0.8], [0.2, 0.4, 0.6, 0.8]], 'Errand Runner');
+  assert.deepEqual(both('steady-worker'), [[0.08, 0.16, 0.24, 0.32], [0.08, 0.16, 0.24, 0.32]], 'Steady Worker');
+  assert.deepEqual(both('raid-master'), [[0.25, 0.45, 0.65, 0.85], [0.25, 0.45, 0.65, 0.85]], 'Heavy Lifter');
+  assert.deepEqual(both('weekend-hero'), [[0.1, 0.2, 0.3, 0.4], [0.1, 0.2, 0.3, 0.4]], 'Weekend Hero');
+  assert.deepEqual(skill('zen-housekeeper').effect, { kind: 'all', xp: [0.07, 0.12, 0.17, 0.22], xpPerCharacterLevel: [0.005, 0.01, 0.015, 0.02] }, 'Fast Learner: per character level unchanged');
+  assert.equal(m.HALL_OF_FAME_EVERY, 3, 'Hall of Fame: back to every 3rd MVP day');
   assert.deepEqual(skill('hall-of-fame').effect.values, [1, 2, 3, 4]);
-  for (const language of ['en', 'vi']) assert.match(m.translations[language]['skill.hallOfFame.desc'], language === 'en' ? /every 2nd/ : /mỗi 2 ngày/);
-  // Tag Team's flat gold comes on top of its % (and of the partner's streak gold, done alone).
+  for (const language of ['en', 'vi']) assert.match(m.translations[language]['skill.hallOfFame.desc'], language === 'en' ? /every 3rd/ : /mỗi 3 ngày/);
+  // Tag Team: its XP and gold bonus, plus the partner's streak gold done alone.
   const tagTeam = m.computeRewardBreakdown({ xp: 40, gold: 50, category: 'general', group: 'quick' }, 'husband', { ...m.createInitialState(day(0)).characters, husband: { ...m.createInitialState(day(0)).characters.husband, skills: [{ skillId: 'synergistic-streak', level: 1 }] } }, m.SKILL_POOL, {}, { husband: 4 }).husband;
-  close(tagTeam.gold, 50 * 1.5 + 5 + m.streakBonusGold(4), 'Tag Team L1');
+  close(tagTeam.gold, 50 * 1.4 + m.streakBonusGold(4), 'Tag Team L1 gold');
+  close(tagTeam.xp, 40 * 1.4, 'Tag Team L1 XP');
+  // Descriptions: one value when XP and gold match (Laundry Pro, Heavy Lifter, Tag Team), both when they differ.
   for (const language of ['en', 'vi']) {
-    assert.match(m.translations[language]['skill.synergy.desc'], /\{\{flatGold\}\}.*\{\{gold\}\}/);
-    assert.match(m.translations[language]['skill.teamPlayer.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
-    assert.ok(m.translations[language]['skills.table.flatGold'], 'its tier pip row');
-  }
-  assert.deepEqual(skill('zen-housekeeper').effect, { kind: 'all', xp: [0.1, 0.2, 0.3, 0.4], xpPerCharacterLevel: [0.005, 0.01, 0.015, 0.02] }, 'Fast Learner: 10/20/30/40%, per character level unchanged');
-  assert.equal(m.SKILL_REFUND_VERSION, '1.8.0', 'no refund');
-  assert.match(m.translations.en['skill.ironWill.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
-  assert.match(m.translations.vi['skill.ironWill.desc'], /\{\{xp\}\}.*\{\{gold\}\}/);
-  for (const language of ['en', 'vi']) {
+    for (const key of ['skill.teamPlayer.desc', 'skill.speedCleaner.desc']) assert.match(m.translations[language][key], /\{\{xp\}\}.*\{\{gold\}\}/, key);
+    for (const key of ['skill.ironWill.desc', 'skill.raidMaster.desc', 'skill.synergy.desc']) assert.doesNotMatch(m.translations[language][key], /\{\{gold\}\}/, key);
     assert.match(m.translations[language]['skill.fortunesFavor.desc'], /\{\{normalTickets\}\}/);
     assert.doesNotMatch(m.translations[language]['skill.fortunesFavor.desc'], /\{\{values\}\}/);
   }
+  assert.equal(m.SKILL_REFUND_VERSION, '1.8.0', 'no refund');
+  // Quests: Cooking and Heavy 5 XP and 5 gold less; Heavy now starts at 36 XP, so none of them turns Moderate.
+  const quest = (id) => { const { xp, gold, group } = m.DEFAULT_TASKS.find((t) => t.id === id); return [xp, gold, group]; };
+  assert.deepEqual(['cookLunch', 'cooking', 'cookPetFood', 'vacuum', 'grocery', 'mop', 'bathroom'].map(quest), [
+    [35, 35, 'main'], [35, 35, 'main'], [35, 35, 'main'], [37, 37, 'heavy'], [40, 40, 'heavy'], [37, 37, 'heavy'], [50, 55, 'heavy'],
+  ]);
+  assert.equal(m.HEAVY_MIN_XP, 36);
+  for (const task of m.DEFAULT_TASKS) assert.equal(m.groupForXp(task.xp), task.group, `${task.id} stays in its group`);
+  // Saved built-ins on the v1.10 values move; edited ones stay.
+  for (const [id, from] of [['cooking', [40, 40, 'main']], ['vacuum', [42, 42, 'heavy']], ['grocery', [45, 45, 'heavy']], ['bathroom', [55, 60, 'heavy']]]) {
+    const moved = m.rebalanceTask({ id, xp: from[0], gold: from[1], group: from[2] });
+    assert.deepEqual([moved.xp, moved.gold, moved.group], quest(id), id);
+  }
+  const edited = { id: 'cooking', xp: 40, gold: 45, group: 'main' };
+  assert.deepEqual([m.rebalanceTask(edited).xp, m.rebalanceTask(edited).gold], [35, 35], 'v1.0 values go all the way');
+  const custom = { id: 'cooking', xp: 41, gold: 40, group: 'main' };
+  assert.equal(m.rebalanceTask(custom), custom, 'an edited quest is left alone');
 });
 
 // --- Save and load ---------------------------------------------------------------------------------------------------
@@ -865,6 +882,29 @@ check('reward cards are readable: big text, an item sized to the card, rarity be
   }
 });
 
+check('demo "Let the boss escape": this week\'s boss is last week\'s escaped boss, this week is quiet, the next boss a level lower', () => {
+  const today = day(9); // Wednesday of the second boss week
+  const week = m.weekStart(today);
+  const tried = m.tryDemoBoss(game(), today, 'ogre', 3);
+  const escaped = m.escapeDemoBoss(tried, today);
+  assert.deepEqual(escaped.raids[0], { week, rest: true }, 'a quiet week');
+  assert.deepEqual([escaped.raids[1].week, escaped.raids[1].boss, escaped.raids[1].level, escaped.raids[1].result], [m.addDays(week, -7), 'ogre', 3, { outcome: 'escaped' }]);
+  assert.equal(m.raidThisWeek(escaped, today).rest, true);
+  assert.equal(m.latestBossWeek(escaped.raids).boss, 'ogre', 'the caption names the boss that got away');
+  assert.deepEqual([m.upcomingBoss(escaped, today).level, m.upcomingBoss(escaped, today).week], [2, m.addDays(week, 7)], 'next Monday, a level lower');
+  assert.equal(m.openGrid(escaped), null, 'no reward cards');
+  assert.equal(m.advanceDays(escaped, today), escaped, 'settled as it is');
+  // With no boss this week, the boss that would come next escapes.
+  const plain = m.escapeDemoBoss(game(), today);
+  assert.equal(plain.raids[0].rest, true);
+  assert.equal(plain.raids[1].result.outcome, 'escaped');
+  // Not during a break; demo only, on the Demo mode tab.
+  assert.equal(m.escapeDemoBoss(m.advanceDays(withBreak(game()), '2027-01-02'), '2027-01-02'), 'break.error.closed');
+  assert.match(source('src/context/GameContext.tsx'), /escapeDemoBoss: \(\) =>\s*demo\s*\? done\(commit\(\{ id: newOpId\(\), update: \(current\) => escapeDemoBoss\(current, localDateKey\(\)\) \}\)\.result\)\s*: fail\('household\.error\.notAllowed'\)/);
+  assert.match(source('src/components/demo/DemoView.tsx'), /<DemoBoss \/>\s*<DemoEscape \/>/);
+  for (const key of ['settings.demoEscape', 'settings.demoEscapeHint']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+});
+
 check('demo "Get a Streak Shield": a shield for the player, and a 3-day streak if none needs one yet', () => {
   const today = day(3); // Thursday of the first boss week
   const base = game();
@@ -981,8 +1021,11 @@ check("version, What's New and CHANGELOG are 1.11.0", () => {
   assert.equal(release.version, '1.11.0');
   assert.equal(release.date, '2026-12-26');
   for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
-  assert.deepEqual(Object.keys(release.notes), ['features', 'skills'], 'balance split into Skills (no quest changes)');
-  for (const line of release.notes.skills.vi) assert.match(line, /^(Tăng|Giảm) sức mạnh: /);
+  assert.deepEqual(Object.keys(release.notes), ['features', 'skills', 'quests'], 'balance split into Skills and Quests');
+  // Buffs and nerfs; a change that's stronger one way and weaker another is "Adjusted" / "Điều chỉnh".
+  for (const line of release.notes.skills.en) assert.match(line, /^(Buff|Nerf|Adjusted): /);
+  for (const line of release.notes.skills.vi) assert.match(line, /^((Tăng|Giảm) sức mạnh|Điều chỉnh): /);
+  assert.doesNotMatch(JSON.stringify(release.notes), /Hall of Fame|Đỉnh cao phong độ/, 'Hall of Fame is unchanged from v1.10');
   assert.match(source('CHANGELOG.md'), /## \[1\.11\.0\] - 2026-12-26\r?\n\r?\nSpec: \[UPDATE_v1\.11\.0\.md\]/);
 });
 

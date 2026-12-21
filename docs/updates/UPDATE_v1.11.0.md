@@ -132,6 +132,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 * **Demo** (the **Demo mode** tab, demo only; added 2026-12-18): every demo tool in one place, grouped as Chronicle (Finish this Chronicle, Try a break / End the break now), Boss Raid (Try a boss, Beat this week's boss), Streak Shield (Get a Streak Shield) and Music (the Christmas songs preview), with Exit demo at the bottom. On phones it's in the More drawer, on wide screens in the side menu; leaving the demo goes back Home. Settings and the Sound card no longer hold demo tools (the Account card still says it's a demo and can exit it).
     * **"Try a boss"** (added 2026-12-15): pick any boss and level, and this week gets it at full HP (quests already logged this week don't count against it). A day picker shows the fight as on any day of this week, to check how each strength builds up (frost, totems and guards each midnight; the Dragon's daily side; the Twins' heal and shield days). Quests logged still count for today.
     * **"Beat this week's boss"** fills the week with sample quests until the boss falls; the app then goes to the Boss screen for the victory and the cards.
+    * **"Let the boss escape"** (added 2026-12-21, `escapeDemoBoss`): this week's boss (or the one that would come next) becomes last week's boss, not beaten by Sunday (`outcome: 'escaped'`), and this week the quiet week after it. The Boss screen and the Home banner show "{boss} got away. The next boss arrives on {date}.", and the next boss comes a level lower, as after a real escape. Refused on a break day.
     * **"Get a Streak Shield"** (added 2026-12-18, `giveDemoShield`): the player you're playing as gets 1 Streak Shield, plus a 3-day streak on their cheapest quest not done today (sample quests on the last 3 non-break days, rewards as usual) if none of their streaks needs a shield yet, so the Today card offers it at once. Refused on a break day.
 
 #### Saved data
@@ -299,26 +300,34 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 * **Fast Learner** (134%) first kept its v1.9 values by choice (16 / 24 / 32 / 40% XP + 0.5 / 1 / 1.5 / 2% per character level); revised 2026-12-19 to 10 / 20 / 30 / 40% XP, see below.
 * **Unchanged**, within range: Golden Touch and Gold Interest (127%), Steady Worker (117%), Hall of Fame (113%), Errand Runner, Quick Hands, Seesaw, Heavy Lifter, Speed Cleaner, Master Chef (86–100%).
 * **New skills:** Weekend Hero 119% and Weekday Warrior 107% in this window. Over all 9 weeks both give about +17%, so their values stay.
-* **Tag Team** is worth almost nothing (15 a week, 9%): a cover only pays when the spouse has a 3+ day streak on that quest and skipped it, which is rare. A bigger number can't fix that, so v2.0.0 removes it (decided 2026-12-09), along with a reset of every skill point, so nobody loses the points in it.
+* **Tag Team** is worth almost nothing (15 a week, 9%): a cover only pays when the spouse has a 3+ day streak on that quest and skipped it, which is rare (this count left out quests done together; see the corrected count below). A bigger number can't fix that, so v2.0.0 removes it (decided 2026-12-09), along with a reset of every skill point, so nobody loses the points in it.
 * **Who it touches today:** the wife's Laundry Pro (L2: 45% → 50% gold and 60% XP). Neither player has Fortune's Favor or Team Player.
 * **Implementation:**
     * `SKILL_POOL` values and tier pip rows.
     * Fortune's Favor: drop its level-up tickets (`fortunesFavorTickets` and the grant in `grantRewards` go). New description: "Gain {{gold}} more gold from spins with {{normalTickets}}." / "Thêm {{gold}} vàng khi quay bằng {{normalTickets}}." (`SkillDescription` fills `{{normalTickets}}` with the ticket tooltip; there's no singular placeholder.)
     * Laundry Pro: XP and gold differ again, so `skill.ironWill.desc` names both: "Gain {{xp}} more XP and {{gold}} more gold from {{target}} quests." (EN + VI).
 
-#### Revised 2026-12-19
+#### Revised 2026-12-19 and 2026-12-21
 
 | Skill | Draft above | Now |
 | --- | --- | --- |
-| Tag Team | 25 / 50 / 75 / 100% gold | **5 gold plus 50 / 70 / 90 / 110%** gold (done alone, still the partner's streak gold too) |
+| Tag Team | 25 / 50 / 75 / 100% gold | **40 / 70 / 100 / 130% XP and gold**, no flat bonus (5 gold plus 50 / 70 / 90 / 110% gold on 2026-12-19; done alone, still the partner's streak gold too) |
 | Team Player | 30 / 60 / 90 / 120% XP and gold | XP unchanged, gold **40 / 80 / 120 / 160%** |
 | Master Chef | 14 / 28 / 42 / 56% | **15 / 30 / 45 / 60%** |
-| Speed Cleaner | 8 / 16 / 24 / 32% | **10 / 20 / 30 / 40%** |
-| Seesaw (gold while behind or tied) | 6 / 12 / 18 / 24% | **10 / 20 / 30 / 40%** (XP while leading unchanged) |
-| Gold Interest | 1 / 2 / 3 / 4% a day, at most 12 / 20 / 28 / 36 gold | **1 / 1.5 / 2 / 2.5%** a day, at most **9 / 18 / 27 / 36** gold |
-| Golden Touch | 7 / 14 / 21 / 28% gold | **7 / 12 / 17 / 22%** gold |
-| Fast Learner | 16 / 24 / 32 / 40% XP | **10 / 20 / 30 / 40%** XP (0.5 / 1 / 1.5 / 2% per character level unchanged) |
-| Hall of Fame | 1 / 2 / 3 / 4 Golden Tickets every 3rd MVP day | the same, **every 2nd** MVP day |
+| Speed Cleaner | 8 / 16 / 24 / 32% | gold **10 / 20 / 30 / 40%**, XP 8 / 16 / 24 / 32% as before |
+| Seesaw | gold while behind 6 / 12 / 18 / 24%, XP while leading 10 / 20 / 30 / 40% | gold **10 / 20 / 30 / 40%**, XP **8 / 16 / 24 / 32%** |
+| Gold Interest | 1 / 2 / 3 / 4% a day, at most 12 / 20 / 28 / 36 gold | **0.5 / 1 / 1.5 / 2%** a day, at most **8 / 16 / 24 / 32** gold |
+| Golden Touch | 7 / 14 / 21 / 28% gold | **6 / 12 / 18 / 24%** gold (7 / 12 / 17 / 22% on 2026-12-19) |
+| Quick Hands | 15 / 25 / 35 / 45% XP and gold (v1.10) | **12 / 24 / 36 / 48%** XP and gold |
+| Fast Learner | 16 / 24 / 32 / 40% XP | **7 / 12 / 17 / 22%** XP (0.5 / 1 / 1.5 / 2% per character level unchanged) |
+| Errand Runner | 25 / 40 / 55 / 70% | **20 / 40 / 60 / 80%** |
+| Steady Worker | 9 / 18 / 27 / 36% | **8 / 16 / 24 / 32%** |
+| Weekend Hero | 12 / 24 / 36 / 48% | **10 / 20 / 30 / 40%** |
+| Laundry Pro | XP 30 / 60 / 90 / 120%, gold 25 / 50 / 75 / 100% | **30 / 55 / 80 / 105%** XP and gold |
+| Heavy Lifter | XP 15 / 30 / 45 / 60%, gold 20 / 40 / 60 / 80% | **25 / 45 / 65 / 85%** XP and gold |
+| Hall of Fame | every 3rd MVP day | every 2nd for two days (2026-12-19), back to **every 3rd** (2026-12-21) |
+
+**Quests** (2026-12-21): Cooking and Heavy quests 5 XP and 5 gold less: Cook Lunch, Cook Dinner and Cook Pet's Food 35 / 35 (were 40 / 40); Vacuum House and Mop House 37 / 37 (42 / 42); Supermarket Shopping 40 / 40 (45 / 45); Clean Bathroom 50 XP / 55 gold (55 / 60). Heavy now starts at **36 XP** (`HEAVY_MIN_XP`, was 41), so none of them falls into Moderate. Saved built-ins still on the v1.10 values move (`V111_REBALANCE`); edited quests stay. Boss damage follows base XP, so for up to 4 weeks (until the usual week catches up) bosses are about 6% harder.
 
 **Wheel of Fortune odds, with bad-luck protection** (2026-12-19):
 
@@ -329,32 +338,33 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 * **Not shown** (decided 2026-12-19): the odds and the bad-luck protection are developer info only. Nothing in the game, its texts or What's New mentions them; the Wheel's info tooltip still lists the prizes only.
 * **Long run** (simulated, two players spinning alike): a jackpot every ~90 spins (was ~50), but a bigger pot when it lands; a spin pays ~14.5 gold on average (was ~18.8), about 23% less. Tickets and Fortune's Favor are worth that much less; the reward-card values and decks were rebalanced for it (Reward Cards, The deck: a Normal Ticket 14.5, a Golden Ticket 31.5).
 
-**Balance at level 1 and level 4** (same method and data as above: both players' real quests from 2026-11-05 to 2026-12-02, gold per player per week, 2 XP = 1 gold, a Golden Ticket = 31.5 (the v1.11 card value); each level against its own median: **45** at L1, **168** at L4; sorted by L4, L1 rank in brackets; Fortune's Favor priced at the new Wheel odds' long-run spin):
+**Balance at level 1 and level 4** (same method and data as above: both players' real quests from 2026-11-05 to 2026-12-02 with Cooking and Heavy quests at their new values (scaled by ratio, so effort levels and Lucky gold are kept), gold per player per week, 2 XP = 1 gold, a Golden Ticket = 31.5 (the v1.11 card value); each level against its own median: **40** at L1, **155** at L4; sorted by L4, L1 rank in brackets; Fortune's Favor priced at the new Wheel odds' long-run spin):
 
 | # | Skill | L1 gold/week | L1 vs median | L4 gold/week | L4 vs median |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Hall of Fame | 51 | 113% (#2) | 205 | 122% |
-| 2 | Fast Learner | 51 | 113% (#3) | 204 | 121% |
-| 3 | Weekend Hero | 48 | 105% (#7) | 190 | 113% |
-| 4 | Gold Interest | 49 | 108% (#6) | 187 | 111% |
-| 5 | Steady Worker | 46 | 103% (#8) | 186 | 110% |
-| 6 | Seesaw | 44 | 98% (#10) | 177 | 105% |
-| 7 | Speed Cleaner | 44 | 97% (#11) | 175 | 104% |
-| 8 | Fortune's Favor | 43 | 95% (#12) | 173 | 103% |
-| 9 | Weekday Warrior | 45 | 100% (#9) | 168 | 100% |
-| 10 | Team Player | 40 | 89% (#13) | 161 | 96% |
-| 11 | Golden Touch | 51 | 113% (#4) | 161 | 95% |
-| 12 | Errand Runner | 57 | 126% (#1) | 160 | 95% |
-| 13 | Quick Hands | 50 | 110% (#5) | 149 | 89% |
-| 14 | Master Chef | 37 | 81% (#14) | 146 | 87% |
-| 15 | Heavy Lifter | 36 | 80% (#15) | 146 | 87% |
-| 16 | Laundry Pro | 35 | 78% (#16) | 142 | 84% |
-| 17 | Tag Team | 28 | 62% (#17) | 40 | 24% |
+| 1 | Errand Runner | 45 | 112% (#1) | 178 | 115% |
+| 2 | Fortune's Favor | 43 | 109% (#3) | 173 | 112% |
+| 3 | Golden Touch | 42 | 105% (#5) | 167 | 108% |
+| 4 | Gold Interest | 40 | 100% (#8) | 161 | 104% |
+| 5 | Weekday Warrior | 43 | 108% (#4) | 160 | 104% |
+| 6 | Speed Cleaner | 40 | 100% (#7) | 160 | 103% |
+| 7 | Quick Hands | 40 | 100% (#9) | 159 | 103% |
+| 8 | Steady Worker | 39 | 98% (#11) | 155 | 101% |
+| 9 | Team Player | 39 | 97% (#12) | 155 | 100% |
+| 10 | Seesaw | 38 | 96% (#13) | 154 | 99% |
+| 11 | Weekend Hero | 38 | 94% (#14) | 150 | 97% |
+| 12 | Heavy Lifter | 44 | 110% (#2) | 149 | 96% |
+| 13 | Laundry Pro | 40 | 101% (#6) | 140 | 91% |
+| 14 | Fast Learner | 40 | 99% (#10) | 140 | 91% |
+| 15 | Hall of Fame | 34 | 86% (#15) | 137 | 88% |
+| 16 | Master Chef | 32 | 80% (#16) | 128 | 83% |
+| 17 | Tag Team | 25 | 62% (#17) | 62 | 40% |
 
-* **At level 4** every skill but Tag Team sits within the 80–130% range. Hall of Fame, every 2nd MVP day since 2026-12-19, leads at L4 (it had fallen to 85%, 77% at L1, when Golden Tickets lost value). It pays the day's leader most: in this data the wife was MVP on 18 of 28 days, so at L4 it's worth about 284 gold a week to her and 126 to the husband. Fortune's Favor fell from 140% to 107% with the new Wheel odds (tickets pay ~23% less). Tag Team (25%) still pays only when the partner has a 3+ day streak on a quest, which is rare; v2.0.0 removes it.
-* **At level 1** the early-heavy skills lead: Errand Runner (25%, 129%), Fast Learner (10% XP plus 0.5% per character level, 116%; was 154% at 16%) and Golden Touch (7%, 115%); Gold Interest fell from 140% to 110% with its level 1 cap at 9. The steep ones start low and catch up: Laundry Pro, Heavy Lifter and Master Chef are 78–81% at L1 but 88–91% at L4.
-* **Who it touches today:** both players own Golden Touch (wife L4: 28% → 22%, husband L3: 21% → 17%) and Gold Interest (wife L4: 4% → 2.5%, husband L3: 3% → 2%), with no refund (`SKILL_REFUND_VERSION` stays `1.8.0`; v2.0.0 resets every skill point). The wife's Laundry Pro L2 gets the change above.
-* **Implementation:** `SKILL_POOL` values; new effect field `flatGold` (added in `applySkillBonuses` whenever the skill applies, shown as a "Flat gold" tier pip row and `{{flatGold}}` in descriptions). Team Player's and Tag Team's descriptions name both values ("Gain {{xp}} more XP and {{gold}} more gold…", "Earn {{flatGold}} gold plus {{gold}} more gold…").
+* **Tag Team, counted in full** (corrected 2026-12-21): it also pays on quests done **together** while the partner has a 3+ day streak on them, which earlier counts left out. On this log that is about 8 quests a week for the couple (the wife ~5, the husband ~2.5). Counted this way, its earlier values were worth 38% / 24% (v1.10, L1 / L4) and 104% / 38% (5 gold plus 50 / 70 / 90 / 110%). A flat 5 XP and 5 gold on top of today's values was tried (134% / 60%) and dropped (2026-12-21) to keep a skill that v2.0.0 removes simple. Without it Tag Team is the weakest at both levels (62% / 40%).
+* **At level 4** every skill but Tag Team sits between 83% and 115% of the median. Laundry Pro's and Heavy Lifter's new L4 (105% and 85%) brings them to 91% and 96%; Golden Touch (24%) and Quick Hands (48%) rise to 108% and 103%.
+* **At level 1** no skill is above 112%: Errand Runner (112%) and Heavy Lifter (110%) lead. Heavy Lifter (25% at L1) and Laundry Pro (30%) came down from 154% and 134%, Quick Hands (12%) from 125% to 100%, Golden Touch (6%) from 122% to 105%. Tag Team (62%), Master Chef (80%) and Hall of Fame (86%) start lowest. Base gold also fell (the wife's 1,021 → 956 a week) with the quest changes.
+* **Who it touches today:** both players own Golden Touch (wife L4: 28% → 24%, husband L3: 21% → 18%), Quick Hands (both L1: 15% → 12%), Gold Interest (wife L4: 4% → 2%, husband L3: 3% → 1.5%) and Fast Learner (wife L3: 32% → 17%, husband L2: 24% → 12%), with no refund (`SKILL_REFUND_VERSION` stays `1.8.0`; v2.0.0 resets every skill point). The wife's Laundry Pro goes from 45% to 55% (L2).
+* **Implementation:** `SKILL_POOL` values. Team Player's and Speed Cleaner's descriptions name both values ("Gain {{xp}} more XP and {{gold}} more gold…"); Laundry Pro, Heavy Lifter and Tag Team name one ("Gain {{xp}} more XP and gold from quests your partner has a 3+ day streak on."). The flat-gold effect field of the 2026-12-19 draft is gone with Tag Team's flat bonus.
 
 ---
 
@@ -370,7 +380,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
     * **Streak Shield:** the streaks it keeps (3+ days, not done today), no growth and no streak gold that day, quests still done that day, no Freeze spent on a shielded empty day, one a day, errors.
     * **Weekday Warrior / Weekend Hero:** day split, late entries, Both.
     * **Breaks (v1.10.0):** no boss in a week that starts in a break, a fight ended by a break (`left`, level kept, order goes on, also for a break planned later), partial HP, usual week per Chronicle day, weeks with no Chronicle day skipped, cards closed during a break and open again from Day 1, Streak Shield refused.
-    * **Rebalance:** Fortune's Favor pays no level-up tickets; Laundry Pro's split XP and gold; Team Player.
+    * **Rebalance:** every changed skill and quest value; Fortune's Favor pays no level-up tickets; Tag Team's XP; Hall of Fame every 3rd MVP day; Heavy from 36 XP.
     * **Save and load:** `game.raids`, `game.streakShields`, `game.shieldsUsed` (malformed data dropped); events of an unknown type kept, not dropped.
 * **Docs:** AGENT_GUIDE (bosses, cards, Streak Shield, new skills) and README (Boss Raid, Streak Shield).
 * **Release:** CHANGELOG, `package.json` version, a What's New entry in `patchNotes.ts` (EN + VI, short and gamer-friendly, Balance split into Skills / Quests), and ROADMAP statuses (Boss Raid, reward cards, Streak Shield, the two skills and the rebalance → Done (v1.11.0)).

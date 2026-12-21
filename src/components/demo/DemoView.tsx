@@ -7,7 +7,7 @@ import { Card } from '../ui/Card';
 import { Icon } from '../ui/Icon';
 import { PageHeader } from '../ui/PageHeader';
 import { ChristmasMusicPreview } from './ChristmasMusicPreview';
-import { DemoBoss, DemoBreak, DemoShield, FinishDemoChronicle } from './DemoTools';
+import { DemoBoss, DemoBreak, DemoEscape, DemoShield, FinishDemoChronicle } from './DemoTools';
 import { DemoTryBoss } from './DemoTryBoss';
 
 /** One group of demo tools; the first tool in it loses its top divider (it sits right under the title). */
@@ -41,6 +41,7 @@ export function DemoView() {
       <ToolCard icon={Skull} title={t('demo.boss')}>
         <DemoTryBoss />
         <DemoBoss />
+        <DemoEscape />
       </ToolCard>
       <ToolCard icon={Shield} title={t('demo.shield')}>
         <DemoShield />

@@ -206,6 +206,25 @@ export function tryDemoBoss(state: GameState, today: string, boss: BossId, level
 }
 
 /**
+ * Demo only ("Let the boss escape"): this week's boss (or, in a week without one, the boss that would come next) shows
+ * up as last week's boss, not beaten by Sunday, so this week is the quiet week after an escape: the empty arena with
+ * "{boss} got away" and the next boss a level lower, exactly as after a real escape. Last week's entry is replaced.
+ * Refused during a break.
+ */
+export function escapeDemoBoss(state: GameState, today: string): GameState | TranslationKey {
+  if (onBreak(state, today)) return 'break.error.closed';
+  const week = weekStart(today);
+  const lastWeek = addDays(week, -7);
+  const current = (state.raids ?? []).find((raid) => raid.week === week && raid.boss);
+  const earlier = (state.raids ?? []).filter((raid) => raid.week < lastWeek);
+  const latest = latestBossWeek(earlier);
+  const boss = current?.boss ?? nextBossAfter(latest?.boss ?? null, lastWeek);
+  const level = current?.level ?? levelAfter(latest);
+  const escaped: RaidWeek = { week: lastWeek, boss, level, maxHp: bossMaxHp(state, boss, level, lastWeek), result: { outcome: 'escaped' } };
+  return advanceDays({ ...state, raids: [{ week, rest: true }, escaped, ...earlier] }, today);
+}
+
+/**
  * Demo only ("Get a Streak Shield"): the player gets one Streak Shield. If none of their streaks needs one yet, they also
  * get a 3-day streak on one quest they haven't done today (sample quests, rewards as usual, on the last 3 days that
  * aren't break days), so the Today card offers the shield at once. Refused during a break, when shields can't be used.

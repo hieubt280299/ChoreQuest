@@ -76,26 +76,30 @@ export const DEFAULT_TASKS: Task[] = [
   { id: 'cleanLitter', nameKey: 'task.cleanLitter', names: { en: 'Clean Litter Box', vi: 'Dọn khay cát thú cưng' }, xp: 8, gold: 10, category: 'general', group: 'quick', enabled: true },
   { id: 'dryClothes', nameKey: 'task.dryClothes', names: { en: 'Hang / Dry Clothes', vi: 'Phơi quần áo' }, xp: 10, gold: 12, category: 'laundry', group: 'quick', enabled: true },
   { id: 'groceryDaily', nameKey: 'task.groceryDaily', names: { en: 'Daily Grocery Shopping', vi: 'Đi chợ hằng ngày' }, xp: 10, gold: 10, category: 'shopping', group: 'quick', enabled: true },
-  // Moderate tasks: 11-40 XP
+  // Moderate tasks: 11-35 XP (11-40 before v1.11)
   { id: 'changeSheets', nameKey: 'task.changeSheets', names: { en: 'Change Bed Sheets', vi: 'Thay ga giường' }, xp: 13, gold: 17, category: 'laundry', group: 'main', enabled: true },
   { id: 'cleanFridge', nameKey: 'task.cleanFridge', names: { en: 'Clean Fridge', vi: 'Lau dọn tủ lạnh' }, xp: 15, gold: 15, category: 'cleaning', group: 'main', enabled: true },
   { id: 'sweep', nameKey: 'task.sweep', names: { en: 'Sweep House', vi: 'Quét nhà' }, xp: 15, gold: 20, category: 'cleaning', group: 'main', enabled: true },
   { id: 'dishesLunch', nameKey: 'task.dishesLunch', names: { en: 'Lunch Dishwashing', vi: 'Rửa bát bữa trưa' }, xp: 28, gold: 28, category: 'cleaning', group: 'main', enabled: true },
   { id: 'dishesDinner', nameKey: 'task.dishesDinner', names: { en: 'Dinner Dishwashing', vi: 'Rửa bát bữa tối' }, xp: 28, gold: 28, category: 'cleaning', group: 'main', enabled: true },
   { id: 'dustFurniture', nameKey: 'task.dustFurniture', names: { en: 'Dust Furniture', vi: 'Lau bụi bàn ghế & kệ' }, xp: 20, gold: 20, category: 'cleaning', group: 'main', enabled: true },
-  { id: 'cookLunch', nameKey: 'task.cookLunch', names: { en: 'Cook Lunch', vi: 'Nấu bữa trưa' }, xp: 40, gold: 40, category: 'cooking', group: 'main', enabled: true },
-  { id: 'cooking', nameKey: 'task.cooking', names: { en: 'Cook Dinner', vi: 'Nấu bữa tối' }, xp: 40, gold: 40, category: 'cooking', group: 'main', enabled: true },
-  { id: 'cookPetFood', nameKey: 'task.cookPetFood', names: { en: "Cook Pet's Food", vi: 'Nấu đồ ăn cho thú cưng' }, xp: 40, gold: 40, category: 'cooking', group: 'main', enabled: true },
-  // Heavy tasks: 41+ XP
-  { id: 'vacuum', nameKey: 'task.vacuum', names: { en: 'Vacuum House', vi: 'Hút bụi nhà' }, xp: 42, gold: 42, category: 'cleaning', group: 'heavy', enabled: true },
-  { id: 'grocery', nameKey: 'task.grocery', names: { en: 'Supermarket Shopping', vi: 'Đi siêu thị' }, xp: 45, gold: 45, category: 'shopping', group: 'heavy', enabled: true },
-  { id: 'mop', nameKey: 'task.mop', names: { en: 'Mop House', vi: 'Lau nhà' }, xp: 42, gold: 42, category: 'cleaning', group: 'heavy', enabled: true },
-  { id: 'bathroom', nameKey: 'task.bathroom', names: { en: 'Clean Bathroom', vi: 'Cọ rửa nhà vệ sinh' }, xp: 55, gold: 60, category: 'cleaning', group: 'heavy', enabled: true },
+  { id: 'cookLunch', nameKey: 'task.cookLunch', names: { en: 'Cook Lunch', vi: 'Nấu bữa trưa' }, xp: 35, gold: 35, category: 'cooking', group: 'main', enabled: true },
+  { id: 'cooking', nameKey: 'task.cooking', names: { en: 'Cook Dinner', vi: 'Nấu bữa tối' }, xp: 35, gold: 35, category: 'cooking', group: 'main', enabled: true },
+  { id: 'cookPetFood', nameKey: 'task.cookPetFood', names: { en: "Cook Pet's Food", vi: 'Nấu đồ ăn cho thú cưng' }, xp: 35, gold: 35, category: 'cooking', group: 'main', enabled: true },
+  // Heavy tasks: 36+ XP (41+ before v1.11)
+  { id: 'vacuum', nameKey: 'task.vacuum', names: { en: 'Vacuum House', vi: 'Hút bụi nhà' }, xp: 37, gold: 37, category: 'cleaning', group: 'heavy', enabled: true },
+  { id: 'grocery', nameKey: 'task.grocery', names: { en: 'Supermarket Shopping', vi: 'Đi siêu thị' }, xp: 40, gold: 40, category: 'shopping', group: 'heavy', enabled: true },
+  { id: 'mop', nameKey: 'task.mop', names: { en: 'Mop House', vi: 'Lau nhà' }, xp: 37, gold: 37, category: 'cleaning', group: 'heavy', enabled: true },
+  { id: 'bathroom', nameKey: 'task.bathroom', names: { en: 'Clean Bathroom', vi: 'Cọ rửa nhà vệ sinh' }, xp: 50, gold: 55, category: 'cleaning', group: 'heavy', enabled: true },
 ];
 
-/** Effort group from a quest's XP: Quick up to 10, Moderate 11-40, Heavy 41+ (used for defaults and new quests). */
+/**
+ * Effort group from a quest's XP: Quick up to 10, Moderate 11-35, Heavy 36+ (used for defaults and new quests). v1.11
+ * lowered the Heavy line from 41 with the Heavy quests' 5 XP, so none of them falls into Moderate.
+ */
+export const HEAVY_MIN_XP = 36;
 export function groupForXp(xp: number): TaskGroup {
-  return xp <= 10 ? 'quick' : xp <= 40 ? 'main' : 'heavy';
+  return xp <= 10 ? 'quick' : xp < HEAVY_MIN_XP ? 'main' : 'heavy';
 }
 
 type Rebalance = Record<string, { from: [number, number, TaskGroup]; to: [number, number, TaskGroup] }>;
@@ -152,13 +156,24 @@ const V19_REBALANCE: Rebalance = {
   bathroom: { from: [55, 65, 'heavy'], to: [55, 60, 'heavy'] },
 };
 
+/** v1.11 rebalance: Heavy and Cooking quests 5 XP and 5 gold less. */
+const V111_REBALANCE: Rebalance = {
+  cookLunch: { from: [40, 40, 'main'], to: [35, 35, 'main'] },
+  cooking: { from: [40, 40, 'main'], to: [35, 35, 'main'] },
+  cookPetFood: { from: [40, 40, 'main'], to: [35, 35, 'main'] },
+  vacuum: { from: [42, 42, 'heavy'], to: [37, 37, 'heavy'] },
+  grocery: { from: [45, 45, 'heavy'], to: [40, 40, 'heavy'] },
+  mop: { from: [42, 42, 'heavy'], to: [37, 37, 'heavy'] },
+  bathroom: { from: [55, 60, 'heavy'], to: [50, 55, 'heavy'] },
+};
+
 /**
  * Built-in quests still on the values of an earlier version are moved to the current defaults, one rebalance at
- * a time (v0.2 -> v1.0 -> v1.5 -> v1.8 -> v1.9). Quests a moderator has edited are left alone.
+ * a time (v0.2 -> v1.0 -> v1.5 -> v1.8 -> v1.9 -> v1.11). Quests a moderator has edited are left alone.
  */
 export function rebalanceTask<T extends Pick<Task, 'id' | 'xp' | 'gold' | 'group'>>(task: T): T {
   let current = task;
-  for (const step of [V1_REBALANCE, V15_REBALANCE, V18_REBALANCE, V19_REBALANCE]) {
+  for (const step of [V1_REBALANCE, V15_REBALANCE, V18_REBALANCE, V19_REBALANCE, V111_REBALANCE]) {
     const change = step[current.id];
     if (!change) continue;
     const [xp, gold, group] = change.from;
@@ -211,8 +226,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.speedCleaner.desc',
     icon: 'sparkles',
     maxLevel: 4,
-    // v1.11: 10/20/30/40% (was 8/16/24/32%).
-    effect: { kind: 'category', categories: ['cleaning'], xp: levels(0.1, 0.2, 0.3, 0.4), gold: levels(0.1, 0.2, 0.3, 0.4) },
+    // v1.11: gold 10/20/30/40% (was 8/16/24/32%); XP 8/16/24/32% as before.
+    effect: { kind: 'category', categories: ['cleaning'], xp: levels(0.08, 0.16, 0.24, 0.32), gold: levels(0.1, 0.2, 0.3, 0.4) },
   },
   {
     id: 'master-chef',
@@ -229,8 +244,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.goldDoubler.desc',
     icon: 'coins',
     maxLevel: 4,
-    // v1.11: 7/12/17/22% (was 7/14/21/28%).
-    effect: { kind: 'all', gold: levels(0.07, 0.12, 0.17, 0.22) },
+    // v1.11: 6/12/18/24% (was 7/14/21/28%).
+    effect: { kind: 'all', gold: levels(0.06, 0.12, 0.18, 0.24) },
   },
   {
     id: 'quick-hands',
@@ -238,7 +253,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.quickHands.desc',
     icon: 'zap',
     maxLevel: 4,
-    effect: { kind: 'group', group: 'quick', xp: levels(0.15, 0.25, 0.35, 0.45), gold: levels(0.15, 0.25, 0.35, 0.45) },
+    // v1.11: 12/24/36/48% XP and gold (was 15/25/35/45%).
+    effect: { kind: 'group', group: 'quick', xp: levels(0.12, 0.24, 0.36, 0.48), gold: levels(0.12, 0.24, 0.36, 0.48) },
   },
   {
     id: 'team-player',
@@ -255,8 +271,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.ironWill.desc',
     icon: 'shirt',
     maxLevel: 4,
-    // v1.11: gold 25/50/75/100%, XP 30/60/90/120% (both were 25/45/65/85%).
-    effect: { kind: 'category', categories: ['laundry'], xp: levels(0.3, 0.6, 0.9, 1.2), gold: levels(0.25, 0.5, 0.75, 1) },
+    // v1.11: 30/55/80/105% XP and gold (was 25/45/65/85%).
+    effect: { kind: 'category', categories: ['laundry'], xp: levels(0.3, 0.55, 0.8, 1.05), gold: levels(0.3, 0.55, 0.8, 1.05) },
   },
   {
     // Errand Runner (was Shop Savvy, which covered shopping only); the id is kept so learned levels carry over.
@@ -265,7 +281,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.shopSavvy.desc',
     icon: 'cart',
     maxLevel: 4,
-    effect: { kind: 'category', categories: ['shopping', 'general'], xp: levels(0.25, 0.4, 0.55, 0.7), gold: levels(0.25, 0.4, 0.55, 0.7) },
+    // v1.11: 20/40/60/80% (was 25/40/55/70%).
+    effect: { kind: 'category', categories: ['shopping', 'general'], xp: levels(0.2, 0.4, 0.6, 0.8), gold: levels(0.2, 0.4, 0.6, 0.8) },
   },
   {
     id: 'zen-housekeeper',
@@ -273,9 +290,9 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.zenHousekeeper.desc',
     icon: 'lightbulb',
     maxLevel: 4,
-    // XP grows with the character: 10/20/30/40% (v1.11; was 16/24/32/40%) plus 0.5/1/1.5/2% (by skill level) per
+    // XP grows with the character: 7/12/17/22% (v1.11; was 16/24/32/40%) plus 0.5/1/1.5/2% (by skill level) per
     // character level.
-    effect: { kind: 'all', xp: levels(0.1, 0.2, 0.3, 0.4), xpPerCharacterLevel: levels(0.005, 0.01, 0.015, 0.02) },
+    effect: { kind: 'all', xp: levels(0.07, 0.12, 0.17, 0.22), xpPerCharacterLevel: levels(0.005, 0.01, 0.015, 0.02) },
   },
   {
     id: 'raid-master',
@@ -283,7 +300,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.raidMaster.desc',
     icon: 'shield',
     maxLevel: 4,
-    effect: { kind: 'group', group: 'heavy', xp: levels(0.15, 0.3, 0.45, 0.6), gold: levels(0.2, 0.4, 0.6, 0.8) },
+    // v1.11: 25/45/65/85% XP and gold (was XP 15/30/45/60%, gold 20/40/60/80%).
+    effect: { kind: 'group', group: 'heavy', xp: levels(0.25, 0.45, 0.65, 0.85), gold: levels(0.25, 0.45, 0.65, 0.85) },
   },
   {
     id: 'steady-worker',
@@ -291,7 +309,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.steadyWorker.desc',
     icon: 'clock',
     maxLevel: 4,
-    effect: { kind: 'group', group: 'main', xp: levels(0.09, 0.18, 0.27, 0.36), gold: levels(0.09, 0.18, 0.27, 0.36) },
+    // v1.11: 8/16/24/32% (was 9/18/27/36%).
+    effect: { kind: 'group', group: 'main', xp: levels(0.08, 0.16, 0.24, 0.32), gold: levels(0.08, 0.16, 0.24, 0.32) },
   },
   {
     id: 'fortunes-favor',
@@ -308,19 +327,19 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.goldInterest.desc',
     icon: 'trending',
     maxLevel: 4,
-    // v1.11: 1/1.5/2/2.5% a day (was 1/2/3/4%), at most 9/18/27/36 gold (was 12/20/28/36).
-    effect: { kind: 'daily_interest', values: levels(0.01, 0.015, 0.02, 0.025), caps: levels(9, 18, 27, 36) },
+    // v1.11: 0.5/1/1.5/2% a day (was 1/2/3/4%), at most 8/16/24/32 gold (was 12/20/28/36).
+    effect: { kind: 'daily_interest', values: levels(0.005, 0.01, 0.015, 0.02), caps: levels(8, 16, 24, 32) },
   },
   {
     // Tag Team (was Synergistic Streak). Done alone, the quest also pays the spouse's streak bonus gold and keeps their
-    // streak going, one day shorter (see `computeRewardBreakdown`, `streakEndingOn`). No XP bonus.
+    // streak going, one day shorter (see `computeRewardBreakdown`, `streakEndingOn`).
     id: 'synergistic-streak',
     nameKey: 'skill.synergy.name',
     descriptionKey: 'skill.synergy.desc',
     icon: 'link',
     maxLevel: 4,
-    // v1.11: 5 gold plus 50/70/90/110% (was 25/50/75/100%); done alone it still pays the partner's streak gold.
-    effect: { kind: 'spouse_streak', gold: levels(0.5, 0.7, 0.9, 1.1), flatGold: levels(5, 5, 5, 5) },
+    // v1.11: 40/70/100/130% XP and gold (was 25/50/75/100% gold, no XP); done alone it still pays the partner's streak gold.
+    effect: { kind: 'spouse_streak', xp: levels(0.4, 0.7, 1, 1.3), gold: levels(0.4, 0.7, 1, 1.3) },
   },
   {
     id: 'hall-of-fame',
@@ -338,8 +357,8 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.seesaw.desc',
     icon: 'seesaw',
     maxLevel: 4,
-    // v1.11: gold while behind 10/20/30/40% (was 6/12/18/24%); XP while leading unchanged.
-    effect: { kind: 'gold_position', gold: levels(0.1, 0.2, 0.3, 0.4), xp: levels(0.1, 0.2, 0.3, 0.4) },
+    // v1.11: gold while behind 10/20/30/40% (was 6/12/18/24%); XP while leading 8/16/24/32% (was 10/20/30/40%).
+    effect: { kind: 'gold_position', gold: levels(0.1, 0.2, 0.3, 0.4), xp: levels(0.08, 0.16, 0.24, 0.32) },
   },
   {
     // v1.11: every quest done Monday to Friday (the quest's date, so a late entry counts for its own day).
@@ -357,13 +376,13 @@ export const SKILL_POOL: SkillDefinition[] = [
     descriptionKey: 'skill.weekendHero.desc',
     icon: 'weekend',
     maxLevel: 4,
-    effect: { kind: 'day_of_week', days: [6, 0], xp: levels(0.12, 0.24, 0.36, 0.48), gold: levels(0.12, 0.24, 0.36, 0.48) },
+    effect: { kind: 'day_of_week', days: [6, 0], xp: levels(0.1, 0.2, 0.3, 0.4), gold: levels(0.1, 0.2, 0.3, 0.4) },
   },
 ];
 
 /** Hall of Fame pays at every this-many MVP days in a chronicle. */
-/** Hall of Fame pays on every this-many-th MVP day of a chronicle (v1.11: every 2nd, was every 3rd). */
-export const HALL_OF_FAME_EVERY = 2;
+/** Hall of Fame pays on every this-many-th MVP day of a chronicle. */
+export const HALL_OF_FAME_EVERY = 3;
 
 /** A character's level in a skill (0 = not learned). */
 export function skillLevel(character: Pick<Character, 'skills'>, skillId: string): number {

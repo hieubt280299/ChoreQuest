@@ -101,8 +101,6 @@ export interface SkillEffect {
   xp?: number[];
   /** Bonus gold at levels 1-4 as fractions. */
   gold?: number[];
-  /** Gold added on top of the `gold` bonus at levels 1-4, whenever the skill applies (Tag Team: 5 at every level). */
-  flatGold?: number[];
   /** Other per-level values: ticket counts or interest rates. */
   values?: number[];
   /** Most gold a day at levels 1-4 (Gold Interest). */

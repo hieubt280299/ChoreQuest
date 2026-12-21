@@ -1,4 +1,4 @@
-import { Hourglass, Shield, Sword, Trophy } from 'pixelarticons/react';
+import { DoorClosed, Hourglass, Shield, Sword, Trophy } from 'pixelarticons/react';
 import { useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -55,6 +55,37 @@ export function DemoBoss() {
       >
         <Icon as={Sword} size={24} />
         {t('settings.demoBoss')}
+      </Button>
+      {error && (
+        <p className="text-base font-bold text-brick-600" role="alert">
+          {t(error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Demo only: this week's boss escapes, shown as last week's boss not beaten by Sunday, so this week is the quiet week
+ * after an escape (v1.11).
+ */
+export function DemoEscape() {
+  const { t } = useLanguage();
+  const { escapeDemoBoss } = useGame();
+  const [error, setError] = useState<TranslationKey | null>(null);
+  return (
+    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
+      <p className="text-sm text-wood-600">{t('settings.demoEscapeHint')}</p>
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => {
+          const result = escapeDemoBoss();
+          setError(result.ok ? null : result.error);
+        }}
+      >
+        <Icon as={DoorClosed} size={24} />
+        {t('settings.demoEscape')}
       </Button>
       {error && (
         <p className="text-base font-bold text-brick-600" role="alert">

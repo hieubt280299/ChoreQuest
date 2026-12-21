@@ -95,13 +95,13 @@ const withSkill = (state, id, skillId, level, extra = {}) => ({
 });
 
 check('interest adds rate x current gold each new day (compounding) and logs it for the day log', () => {
-  let s = withSkill({ ...base(), chronicle: { ...base().chronicle, endDate: day(20) } }, 'wife', 'gold-interest', 2, {
+  let s = withSkill({ ...base(), chronicle: { ...base().chronicle, endDate: day(20) } }, 'wife', 'gold-interest', 4, {
     gold: 100,
     interestOn: day(-3),
   });
   s = active(s, 'wife', -3, -2, -1); // interest pays the day after a day with a quest (v1.9)
   const next = m.applyDailyInterest(s, today);
-  // Level 2 = 2% a day on current gold (v1.9): 100 -> 102 -> 104 (2.04) -> 106 (2.08)
+  // Level 4 = 2% a day on current gold (v1.11): 100 -> 102 -> 104 (2.04) -> 106 (2.08)
   assert.equal(next.characters.wife.gold, 106, 'interest is ordinary gold (counts for the payout)');
   assert.equal(next.characters.wife.interestOn, today);
   assert.equal('interestGold' in next.characters.wife, false);
@@ -128,10 +128,10 @@ check("a chronicle's first day never pays interest", () => {
   assert.equal(next.events.length, 0);
 });
 
-check('rounding: 1% of 60 gold is 1 a day; 1% of 40 is 0 (no event)', () => {
-  const a = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 1, { gold: 60, interestOn: day(-1) }), 'husband', -1), today);
+check('rounding: 1% (level 2) of 60 gold is 1 a day; 1% of 40 is 0 (no event)', () => {
+  const a = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 2, { gold: 60, interestOn: day(-1) }), 'husband', -1), today);
   assert.equal(a.characters.husband.gold, 61);
-  const b = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 1, { gold: 40, interestOn: day(-1) }), 'husband', -1), today);
+  const b = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 2, { gold: 40, interestOn: day(-1) }), 'husband', -1), today);
   assert.equal(b.characters.husband.gold, 40);
   assert.equal(b.events.length, 0);
 });

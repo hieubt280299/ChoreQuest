@@ -154,7 +154,6 @@ export function applySkillBonuses(
 ): { xp: number; gold: number } {
   let xpMult = 1;
   let goldMult = 1;
-  let flatGold = 0;
 
   for (const owned of character.skills) {
     const def = skillPool.find((skill) => skill.id === owned.skillId);
@@ -191,10 +190,9 @@ export function applySkillBonuses(
     const perCharacterLevel = effect.xpPerCharacterLevel?.[owned.level - 1] ?? 0;
     xpMult += (effect.xp?.[owned.level - 1] ?? 0) + perCharacterLevel * getLevelFromXp(character.xp);
     goldMult += effect.gold?.[owned.level - 1] ?? 0;
-    flatGold += effect.flatGold?.[owned.level - 1] ?? 0;
   }
 
-  return { xp: baseXp * xpMult, gold: baseGold * goldMult + flatGold };
+  return { xp: baseXp * xpMult, gold: baseGold * goldMult };
 }
 
 export function daysInMonth(year: number, monthIndex: number): number {

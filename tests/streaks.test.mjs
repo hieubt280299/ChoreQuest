@@ -57,15 +57,16 @@ test('"both" keeps both streaks alive; excluded log is ignored (re-assign)', () 
 
 test('breakdown: streak gold is not split for "both"; skills apply to the share', () => {
   const s = m.createInitialState('2026-10-01');
-  s.characters.husband.skills = [{ skillId: 'raid-master', level: 1 }]; // +20% gold, +10% XP on heavy
+  s.characters.husband.skills = [{ skillId: 'raid-master', level: 1 }]; // Heavy Lifter: its level-1 gold on heavy quests
+  const lifter = SKILL_POOL.find((d) => d.id === 'raid-master').effect.gold[0];
   const task = s.tasks.find((t) => t.id === 'mop'); // heavy
   const b = m.computeRewardBreakdown(task, 'both', s.characters, SKILL_POOL, { husband: 5, wife: 3 });
   const share = task.gold / 2;
   assert.equal(b.husband.baseGold, share);
-  assert.ok(Math.abs(b.husband.skillGold - share * 0.2) < 1e-9);
+  assert.ok(Math.abs(b.husband.skillGold - share * lifter) < 1e-9);
   assert.equal(b.husband.streakGold, m.streakBonusGold(5), 'day 5, full amount');
   assert.equal(b.wife.streakGold, m.streakBonusGold(3));
-  assert.ok(Math.abs(b.husband.gold - (share * 1.2 + m.streakBonusGold(5))) < 1e-9);
+  assert.ok(Math.abs(b.husband.gold - (share * (1 + lifter) + m.streakBonusGold(5))) < 1e-9);
   assert.equal(b.wife.xp, task.xp / 2);
   const solo = m.computeRewardBreakdown(task, 'wife', s.characters, SKILL_POOL, { wife: 10 });
   assert.equal(solo.husband, null);

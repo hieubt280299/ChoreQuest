@@ -96,7 +96,7 @@ check("Fortune's Favor: no tickets at a new Chronicle (v1.9: level-ups only)", (
   }
 });
 
-check('Hall of Fame: 1 / 2 / 3 / 4 Golden Tickets at every 2nd MVP day (v1.11)', () => {
+check('Hall of Fame: 1 / 2 / 3 / 4 Golden Tickets at every 3rd MVP day', () => {
   const log = (date, gold) => ({ id: date, taskId: 'trash', date, completedBy: 'wife', xpAwarded: { husband: 0, wife: 0 }, goldAwarded: { husband: 0, wife: gold }, timestamp: 1 });
   for (const level of [1, 2, 3, 4]) {
     let s = m.createInitialState(day(-10));
@@ -105,7 +105,7 @@ check('Hall of Fame: 1 / 2 / 3 / 4 Golden Tickets at every 2nd MVP day (v1.11)',
     s = { ...s, logs: [-5, -4, -3, -2, -1].map((d) => log(day(d), 10)) };
     const next = m.advanceDays(s, today);
     assert.equal(next.characters.wife.mvpDays, 5);
-    assert.equal(next.characters.wife.goldenTickets, 2 * level, 'the 2nd and 4th MVP days paid; the 6th is still to come');
+    assert.equal(next.characters.wife.goldenTickets, level, 'the 3rd MVP day paid; the 6th is still to come');
     assert.equal(next.characters.wife.tickets, 0);
   }
 });
