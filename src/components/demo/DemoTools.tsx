@@ -1,4 +1,4 @@
-import { DoorClosed, Hourglass, Lock, Shield, Sword, Trophy, Unlock } from 'pixelarticons/react';
+import { Hourglass, Lock, Shield, Trophy, Unlock } from 'pixelarticons/react';
 import { useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -8,9 +8,12 @@ import { themeAvailable } from '../../utils/trials';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 
-// The demo's tools (demo mode only), on the Demo mode tab: end the Chronicle with a sample month, try a break, beat
-// this week's boss, get a Streak Shield, unlock
-// the whole Wardrobe. Try a boss is in DemoTryBoss.
+// The demo's tools (demo mode only), on the Demo mode tab: end the Chronicle with a sample month, try a break, get
+// a Streak Shield, unlock the whole Wardrobe. Everything about the boss is in DemoTryBoss.
+
+/** A tool on one line: what it does, then its button at its own width (stacked on phones), as in the boss card. */
+const ROW = 'flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4';
+const ACTION = 'min-h-11 shrink-0 !px-3 !text-base';
 
 /** Demo only: end the chronicle with a month of sample quests, to see its results right away. */
 export function FinishDemoChronicle() {
@@ -18,78 +21,21 @@ export function FinishDemoChronicle() {
   const { finishDemoChronicle } = useGame();
   const [error, setError] = useState<TranslationKey | null>(null);
   return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t('settings.demoFinishHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = finishDemoChronicle();
-          setError(result.ok ? null : result.error);
-        }}
-      >
-        <Icon as={Trophy} size={24} />
-        {t('settings.demoFinish')}
-      </Button>
-      {error && (
-        <p className="text-base font-bold text-brick-600" role="alert">
-          {t(error)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Demo only: beat this week's boss with sample quests, to try the victory screen and the reward cards (v1.11). */
-export function DemoBoss() {
-  const { t } = useLanguage();
-  const { beatDemoBoss } = useGame();
-  const [error, setError] = useState<TranslationKey | null>(null);
-  return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t('settings.demoBossHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = beatDemoBoss();
-          setError(result.ok ? null : result.error);
-        }}
-      >
-        <Icon as={Sword} size={24} />
-        {t('settings.demoBoss')}
-      </Button>
-      {error && (
-        <p className="text-base font-bold text-brick-600" role="alert">
-          {t(error)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * Demo only: this week's boss escapes, shown as last week's boss not beaten by Sunday, so this week is the quiet week
- * after an escape (v1.11).
- */
-export function DemoEscape() {
-  const { t } = useLanguage();
-  const { escapeDemoBoss } = useGame();
-  const [error, setError] = useState<TranslationKey | null>(null);
-  return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t('settings.demoEscapeHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = escapeDemoBoss();
-          setError(result.ok ? null : result.error);
-        }}
-      >
-        <Icon as={DoorClosed} size={24} />
-        {t('settings.demoEscape')}
-      </Button>
+    <div className="mt-4 space-y-2 border-t-2 border-ink/10 pt-4">
+      <div className={ROW}>
+        <p className="min-w-0 text-sm text-wood-600 sm:flex-1">{t('settings.demoFinishHint')}</p>
+        <Button
+          variant="secondary"
+          className={ACTION}
+          onClick={() => {
+            const result = finishDemoChronicle();
+            setError(result.ok ? null : result.error);
+          }}
+        >
+          <Icon as={Trophy} size={24} />
+          {t('settings.demoFinish')}
+        </Button>
+      </div>
       {error && (
         <p className="text-base font-bold text-brick-600" role="alert">
           {t(error)}
@@ -109,20 +55,22 @@ export function DemoShield() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [given, setGiven] = useState(false);
   return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t('settings.demoShieldHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = getDemoShield();
-          setError(result.ok ? null : result.error);
-          setGiven(result.ok);
-        }}
-      >
-        <Icon as={Shield} size={24} />
-        {t('settings.demoShield')}
-      </Button>
+    <div className="mt-4 space-y-2 border-t-2 border-ink/10 pt-4">
+      <div className={ROW}>
+        <p className="min-w-0 text-sm text-wood-600 sm:flex-1">{t('settings.demoShieldHint')}</p>
+        <Button
+          variant="secondary"
+          className={ACTION}
+          onClick={() => {
+            const result = getDemoShield();
+            setError(result.ok ? null : result.error);
+            setGiven(result.ok);
+          }}
+        >
+          <Icon as={Shield} size={24} />
+          {t('settings.demoShield')}
+        </Button>
+      </div>
       {given && !error && (
         <p className="text-base font-bold text-moss-700" role="status">
           {t('settings.demoShieldDone', { count: shieldsOwned(activeCharacter) })}
@@ -148,20 +96,22 @@ export function DemoWardrobe() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const { demoUnlock, ...cosmetics } = state.cosmetics;
   return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t(demoUnlock ? 'settings.demoLockHint' : 'settings.demoUnlockHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = setDemoUnlock(!demoUnlock, theme);
-          setError(result.ok ? null : result.error);
-          if (result.ok && demoUnlock && !themeAvailable(cosmetics, theme, today)) setTheme(demoUnlock.theme);
-        }}
-      >
-        <Icon as={demoUnlock ? Lock : Unlock} size={24} />
-        {t(demoUnlock ? 'settings.demoLock' : 'settings.demoUnlock')}
-      </Button>
+    <div className="mt-4 space-y-2 border-t-2 border-ink/10 pt-4">
+      <div className={ROW}>
+        <p className="min-w-0 text-sm text-wood-600 sm:flex-1">{t(demoUnlock ? 'settings.demoLockHint' : 'settings.demoUnlockHint')}</p>
+        <Button
+          variant="secondary"
+          className={ACTION}
+          onClick={() => {
+            const result = setDemoUnlock(!demoUnlock, theme);
+            setError(result.ok ? null : result.error);
+            if (result.ok && demoUnlock && !themeAvailable(cosmetics, theme, today)) setTheme(demoUnlock.theme);
+          }}
+        >
+          <Icon as={demoUnlock ? Lock : Unlock} size={24} />
+          {t(demoUnlock ? 'settings.demoLock' : 'settings.demoUnlock')}
+        </Button>
+      </div>
       {error && (
         <p className="text-base font-bold text-brick-600" role="alert">
           {t(error)}
@@ -180,19 +130,21 @@ export function DemoBreak() {
   const { onBreak, startDemoBreak, endDemoBreak } = useGame();
   const [error, setError] = useState<TranslationKey | null>(null);
   return (
-    <div className="mt-5 space-y-2 border-t-2 border-ink/10 pt-4">
-      <p className="text-sm text-wood-600">{t(onBreak ? 'settings.demoEndBreakHint' : 'settings.demoBreakHint')}</p>
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const result = onBreak ? endDemoBreak() : startDemoBreak();
-          setError(result.ok ? null : result.error);
-        }}
-      >
-        <Icon as={Hourglass} size={24} />
-        {t(onBreak ? 'settings.demoEndBreak' : 'settings.demoBreak')}
-      </Button>
+    <div className="mt-4 space-y-2 border-t-2 border-ink/10 pt-4">
+      <div className={ROW}>
+        <p className="min-w-0 text-sm text-wood-600 sm:flex-1">{t(onBreak ? 'settings.demoEndBreakHint' : 'settings.demoBreakHint')}</p>
+        <Button
+          variant="secondary"
+          className={ACTION}
+          onClick={() => {
+            const result = onBreak ? endDemoBreak() : startDemoBreak();
+            setError(result.ok ? null : result.error);
+          }}
+        >
+          <Icon as={Hourglass} size={24} />
+          {t(onBreak ? 'settings.demoEndBreak' : 'settings.demoBreak')}
+        </Button>
+      </div>
       {error && (
         <p className="text-base font-bold text-brick-600" role="alert">
           {t(error)}

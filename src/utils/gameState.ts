@@ -38,6 +38,7 @@ import type {
   BossId,
   CardFlip,
   RaidResult,
+  DemoStrength,
   RaidWeek,
   StreakFreeze,
   StreakShieldUse,
@@ -62,7 +63,7 @@ import { buildStreakIndex, involves, streakWouldBreak } from './streaks';
 import { breakFreezes, pickedNextStart } from './chronicleBreak';
 import { settleRaids } from './bossRaid';
 import { cardEvents } from './bossCards';
-import { BOSS_CARD_COUNT, BOSS_ORDER, MAX_BOSS_LEVEL, RAID_WEEKS_KEPT } from '../constants/bosses';
+import { BOSS_CARD_COUNT, BOSS_ORDER, FROST_MAX, GUARDS_MAX, MAX_BOSS_LEVEL, RAID_WEEKS_KEPT, TOTEMS } from '../constants/bosses';
 import { applyCosmeticTrials, avatarAvailable } from './trials';
 import { CHARACTER_IDS } from '../constants/characters';
 
@@ -159,8 +160,30 @@ function parsePlayerCounts(raw: unknown): Record<CharacterId, number> {
 
 const isBossId = (value: unknown): value is BossId => typeof value === 'string' && BOSS_ORDER.includes(value as BossId);
 
-/** Boss weeks (v1.11), newest first, dropping malformed entries and fields. */
-function parseRaids(raw: unknown): RaidWeek[] {
+/** Boss strengths set by hand in the demo (v1.11), keeping only well-formed ones. */
+function parseDemoStrengths(raw: unknown): DemoStrength[] {
+  if (!Array.isArray(raw)) return [];
+  const upTo = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+  return raw.flatMap((item): DemoStrength[] => {
+    const set = item as Partial<DemoStrength> | null;
+    if (!set || typeof set.at !== 'number' || !isDateKey(set.date)) return [];
+    return [
+      {
+        at: set.at,
+        date: set.date,
+        ...(set.night === true ? { night: true as const } : {}),
+        ...(upTo(set.frost, FROST_MAX) ? { frost: set.frost } : {}),
+        ...(isCharacterId(set.faces) ? { faces: set.faces } : {}),
+        ...(['heal', 'shield', 'sulan', 'bulan'].includes(set.twins as string) ? { twins: set.twins } : {}),
+        ...(Array.isArray(set.totems) ? { totems: [...new Set(set.totems)].filter((totem) => TOTEMS.includes(totem)) } : {}),
+        ...(upTo(set.guards, GUARDS_MAX) ? { guards: set.guards } : {}),
+      },
+    ];
+  });
+}
+
+/** Boss weeks (v1.11), newest first, dropping malformed entries and fields. `demo` strengths are kept only for the demo. */
+function parseRaids(raw: unknown, demo: boolean): RaidWeek[] {
   if (!Array.isArray(raw)) return [];
   const raids = raw.flatMap((item): RaidWeek[] => {
     const raid = item as Partial<RaidWeek> | null;
@@ -206,6 +229,7 @@ function parseRaids(raw: unknown): RaidWeek[] {
             }
           : {}),
         ...(outcome === 'won' && flips.length > 0 ? { flips } : {}),
+        ...(demo && Array.isArray(raid.demo) ? { demo: parseDemoStrengths(raid.demo) } : {}),
       },
     ];
   });
@@ -481,7 +505,7 @@ export function parseGameState(raw: unknown, today = localDateKey(), advance = t
     ...(data.chooseNextStart === true ? { chooseNextStart: true } : data.chooseNextStart === false ? { chooseNextStart: false } : {}),
     ...(parseNextStart(data.nextChronicleStart) ? { nextChronicleStart: parseNextStart(data.nextChronicleStart) } : {}),
     ...(parseHeroPairs(data.heroPairs) ? { heroPairs: parseHeroPairs(data.heroPairs) } : {}),
-    raids: parseRaids(data.raids),
+    raids: parseRaids(data.raids, demo),
     streakShields: parsePlayerCounts(data.streakShields),
     shieldsUsed: parseShieldsUsed(data.shieldsUsed),
     wheelMisses: parsePlayerCounts(data.wheelMisses),

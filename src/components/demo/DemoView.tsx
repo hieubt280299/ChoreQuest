@@ -7,7 +7,7 @@ import { Card } from '../ui/Card';
 import { Icon } from '../ui/Icon';
 import { PageHeader } from '../ui/PageHeader';
 import { ChristmasMusicPreview } from './ChristmasMusicPreview';
-import { DemoBoss, DemoBreak, DemoEscape, DemoShield, DemoWardrobe, FinishDemoChronicle } from './DemoTools';
+import { DemoBreak, DemoShield, DemoWardrobe, FinishDemoChronicle } from './DemoTools';
 import { DemoTryBoss } from './DemoTryBoss';
 
 /** One group of demo tools; the first tool in it loses its top divider (it sits right under the title). */
@@ -25,10 +25,11 @@ function ToolCard({ icon, title, children }: { icon: typeof Hourglass; title: st
 
 /**
  * The Demo mode tab (demo mode only): every demo tool in one place, grouped. The Chronicle (finish it with a sample month,
- * try a break), the Boss Raid (try any boss and level, show the fight on any day, beat it), the Streak Shield (get one),
+ * try a break), the Boss Raid (try any boss and level, set its strength, skip a night, beat it or let it escape), the Streak Shield (get one),
  * the Wardrobe (unlock everything, and back), and music (preview the Christmas songs). Exiting the demo is here too.
+ * `onWatchBoss`: opens the Boss screen, to watch the night skipped to.
  */
-export function DemoView() {
+export function DemoView({ onWatchBoss }: { onWatchBoss: () => void }) {
   const { t } = useLanguage();
   const { user, exitDemo } = useAuth();
   return (
@@ -39,9 +40,7 @@ export function DemoView() {
         <DemoBreak />
       </ToolCard>
       <ToolCard icon={Skull} title={t('demo.boss')}>
-        <DemoTryBoss />
-        <DemoBoss />
-        <DemoEscape />
+        <DemoTryBoss onWatch={onWatchBoss} />
       </ToolCard>
       <ToolCard icon={Shield} title={t('demo.shield')}>
         <DemoShield />
@@ -53,7 +52,7 @@ export function DemoView() {
         <ChristmasMusicPreview />
       </ToolCard>
       {!user && (
-        <Button variant="secondary" className="w-full" onClick={exitDemo}>
+        <Button variant="secondary" className="w-full sm:w-auto" onClick={exitDemo}>
           <Icon as={Logout} size={24} />
           {t('auth.exitDemo')}
         </Button>

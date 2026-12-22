@@ -1,7 +1,7 @@
 // Demo only: "Finish this Chronicle" fills the last month with sample quests for both players and ends the chronicle,
 // so the results (pop-up, gold race, awards, crown, wins and rewards) can be tried without waiting a month.
 
-import type { BossId, BossLevel, CharacterId, Completer, GameState, RaidWeek, Task, TaskLog, ThemeId } from '../types';
+import type { BossId, BossLevel, CharacterId, Completer, DemoStrength, GameState, RaidWeek, Task, TaskLog, ThemeId } from '../types';
 import { addDays, computeRewardBreakdown, defaultChronicle, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
 import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
@@ -208,6 +208,41 @@ export function tryDemoBoss(state: GameState, today: string, boss: BossId, level
 }
 
 /**
+ * Demo only: sets this week's boss's strength by hand (frost layers, the shield's side, the twins' day, totems, guards) from
+ * `now` on; the fight then goes on by the usual rules. A setting no quest followed is replaced, so trying several leaves no
+ * trace (one a skipped night followed is kept: the night built on it). Refused with no boss this week, or once its fight is over.
+ */
+export function setDemoStrength(state: GameState, today: string, now: number, strength: Omit<DemoStrength, 'at' | 'date'>): GameState | TranslationKey {
+  const week = weekStart(today);
+  const raid = (state.raids ?? []).find((item) => item.week === week && item.boss);
+  if (!raid || onBreak(state, today)) return 'raid.error.noBoss';
+  if (raid.result) return 'raid.error.over';
+  const followed = (raid.demo ?? []).filter(
+    (set, index, all) =>
+      set.night ||
+      set.date !== today ||
+      all.slice(index + 1).some((later) => later.night) ||
+      state.logs.some((log) => log.date === today && !log.late && log.timestamp >= set.at),
+  );
+  const demo: DemoStrength[] = [...followed, { ...strength, at: now, date: today }];
+  return { ...state, raids: state.raids.map((item) => (item === raid ? { ...raid, demo } : item)) };
+}
+
+/**
+ * Demo only ("Skip to next night"): this week's boss goes through a night right now, by the usual rules (heals, a frost layer,
+ * the shield turning, the twins' next day, a totem, guards), as many times as asked. Only the boss: the date and the quests
+ * stay on today. Refused with no boss this week, or once its fight is over.
+ */
+export function skipDemoNight(state: GameState, today: string, now: number): GameState | TranslationKey {
+  const week = weekStart(today);
+  const raid = (state.raids ?? []).find((item) => item.week === week && item.boss);
+  if (!raid || onBreak(state, today)) return 'raid.error.noBoss';
+  if (raid.result) return 'raid.error.over';
+  const demo: DemoStrength[] = [...(raid.demo ?? []), { at: now, date: today, night: true }];
+  return { ...state, raids: state.raids.map((item) => (item === raid ? { ...raid, demo } : item)) };
+}
+
+/**
  * Demo only ("Let the boss escape"): this week's boss (or, in a week without one, the boss that would come next) shows
  * up as last week's boss, not beaten by Sunday, so this week is the quiet week after an escape: the empty arena with
  * "{boss} got away" and the next boss a level lower, exactly as after a real escape. Last week's entry is replaced.
@@ -269,13 +304,4 @@ export function setDemoUnlock(state: GameState, on: boolean, theme: ThemeId, tod
     activeAvatar[id] = worn ?? DEFAULT_AVATAR[id];
   }
   return { ...state, cosmetics: { ...cosmetics, activeAvatar } };
-}
-
-/**
- * Demo only: the day the Boss card shows this week's fight for, so each boss's strength can be checked day by day
- * (frost, totems and guards build up; the Dragon's shield and the Twins' heal and shield follow the days). A picked
- * day outside this week falls back to today.
- */
-export function demoBossDay(picked: string | null, today: string): string {
-  return picked && weekStart(picked) === weekStart(today) ? picked : today;
 }

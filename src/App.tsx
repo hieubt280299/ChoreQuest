@@ -114,7 +114,7 @@ export default function App() {
             {view === 'history' && <HistoryView />}
             {view === 'calendar' && <CalendarView />}
             {view === 'settings' && <SettingsView />}
-            {view === 'demo' && demoMode && <DemoView />}
+            {view === 'demo' && demoMode && <DemoView onWatchBoss={() => setView('boss')} />}
           </div>
         </main>
       </div>

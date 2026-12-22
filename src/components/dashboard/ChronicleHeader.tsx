@@ -61,9 +61,9 @@ export function ChronicleHeader() {
           role="timer"
           aria-label={`${t('dashboard.monthTimer')}: ${t('dashboard.days', { days, hours, minutes })}`}
         >
-          {digit(days, 'd')}
-          {digit(hours, 'h')}
-          {digit(minutes, 'm')}
+          {digit(days, t('dashboard.unitDays'))}
+          {digit(hours, t('dashboard.unitHours'))}
+          {digit(minutes, t('dashboard.unitMinutes'))}
         </div>
       </div>
 

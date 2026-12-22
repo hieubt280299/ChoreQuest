@@ -794,7 +794,7 @@ check('boss sprites fit their grids and use the shared palette', () => {
   const sprites = source('src/assets/bossSprites.ts');
   const blocks = [...sprites.matchAll(/export const (\w+): Sprite = \[([\s\S]*?)\];/g)];
   assert.deepEqual(blocks.map((block) => block[1]), [
-    'GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'OGRE', 'GOBLIN', 'GUARD', 'TOTEM_HEALING', 'TOTEM_WIND', 'TOTEM_SHIELD', 'WARD',
+    'GOLEM', 'DRAGON', 'TWIN_A', 'TWIN_B', 'TWIN_A_RAGE', 'TWIN_B_RAGE', 'OGRE', 'GOBLIN', 'GUARD_POT', 'GUARD_BUCKET', 'TOTEM_HEALING', 'TOTEM_WIND', 'TOTEM_SHIELD', 'WARD',
     'ITEM_TICKET', 'ITEM_GOLDEN_TICKET', 'ITEM_XP', 'ITEM_SHIELD', 'CARD_CREST', 'CARD_FILIGREE',
     'GOLEM_KO', 'DRAGON_KO', 'TWIN_A_KO', 'TWIN_B_KO', 'OGRE_KO', 'GOBLIN_KO',
     'MYSTERY_BOSS', 'FROST_FLAKE', 'FROST_FLAKE_OFF',
@@ -823,9 +823,17 @@ check('boss sprites fit their grids and use the shared palette', () => {
     assert.ok(rows(ko).length < rows(standing).length, `${ko} lies lower`);
     assert.doesNotMatch(rows(ko).join(''), /U/, `${ko}: no burning red eyes`);
   }
+  // Enraged: the same size as the calm twin (names and tips stay put), eyes and cracks burning; one 4-frame fire fits both.
+  for (const twin of ['TWIN_A', 'TWIN_B']) {
+    assert.deepEqual([rows(`${twin}_RAGE`).length, rows(`${twin}_RAGE`)[0].length], [rows(twin).length, rows(twin)[0].length]);
+    assert.ok(rows(`${twin}_RAGE`).join('').replace(/[^U]/g, '').length > 40, `${twin} burns`);
+  }
+  // The guards: two designs of one size, eyes burning under the helmet.
+  assert.deepEqual([rows('GUARD_POT').length, rows('GUARD_POT')[0].length], [rows('GUARD_BUCKET').length, rows('GUARD_BUCKET')[0].length]);
+  for (const name of ['GUARD_POT', 'GUARD_BUCKET']) assert.match(rows(name).join(''), /U/, name);
   // Its props: three stars orbiting (6 frames), a sweat drop (2), a white flag (3), a 16x16 dust puff (4).
   const frameCount = (name) => (sprites.match(new RegExp(`export const ${name}: Sprite\\[\\] = \\[([\\s\\S]*?)\\n\\];`))[1].match(/^  \[$/gm) ?? []).length;
-  assert.deepEqual(['KO_STARS', 'KO_SWEAT', 'KO_FLAG', 'KO_DUST'].map(frameCount), [6, 2, 3, 4]);
+  assert.deepEqual(['KO_STARS', 'KO_SWEAT', 'KO_FLAG', 'KO_DUST', 'RAGE_FLAMES'].map(frameCount), [6, 2, 3, 4, 4]);
   assert.equal(m.PIXEL_PALETTE['{'], '#facc15', 'the stars are bright yellow');
   assert.match(sprites, /export const KO_ANCHORS = \{\n  golem: \{ head: \[/);
 });
@@ -875,7 +883,11 @@ check('Boss screen layout: room between heroes and minions, an (i) for the boss,
   // The wife (front row, 16 wide) ends at x 39; totems, guards, Sulan and the Dragon's shield start 11+ pixels further.
   assert.match(arena, /wife: \{ x: 23, feet: 101 \}/);
   assert.match(arena, /const totemBox = \(index: number\) => place\(TOTEM_HEALING, 60 \+ index \* 13, 102\);/);
-  assert.match(arena, /const guardBox = \(index: number\) => place\(GUARD, 60 \+ index \* 12, 103\);/);
+  assert.match(arena, /const guardBox = \(index: number\) => place\(guardSprite\(index\), 66 \+ index \* 15, index % 2 \? 100 : 103\);/);
+  // An enraged twin burns (4 frames shown in turn by CSS, one still frame when nothing may move).
+  assert.match(arena, /\{enraged && <RageFire box=\{box\} \/>\}/);
+  assert.match(source('src/index.css'), /\.raid-flame:first-child \{\s*opacity: 1;/);
+  assert.doesNotMatch(source('src/index.css') + arena, /raid-shake/);
   assert.match(arena, /place\(TWIN_SPRITES\[0\], 70, TWIN_FEET\.sulan\)/);
   // The (i) next to the boss's name, with its weakness, strength, counter and goal, for every boss.
   assert.match(view, /<BossInfo boss=\{boss\} level=\{live\?\.raid\.level\} \/>/);
@@ -903,12 +915,11 @@ check('the arena shows what can be counted: the next boss unknown, the twins nam
   // Sulan and Bulan: their names over their heads and on their HP bars, in their own colours.
   assert.match(arena, /const TWIN_COLOR = \{ sulan: '#a6c23a', bulan: '#c39bf0' \};/);
   assert.match(arena, /\{boss === 'twins' && fight && !beaten && <TwinNames fight=\{fight\} \/>\}/);
-  assert.match(arena, /labelColor=\{TWIN_COLOR\.sulan\}/);
-  assert.match(arena, /labelColor=\{TWIN_COLOR\.bulan\}/);
+  assert.match(arena, /\(\['sulan', 'bulan'\] as const\)\.map\(\(id\) => \(\s*<div key=\{id\}[^>]*>\s*<p [^>]*style=\{\{ color: TWIN_COLOR\[id\] \}\}/);
   // The Snow Golem: ice creeps up from its feet, a fifth per frost layer, and five snowflakes light up over its head.
   assert.match(art, /const edge = height - \(\(height - top\) \* layers\) \/ 5/);
-  assert.match(arena, /\{body\(frostedOf\(sprite, frost\), box\)\}/);
-  assert.match(arena, /sprite=\{index < frost \? FROST_FLAKE : FROST_FLAKE_OFF\}/);
+  assert.match(arena, /\{body\(frostedOf\(sprite, frost\), box, /);
+  assert.match(arena, /sprite=\{index < frost \? FROST_FLAKE : tintOf\(FROST_FLAKE_OFF, /);
 });
 
 check('push: a fresh win is announced to the partner once per boss week', () => {
@@ -918,7 +929,7 @@ check('push: a fresh win is announced to the partner once per boss week', () => 
   assert.equal(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem', result: { outcome: 'won', at: now - 2 * 86_400_000 } }]), now), null, 'too old');
   assert.equal(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem' }]), now), null, 'not beaten');
   assert.equal(m.reminders.freshBossWin(household([{ week: '2027-01-04', rest: true }, { week: WEEK, boss: 'golem', result: { outcome: 'won', at: now } }]), now)?.boss, 'golem');
-  assert.deepEqual(m.reminders.bossMessage('vi', 'dragon'), { title: 'Rồng bụi đã gục! ⚔️', body: 'Lật thẻ thưởng nào.', tag: 'boss', url: '/' });
+  assert.deepEqual(m.reminders.bossMessage('vi', 'dragon'), { title: 'Rồng bụi đã gục! ⚔️', body: 'Bạn vào lật thẻ thưởng nhé.', tag: 'boss', url: '/' });
   assert.equal(m.reminders.bossMessage('en', 'twins').title, 'Mold Slime Twins is down! ⚔️');
   const api = source('api/boss.ts');
   assert.match(api, /push\.lastBoss/);
@@ -951,21 +962,229 @@ check('demo "Try a boss": any boss at any level this week, at full HP even after
   assert.equal(m.tryDemoBoss(onBreak, '2027-01-02', 'ogre', 2), 'break.error.closed');
 });
 
-check('demo "Try a boss": the fight can be shown as on any day of this week, to see each strength build up', () => {
-  assert.equal(m.demoBossDay(day(4), day(1)), day(4));
-  assert.equal(m.demoBossDay(day(-1), day(1)), day(1), 'last week: back to today');
-  assert.equal(m.demoBossDay(null, day(1)), day(1));
-  const state = m.tryDemoBoss(game(), day(1), 'goblin', 2);
-  assert.equal(m.bossFight(state, state.raids[0], m.demoBossDay(day(0), day(1))).guards.length, 2);
-  assert.equal(m.bossFight(state, state.raids[0], m.demoBossDay(day(3), day(1))).guards.length, 4);
-  // Demo only, on the Demo mode tab next to "Beat this week's boss".
-  assert.match(source('src/components/demo/DemoView.tsx'), /<DemoTryBoss \/>\s*<DemoBoss \/>/);
-  assert.match(source('src/context/GameContext.tsx'), /const bossDay = demo \? demoBossDay\(bossPreview, today\) : today;/);
-  for (const language of ['en', 'vi']) {
-    for (const key of ['settings.demoTryBoss', 'settings.demoTryBossHint', 'settings.demoBossPick', 'settings.demoLevelPick', 'settings.demoTryBossStart', 'settings.demoBossDay', 'settings.demoBossDayHint', 'raid.demoDay']) {
-      assert.ok(m.translations[language][key], `${language} ${key}`);
-    }
+/** This week's boss in the demo, its strength set by hand at `at` on Tuesday; `logs` are quests of that day. */
+const AT = Date.parse(`${day(1)}T12:00:00`);
+const setTo = (boss, strength, { logs = [], state = m.tryDemoBoss(game(logs), day(1), boss, 1), at = AT } = {}) => m.setDemoStrength(state, day(1), at, strength);
+const fightOn = (state, date = day(1)) => m.bossFight(state, state.raids[0], date);
+const after = (minutes, by, extra = {}) => log(day(1), by, { baseXp: 20, category: 'none', group: 'main', timestamp: AT + minutes * 60_000, ...extra });
+const withLogs = (state, ...logs) => ({ ...state, logs: [...logs, ...state.logs] });
+
+check('demo strengths: Snow Golem frost 0–5, melted by a Heavy quest, one more the next night', () => {
+  for (let frost = 0; frost <= 5; frost += 1) {
+    const state = setTo('golem', { frost });
+    assert.equal(fightOn(state).frost, frost);
+    const hit = after(1, 'wife');
+    close(fightOn(withLogs(state, hit)).hits[hit.id].damage, Math.round(20 * (1 - 0.1 * frost)), `${frost} layers`);
+    assert.equal(fightOn(state, day(2)).frost, Math.min(5, frost + 1), 'midnight as usual');
+    assert.equal(fightOn(withLogs(state, after(1, 'wife', { group: 'heavy' }))).frost, 0);
   }
+});
+
+check('demo strengths: the Dust Dragon\'s shield faces whoever is picked, then turns at midnight', () => {
+  for (const [faces, other] of [['husband', 'wife'], ['wife', 'husband']]) {
+    const state = setTo('dragon', { faces });
+    const [shielded, exposed] = [after(1, faces), after(2, other)];
+    const fight = fightOn(withLogs(state, shielded, exposed));
+    assert.equal(fight.shieldFaces, faces);
+    assert.equal(fight.hits[shielded.id].damage, 10);
+    assert.equal(fight.hits[exposed.id].damage, 25);
+    assert.equal(fightOn(state, day(2)).shieldFaces, other);
+  }
+});
+
+check('demo strengths: the Twins on a heal day, a shield day, or enraged with either one left', () => {
+  const base = m.tryDemoBoss(game(), day(1), 'twins', 1);
+  const half = base.raids[0].maxHp / 2;
+  const hit = after(1, 'wife');
+  // Heal day (Tuesday is a shield day by itself): both take the same, and Bulan heals at midnight.
+  const heal = withLogs(setTo('twins', { twins: 'heal' }, { state: base }), hit);
+  assert.deepEqual([fightOn(heal).twinHeal, fightOn(heal).twinShield], [true, false]);
+  close(fightOn(heal).twins.b, half - 10);
+  close(fightOn(heal, day(2)).twins.b, half, 'healed');
+  // Shield day: Sulan takes 20% less, nobody heals.
+  const shield = withLogs(setTo('twins', { twins: 'shield' }, { state: base }), hit);
+  assert.deepEqual([fightOn(shield).twinHeal, fightOn(shield).twinShield], [false, true]);
+  close(fightOn(shield).twins.a, half - 8);
+  close(fightOn(shield, day(2)).twins.b, half - 10, 'no heal');
+  // Enraged: one left, 20% less damage, healing itself at midnight.
+  for (const [left, gone] of [['a', 'b'], ['b', 'a']]) {
+    const state = withLogs(setTo('twins', { twins: left === 'a' ? 'sulan' : 'bulan' }, { state: base }), hit);
+    const fight = fightOn(state);
+    assert.equal(fight.twins[gone], 0);
+    close(fight.twins[left], half - 16);
+    close(fight.hp, half - 16);
+    assert.equal(fight.defeated, false);
+    close(fightOn(state, day(2)).twins[left], half);
+    // Back to a heal day after a hit: the fallen twin is up again.
+    const back = m.setDemoStrength(state, day(1), AT + 5 * 60_000, { twins: 'heal' });
+    close(fightOn(back).twins[gone], half);
+    close(fightOn(back).twins[left], half - 16, 'the hit stays');
+  }
+});
+
+check('demo strengths: any set of the Ogre\'s totems, the oldest broken first; the Goblin with 0–4 guards', () => {
+  const all = ['healing', 'wind', 'shield'];
+  const sets = [[], ...all.map((item) => [item]), ['healing', 'wind'], ['healing', 'shield'], ['wind', 'shield'], all, ['shield', 'wind', 'healing']];
+  for (const totems of sets) {
+    const state = setTo('ogre', { totems });
+    assert.deepEqual(fightOn(state).totems, totems);
+    assert.deepEqual(fightOn(withLogs(state, after(1, 'both'))).totems, totems.slice(1), 'a Both quest breaks the oldest');
+    if (!totems.includes('wind')) {
+      const hit = after(1, 'wife');
+      assert.equal(fightOn(withLogs(state, hit)).hits[hit.id].damage, totems.includes('shield') ? 10 : 20);
+    }
+    assert.equal(fightOn(state, day(2)).totems.length, Math.min(3, totems.length + 1));
+  }
+  for (let guards = 0; guards <= 4; guards += 1) {
+    const state = setTo('goblin', { guards });
+    const fight = fightOn(state);
+    assert.equal(fight.guards.length, guards);
+    assert.ok(fight.guards.every((guard) => guard.hp === guard.max && guard.hp > 0));
+    assert.equal(fightOn(state, day(2)).guards.length, Math.min(4, guards + 2));
+  }
+});
+
+check('demo: "Skip to next night" puts the boss through a night by the usual rules, as often as asked; the day stays', () => {
+  const skip = (state, minutes) => m.skipDemoNight(state, day(1), AT + minutes * 60_000);
+  // The Golem: a frost layer a night, 5 at most. Later quests meet the new strength; earlier hits stay.
+  let golem = withLogs(setTo('golem', { frost: 3 }), after(1, 'wife'));
+  const before = fightOn(golem);
+  golem = skip(golem, 2);
+  assert.equal(fightOn(golem).frost, 4);
+  assert.deepEqual(fightOn(golem).hits, before.hits);
+  assert.equal(fightOn(skip(skip(golem, 3), 4)).frost, 5);
+  assert.equal(fightOn(golem, day(2)).frost, 5, 'the real midnight still comes');
+  // A pick right before a night is kept (the night built on it); one after it can be replaced.
+  const picked = m.setDemoStrength(skip(setTo('golem', { frost: 1 }), 1), day(1), AT + 120_000, { frost: 0 });
+  assert.equal(fightOn(picked).frost, 0);
+  assert.equal(m.setDemoStrength(picked, day(1), AT + 180_000, { frost: 2 }).raids[0].demo.length, 3);
+  // The Dragon's shield turns each night.
+  const dragon = setTo('dragon', { faces: 'wife' });
+  assert.deepEqual([fightOn(skip(dragon, 1)).shieldFaces, fightOn(skip(skip(dragon, 1), 2)).shieldFaces], ['husband', 'wife']);
+  // The twins: Sulan heals Bulan, then Wednesday's heal day, Thursday's shield day…; an enraged one heals itself.
+  const twins = withLogs(setTo('twins', { twins: 'heal' }), after(1, 'wife', { baseXp: 60 }));
+  const hurt = fightOn(twins);
+  const healed = fightOn(skip(twins, 2));
+  assert.ok(healed.twins.b > hurt.twins.b);
+  close(healed.twins.a, hurt.twins.a);
+  close(healed.hp, healed.twins.a + healed.twins.b, 'the total follows');
+  assert.deepEqual([healed.twinHeal, healed.twinShield], [true, false]);
+  assert.deepEqual([fightOn(skip(skip(twins, 2), 3)).twinHeal, fightOn(skip(skip(twins, 2), 3)).twinShield], [false, true]);
+  const rage = withLogs(setTo('twins', { twins: 'bulan' }), after(1, 'wife', { baseXp: 60 }));
+  assert.ok(fightOn(skip(rage, 2)).twins.b > fightOn(rage).twins.b);
+  assert.equal(fightOn(skip(rage, 2)).twins.a, 0);
+  // The Ogre: the healing totem heals and one more rises. The Goblin: 2 more guards, 4 at most.
+  const ogre = withLogs(setTo('ogre', { totems: ['healing'] }), after(1, 'wife', { baseXp: 60 }));
+  assert.ok(fightOn(skip(ogre, 2)).hp > fightOn(ogre).hp);
+  assert.equal(fightOn(skip(ogre, 2)).totems.length, 2);
+  assert.deepEqual([1, 2, 3].map((nights) => {
+    let state = setTo('goblin', { guards: 0 });
+    for (let night = 1; night <= nights; night += 1) state = skip(state, night);
+    return fightOn(state).guards.length;
+  }), [2, 4, 4]);
+  // Kept by the demo's save; refused without a boss or once the fight is over; demo only.
+  assert.equal(m.parseGameState(JSON.parse(JSON.stringify(golem)), day(1), false, true).raids[0].demo.at(-1).night, true);
+  assert.equal(m.skipDemoNight({ ...game(), raids: [{ week: WEEK, rest: true }] }, day(1), AT), 'raid.error.noBoss');
+  assert.equal(m.skipDemoNight(m.beatDemoBoss(setTo('golem', { frost: 0 }), day(1)), day(1), AT), 'raid.error.over');
+  assert.match(source('src/context/GameContext.tsx'), /skipDemoNight: \(\) =>\s*demo\s*\?/);
+});
+
+check('the night scene: what a night did to the boss, a line each; the demo button opens the Boss screen to play it', () => {
+  const night = (state, minutes = 2) => m.nightChanges(fightOn(state), fightOn(m.skipDemoNight(state, day(1), AT + minutes * 60_000)));
+  assert.deepEqual(night(setTo('golem', { frost: 3 })), [{ kind: 'frost' }]);
+  assert.deepEqual(night(setTo('golem', { frost: 5 })), [], '5 layers at most');
+  assert.deepEqual(night(setTo('dragon', { faces: 'wife' })), [{ kind: 'shield', faces: 'husband' }]);
+  assert.deepEqual(night(setTo('goblin', { guards: 1 })), [{ kind: 'guards', count: 2 }]);
+  assert.deepEqual(night(setTo('goblin', { guards: 4 })), []);
+  const ogre = night(withLogs(setTo('ogre', { totems: ['healing'] }), after(1, 'wife', { baseXp: 60 })));
+  assert.deepEqual(ogre.map((change) => change.kind), ['heal', 'totem']);
+  assert.ok(ogre[0].hp > 0);
+  const twins = night(withLogs(setTo('twins', { twins: 'heal' }), after(1, 'wife', { baseXp: 60 })));
+  assert.deepEqual(twins.map((change) => change.who ?? change.kind), ['bulan', 'twinHeal']);
+  // Last night's heal and today's shield are two days: they never share a heading.
+  assert.deepEqual(twins.map(m.isToday), [false, true]);
+  const shieldDay = night(setTo('twins', { twins: 'heal' }), 2);
+  assert.ok(shieldDay.every((change) => change.kind !== 'heal'), 'Bulan at full HP: nothing to heal');
+  const rage = night(withLogs(setTo('twins', { twins: 'bulan' }), after(1, 'wife', { baseXp: 60 })));
+  assert.deepEqual(rage.map((change) => change.who ?? change.kind), ['bulan'], 'an enraged twin only heals itself');
+  // Played in its place among the hits: the first visit of a new day, or a night skipped to in the demo. Once.
+  const replay = source('src/components/raid/useBossReplay.ts');
+  assert.match(replay, /if \(sameWeek && nightDay < day\)/);
+  assert.match(replay, /writeStorage\(nightKey, `\$\{raid\.week\}\|\$\{day\}\|\$\{nightAt\}`\)/);
+  assert.match(source('src/components/demo/DemoTryBoss.tsx'), /if \(result\.ok\) onWatch\(\);/);
+  // The scene's length is the same in the script and in the styles; everything new stands still with reduced motion.
+  const css = source('src/index.css');
+  assert.match(replay, /export const NIGHT_MS = 5000;/);
+  for (const name of ['night', 'moon']) assert.match(css, new RegExp(`px-raid-${name} 5s linear both`), name);
+  const still = css.slice(css.indexOf('  .raid-flame,'), css.indexOf('animation: none', css.indexOf('  .raid-flame,')));
+  for (const name of ['drip', 'burst', 'spark', 'night', 'moon', 'nightglow', 'drop', 'sprout']) assert.ok(still.includes(`.raid-${name},`), name);
+  for (const language of ['en', 'vi']) {
+    for (const key of ['title', 'heal', 'frost', 'shield', 'totem', 'guards', 'today', 'twinShield', 'twinHeal', 'twinRest', 'nothing']) assert.ok(m.translations[language][`raid.night.${key}`], `${language} ${key}`);
+  }
+});
+
+check('the calendar shows each day\'s MVP: their portrait in their colour, and their name for screen readers', () => {
+  const view = source('src/components/calendar/CalendarView.tsx');
+  assert.match(view, /const mvp = dayMvp\(dayLogs, date\);/);
+  assert.match(view, /\{mvp && <MvpPortrait id=\{mvp\} \/>\}/);
+  assert.match(view, /mvp \? ` · MVP: \$\{name\(mvp\)\}` : ''/);
+  assert.match(view, /t\('calendar\.legendMvp'\)/);
+});
+
+check('demo strengths: earlier hits stay as they were; unused picks leave no trace; demo only', () => {
+  const early = log(day(1), 'wife', { baseXp: 20, category: 'none', timestamp: AT - 60_000 });
+  const plain = m.tryDemoBoss(game([early]), day(1), 'golem', 1);
+  const set = setTo('golem', { frost: 5 }, { state: plain });
+  assert.deepEqual(fightOn(set).hits[early.id], fightOn(plain).hits[early.id]);
+  close(fightOn(set).hp, fightOn(plain).hp);
+  // Several tries in a row keep only the last; one a quest followed is kept.
+  const again = m.setDemoStrength(set, day(1), AT + 1000, { frost: 2 });
+  assert.equal(again.raids[0].demo.length, 1);
+  const hit = after(1, 'wife');
+  const later = m.setDemoStrength(withLogs(again, hit), day(1), AT + 120_000, { frost: 0 });
+  assert.equal(later.raids[0].demo.length, 2);
+  assert.equal(fightOn(later).hits[hit.id].damage, 16, 'hit at 2 layers');
+  // Bringing a boss again starts from the day's own strength.
+  assert.equal(m.tryDemoBoss(later, day(1), 'golem', 1).raids[0].demo, undefined);
+  // Nothing to set without a boss, or once it's beaten.
+  assert.equal(m.setDemoStrength({ ...game(), raids: [{ week: WEEK, rest: true }] }, day(1), AT, { frost: 1 }), 'raid.error.noBoss');
+  assert.equal(m.setDemoStrength(game([], [{ ...raid('golem', 50), result: { outcome: 'won', at: 1 } }]), day(1), AT, { frost: 1 }), 'raid.error.over');
+  // Kept in the demo's save (malformed values dropped), never in a household's.
+  const saved = JSON.parse(JSON.stringify(later));
+  assert.deepEqual(m.parseGameState(saved, day(1), false, true).raids[0].demo, later.raids[0].demo);
+  assert.equal(m.parseGameState(saved, day(1), false).raids[0].demo, undefined);
+  saved.raids[0].demo = [{ at: 1, date: day(1), frost: 9, guards: -1, totems: ['wind', 'wind', 'fire'], twins: 'x', faces: 'cat' }, { frost: 1 }];
+  assert.deepEqual(m.parseGameState(saved, day(1), false, true).raids[0].demo, [{ at: 1, date: day(1), totems: ['wind'] }]);
+  assert.match(source('src/context/GameContext.tsx'), /setDemoStrength: \(strength\) =>\s*demo\s*\?/);
+  // The day picker is gone; the settings sit under "Bring this boss", next to "Beat this week's boss".
+  const panel = source('src/components/demo/DemoTryBoss.tsx');
+  for (const use of ['tryDemoBoss(boss, level)', 'setDemoStrength(strength)', 'beatDemoBoss()', 'escapeDemoBoss()']) assert.ok(panel.includes(`show(${use})`), use);
+  assert.doesNotMatch(panel, /className="w-full"/, 'no button across the whole card on wide screens');
+  for (const file of ['src/context/GameContext.tsx', 'src/components/demo/DemoTryBoss.tsx', 'src/components/raid/BossView.tsx']) {
+    assert.doesNotMatch(source(file), /bossDay|previewBossDay|demoDay/, file);
+  }
+  for (const language of ['en', 'vi']) {
+    for (const key of ['demoBossPick', 'demoLevelPick', 'demoTryBossStart', 'demoStrength', 'demoStrengthOf', 'demoHp', 'demoNight', 'demoNightHint', 'demoStrengthNone', 'demoFrost', 'demoFaces', 'demoTwins', 'demoTwins.heal', 'demoTwins.shield', 'demoTwins.enraged', 'demoTwinLeft', 'demoTotems', 'demoTotemsHint']) {
+      assert.ok(m.translations[language][`settings.${key}`], `${language} ${key}`);
+    }
+    assert.equal(m.translations[language]['settings.demoBossDay'], undefined);
+  }
+});
+
+check('Vietnamese: every skill says who gets what, compared to whom; themes are "giao diện"; both languages take the same values', () => {
+  const { en, vi } = m.translations;
+  for (const skill of m.SKILL_POOL) assert.match(vi[skill.descriptionKey], /[Bb]ạn /, skill.descriptionKey);
+  assert.match(vi['skill.seesaw.desc'], /ít vàng hơn hoặc bằng người ấy.*nhiều vàng hơn người ấy/);
+  assert.deepEqual(Object.entries(vi).filter(([, text]) => /chủ đề/i.test(text)).map(([key]) => key), []);
+  // The Chronicle countdown names its units in the player's language.
+  assert.deepEqual(['dashboard.unitDays', 'dashboard.unitHours', 'dashboard.unitMinutes'].map((key) => vi[key]), ['ngày', 'giờ', 'phút']);
+  assert.doesNotMatch(source('src/components/dashboard/ChronicleHeader.tsx'), /digit\(\w+, '/);
+  const values = (text) => [...new Set(text.match(/\{\{\w+\}\}/g) ?? [])].sort().join();
+  for (const key of Object.keys(en)) assert.equal(values(vi[key]), values(en[key]), key);
+  // Fortune's Favor stopped giving tickets in v1.11.
+  assert.doesNotMatch(en['skills.normalTicketHelp'] + vi['skills.normalTicketHelp'], /Fortune's Favor|Vòng quay hào phóng/);
+  // It pays spin gold, not tickets, since v1.11: its Vietnamese name no longer promises any.
+  assert.equal(vi['skill.fortunesFavor.name'], 'Vòng quay hào phóng');
 });
 
 // --- The Boss screen ---------------------------------------------------------------------------------------------
@@ -1074,8 +1293,7 @@ check('demo "Let the boss escape": this week\'s boss is last week\'s escaped bos
   // Not during a break; demo only, on the Demo mode tab.
   assert.equal(m.escapeDemoBoss(m.advanceDays(withBreak(game()), '2027-01-02'), '2027-01-02'), 'break.error.closed');
   assert.match(source('src/context/GameContext.tsx'), /escapeDemoBoss: \(\) =>\s*demo\s*\? done\(commit\(\{ id: newOpId\(\), update: \(current\) => escapeDemoBoss\(current, localDateKey\(\)\) \}\)\.result\)\s*: fail\('household\.error\.notAllowed'\)/);
-  assert.match(source('src/components/demo/DemoView.tsx'), /<DemoBoss \/>\s*<DemoEscape \/>/);
-  for (const key of ['settings.demoEscape', 'settings.demoEscapeHint']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+  for (const key of ['settings.demoEscape']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
 });
 
 check('demo "Get a Streak Shield": a shield for the player, and a 3-day streak if none needs one yet', () => {
@@ -1160,10 +1378,12 @@ check('the Demo mode tab: every demo tool in one place, only in demo mode', () =
   assert.match(nav, /return items\.filter\(\(item\) => !item\.demoOnly \|\| demoMode\);/);
   assert.doesNotMatch(nav, /\{items\.map|\{items\s*\.filter/, 'both navs use the filtered list');
   const app = source('src/App.tsx');
-  assert.match(app, /\{view === 'demo' && demoMode && <DemoView \/>\}/);
+  assert.match(app, /\{view === 'demo' && demoMode && <DemoView onWatchBoss=\{\(\) => setView\('boss'\)\} \/>\}/);
   assert.match(app, /if \(!demoMode && view === 'demo'\) setViewState\('dashboard'\);/, 'leaving the demo goes back Home');
   const view = source('src/components/demo/DemoView.tsx');
-  for (const tool of ['FinishDemoChronicle', 'DemoBreak', 'DemoTryBoss', 'DemoBoss', 'DemoShield', 'ChristmasMusicPreview']) assert.match(view, new RegExp(`<${tool} />`), tool);
+  for (const tool of ['FinishDemoChronicle', 'DemoBreak', 'DemoTryBoss', 'DemoShield', 'ChristmasMusicPreview']) assert.match(view, new RegExp(`<${tool} `), tool);
+  // Every tool on one line: its button at its own width on wide screens, never across the whole card.
+  assert.doesNotMatch(source('src/components/demo/DemoTools.tsx'), /w-full/);
   // Nothing demo-only is left in Settings or the sound card (the account card still says it's a demo and can exit it).
   const settings = source('src/components/settings/SettingsView.tsx');
   assert.doesNotMatch(settings, /DemoTryBoss|FinishDemoChronicle|DemoBreak|DemoBoss|DemoShield/);

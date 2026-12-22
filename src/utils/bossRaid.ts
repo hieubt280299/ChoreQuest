@@ -3,7 +3,7 @@
 // week's quest logs each time (`bossFight`), so both phones always agree, an undo heals the boss and a Fix moves the
 // damage to the other player. Spec: docs/updates/UPDATE_v1.11.0.md.
 
-import type { BossId, BossLevel, CharacterId, GameState, RaidResult, RaidWeek, TaskLog } from '../types';
+import type { BossId, BossLevel, CharacterId, DemoStrength, GameState, RaidResult, RaidWeek, TaskLog } from '../types';
 import {
   BOSS_FACTOR,
   BOSS_HP_SHARE,
@@ -193,8 +193,9 @@ export interface BossFight {
   shieldFaces?: CharacterId;
   /** Hungry Ogre: totems standing, oldest first. */
   totems?: Totem[];
-  /** Mold Slime Twins: B shields A today. */
+  /** Mold Slime Twins: B shields A today; A heals B tonight. */
   twinShield?: boolean;
+  twinHeal?: boolean;
   defeated: boolean;
   /** The winning hit's time and who finished that quest (both players for a Both quest). */
   wonAt?: number;
@@ -268,6 +269,7 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
   let totems: Totem[] = [];
   let guards: { hp: number; max: number }[] = [];
   let twinShield = false;
+  let twinHeal = false;
   let defeated = false;
   let wonAt: number | undefined;
   let lastHit: CharacterId[] | undefined;
@@ -277,37 +279,70 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
   const breakOldestTotem = () => {
     totems = totems.slice(1);
   };
-
-  for (let day = week; day <= endDay && !defeated; day = addDays(day, 1)) {
-    const dow = dayOfWeek(day);
-    if (day > week) {
-      // The end of the day before: the twins' and the healing totem's heals.
-      const ended = dayOfWeek(addDays(day, -1));
-      if (boss === 'twins' && a > EPSILON && b > EPSILON && TWIN_HEAL_DAYS.includes(ended)) b = Math.min(half, b + TWIN_HEAL * half);
-      if (boss === 'ogre' && totems.includes('healing')) hp = Math.min(maxHp, hp + TOTEM_HEAL * maxHp);
-    }
-    // Midnight: the start of a boss day, Monday included.
+  const newGuard = (seed: string) => {
+    const guardHp = maxHp * (GUARD_HP_MIN + GUARD_HP_SPREAD * seededUnit(seed));
+    return { hp: guardHp, max: guardHp };
+  };
+  /** The end of a day: the twins' and the healing totem's heals. */
+  const endOfDay = () => {
+    if (boss === 'twins' && a > EPSILON && b > EPSILON && twinHeal) b = Math.min(half, b + TWIN_HEAL * half);
+    if (boss === 'ogre' && totems.includes('healing')) hp = Math.min(maxHp, hp + TOTEM_HEAL * maxHp);
+  };
+  /** Midnight: the start of a boss day, Monday included. `night` seeds what's random (the date). */
+  const midnight = (night: string, dow: number) => {
     if (boss === 'golem') frost = Math.min(FROST_MAX, frost + 1);
-    if (boss === 'dragon') faces = day === week ? dragonMondaySide(state, week, depth) : spouseOf(faces);
+    if (boss === 'dragon') faces = night === week ? dragonMondaySide(state, week, depth) : spouseOf(faces);
     if (boss === 'twins') {
       // A twin left alone (enraged) heals each midnight.
       if (a > EPSILON && b <= EPSILON) a = Math.min(half, a + ENRAGE_HEAL * half);
       if (b > EPSILON && a <= EPSILON) b = Math.min(half, b + ENRAGE_HEAL * half);
       twinShield = TWIN_SHIELD_DAYS.includes(dow);
+      twinHeal = TWIN_HEAL_DAYS.includes(dow);
+      hp = a + b;
     }
     if (boss === 'ogre' && totems.length < TOTEMS.length) {
       const missing = TOTEMS.filter((totem) => !totems.includes(totem));
-      totems = [...totems, missing[Math.floor(seededUnit(`${week}|${day}|totem`) * missing.length)]];
+      totems = [...totems, missing[Math.floor(seededUnit(`${week}|${night}|totem`) * missing.length)]];
     }
     if (boss === 'goblin') {
       for (let index = 0; index < GUARDS_PER_NIGHT && guards.length < GUARDS_MAX; index += 1) {
-        const hp = maxHp * (GUARD_HP_MIN + GUARD_HP_SPREAD * seededUnit(`${week}|${day}|guard${index}`));
-        guards = [...guards, { hp, max: hp }];
+        guards = [...guards, newGuard(`${week}|${night}|guard${index}`)];
       }
     }
+  };
+  /** Demo only: the strength picked by hand, from here on; or a night skipped to, by the usual rules. */
+  let skipped = 0;
+  const setStrength = (set: DemoStrength) => {
+    if (set.night) {
+      skipped += 1;
+      endOfDay();
+      midnight(`${set.date}+${skipped}`, (dayOfWeek(set.date) + skipped) % 7);
+      return;
+    }
+    if (boss === 'golem' && set.frost !== undefined) frost = set.frost;
+    if (boss === 'dragon' && set.faces) faces = set.faces;
+    if (boss === 'ogre' && set.totems) totems = [...set.totems];
+    if (boss === 'goblin' && set.guards !== undefined) guards = Array.from({ length: set.guards }, (_, index) => newGuard(`${week}|demo|guard${index}`));
+    if (boss === 'twins' && set.twins) {
+      // A fallen twin needed alive again comes back at full HP.
+      a = set.twins === 'bulan' ? 0 : a > EPSILON ? a : half;
+      b = set.twins === 'sulan' ? 0 : b > EPSILON ? b : half;
+      twinShield = set.twins === 'shield';
+      twinHeal = set.twins === 'heal';
+      hp = a + b;
+    }
+  };
 
+  for (let day = week; day <= endDay && !defeated; day = addDays(day, 1)) {
+    const dow = dayOfWeek(day);
+    if (day > week) endOfDay();
+    midnight(day, dow);
+
+    skipped = 0;
+    const picked = (raid.demo ?? []).filter((set) => set.date === day);
     for (const log of logs) {
       if (log.date !== day) continue;
+      while (picked.length > 0 && picked[0].at <= log.timestamp) setStrength(picked.shift()!);
       const base = bossDamage(log, boss);
       const recipients = recipientsOf(log.completedBy);
       // HP taken off by each player for this hit (a Both quest half each, except the Dragon's sides).
@@ -383,6 +418,7 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
         break;
       }
     }
+    if (!defeated) picked.forEach(setStrength);
   }
 
   return {
@@ -390,7 +426,7 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
     level,
     maxHp,
     hp,
-    ...(boss === 'twins' ? { twins: { a: Math.max(0, a), b: Math.max(0, b), max: half }, twinShield } : {}),
+    ...(boss === 'twins' ? { twins: { a: Math.max(0, a), b: Math.max(0, b), max: half }, twinShield, twinHeal } : {}),
     ...(boss === 'goblin' ? { guards } : {}),
     ...(boss === 'golem' ? { frost } : {}),
     ...(boss === 'dragon' ? { shieldFaces: faces } : {}),

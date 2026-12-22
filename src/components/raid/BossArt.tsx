@@ -1,5 +1,5 @@
 import { DRAGON, DRAGON_KO, GOBLIN, GOBLIN_KO, GOLEM, GOLEM_KO, ICON_DRAGON, ICON_GOBLIN, ICON_GOLEM, ICON_OGRE, ICON_TWINS, MYSTERY_BOSS, OGRE, OGRE_KO, TWIN_A, TWIN_A_KO, TWIN_B, TWIN_B_KO } from '../../assets/bossSprites';
-import type { Sprite } from '../../assets/sprites';
+import { PIXEL_PALETTE, type Sprite } from '../../assets/sprites';
 import { useLanguage } from '../../context/LanguageContext';
 import type { BossId } from '../../types';
 import type { TranslationKey } from '../../utils/i18n';
@@ -35,8 +35,18 @@ function cached(kind: string, rows: Sprite, make: () => Sprite): Sprite {
   return made;
 }
 
-/** Rock colours and the ice each turns into as frost creeps up the Snow Golem. */
-const ICE: Record<string, string> = { V: '!', '@': '?', Z: ')', j: 'j', '?': 'j' };
+/** The Snow Golem's rock, dark to light, and the ice each tone turns into as frost creeps up it. */
+const ROCK_TO_ICE: [string, string][] = [
+  ['#141c28', '#0f4a6b'],
+  ['#1f2a38', '#0f4a6b'],
+  ['#2e3a4b', '#1c7fa8'],
+  ['#3c4a5c', '#1c7fa8'],
+  ['#55677c', '#35a8d6'],
+  ['#7b8ea3', '#6fd6ff'],
+  ['#a9bccc', '#d6f1fb'],
+];
+const pixelOf = (color: string) => Object.keys(PIXEL_PALETTE).find((pixel) => PIXEL_PALETTE[pixel] === color) ?? 'j';
+const ICE: Record<string, string> = Object.fromEntries(ROCK_TO_ICE.map(([rock, ice]) => [pixelOf(rock), pixelOf(ice)]));
 
 /**
  * The Snow Golem encased in ice up to its frost layers: from the feet up, a fifth of its body per layer (5: all of it),

@@ -18,7 +18,7 @@ import { BossArt } from './BossArt';
  */
 export function BossBanner({ onOpen }: { onOpen: () => void }) {
   const { t, locale } = useLanguage();
-  const { state, today, bossNow, bossDay, rewardGrid, onBreak, activeCharacter } = useGame();
+  const { state, today, bossNow, rewardGrid, onBreak, activeCharacter } = useGame();
   if (onBreak && !rewardGrid) return null;
   const bossName = (id: BossId) => t(`boss.${id}` as TranslationKey);
   const live = bossNow?.raid.boss && !onBreak ? bossNow : null;
@@ -32,7 +32,7 @@ export function BossBanner({ onOpen }: { onOpen: () => void }) {
   let line: string;
   let action: string;
   if (live && !beaten) {
-    const daysLeft = dayCount(bossDay, live.fight.lastDay);
+    const daysLeft = dayCount(today, live.fight.lastDay);
     line = daysLeft <= 1 ? t('raid.lastDay') : t('raid.daysLeft', { days: daysLeft });
     action = t('raid.fight');
   } else if (shown) {

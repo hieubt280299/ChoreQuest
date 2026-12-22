@@ -9,7 +9,7 @@ import { useThemeScope } from '../../hooks/useTheme';
 import type { BossId } from '../../types';
 import { gridRevealed } from '../../utils/bossCards';
 import { latestBossWeek, raidThisWeek, upcomingBoss, type BossHit } from '../../utils/bossRaid';
-import { dayCount, formatDay, parseDateKey } from '../../utils/calculations';
+import { dayCount, formatDay } from '../../utils/calculations';
 import type { TranslationKey } from '../../utils/i18n';
 import { Icon } from '../ui/Icon';
 import { PageHeader } from '../ui/PageHeader';
@@ -35,7 +35,7 @@ const stillMotion = () => prefersReducedMotion() || getQuality() === 'low';
  */
 export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCelebrated: () => void }) {
   const { t, locale } = useLanguage();
-  const { state, today, bossNow, bossDay, rewardGrid, onBreak, activeCharacter } = useGame();
+  const { state, today, bossNow, rewardGrid, onBreak, activeCharacter } = useGame();
   const { name } = useCharacterName();
   const scope = useThemeScope();
   const { playBossVictorySFX, playBossHitSFX, playClickSFX } = useSfx();
@@ -46,7 +46,7 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
     state,
     raid: live?.raid ?? null,
     fight: live?.fight ?? null,
-    day: bossDay,
+    day: today,
     scope,
     characterId: activeCharacter,
     onHit: (hit) => onHit.current(hit),
@@ -110,7 +110,7 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
         : t('raid.upcoming', { date: nextDate });
   // Who dealt the most damage (the extra card flip); a win recorded before that was kept names its last hitter.
   const topDamage = live?.raid.result?.mostDamage ?? live?.raid.result?.lastHit ?? [];
-  const daysLeft = live ? dayCount(bossDay, live.fight.lastDay) : 0;
+  const daysLeft = live ? dayCount(today, live.fight.lastDay) : 0;
   const hits = live ? weekHits(state, live.raid, live.fight) : [];
 
   return (
@@ -138,7 +138,6 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
               next={!boss && !onBreak ? next.boss : null}
               fight={shownFight}
               level={live?.raid.level}
-              day={bossDay}
               beaten={shownBeaten}
               entrance={celebrate}
               leaving={leaving}
@@ -153,7 +152,7 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
               {shownBeaten && boss && !leaving && (
                 // The victory banner, over the heroes (the knocked-out boss stays in view on the right).
                 <div
-                  className={`pointer-events-none absolute left-2 top-[22%] flex w-[58%] flex-col items-center gap-1 text-center ${celebrate ? 'raid-banner-in' : ''}`}
+                  className={`pointer-events-none absolute left-2 top-[10%] flex w-[58%] flex-col items-center gap-1 text-center ${celebrate ? 'raid-banner-in' : ''}`}
                 >
                   <p className="text-4xl font-extrabold uppercase leading-none text-[#ffd700] [text-shadow:0_3px_0_#7a2e0a,0_0_12px_rgb(255_215_0/0.6)]">
                     {t('raid.victory.title')}
@@ -174,16 +173,9 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
                   <Icon as={Sword} size={12} />
                   {t('raid.weakTo', { weakness: weaknessLabel(boss, t) })}
                 </span>
-                <span className="flex flex-wrap items-center gap-2">
-                  {bossDay !== today && (
-                    <span className="inline-flex items-center gap-1 bg-plum-500 px-1.5 py-0.5 text-xs font-extrabold uppercase leading-tight text-parchment-50">
-                      {t('raid.demoDay', { day: new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(parseDateKey(bossDay)) })}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1 text-sm font-extrabold uppercase text-[#fffbeb]">
-                    <Icon as={Clock} size={12} />
-                    {beaten ? t('raid.defeated') : daysLeft <= 1 ? t('raid.lastDay') : t('raid.daysLeft', { days: daysLeft })}
-                  </span>
+                <span className="inline-flex items-center gap-1 text-sm font-extrabold uppercase text-[#fffbeb]">
+                  <Icon as={Clock} size={12} />
+                  {beaten ? t('raid.defeated') : daysLeft <= 1 ? t('raid.lastDay') : t('raid.daysLeft', { days: daysLeft })}
                 </span>
               </div>
             )}

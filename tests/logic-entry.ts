@@ -43,6 +43,7 @@ export * from '../src/utils/skills';
 export * from '../src/constants/bosses';
 export * from '../src/utils/seed';
 export * from '../src/utils/bossRaid';
+export * from '../src/utils/bossNight';
 export * from '../src/utils/bossCards';
 export * from '../src/utils/streakShield';
 export { phaseFor } from '../src/themes/scene';

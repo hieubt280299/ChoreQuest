@@ -413,6 +413,29 @@ export interface RaidWeek {
   maxHp?: number;
   result?: RaidResult;
   flips?: CardFlip[];
+  /** Demo only: strengths set by hand, oldest first. Dropped from any household save (`parseGameState`). */
+  demo?: DemoStrength[];
+}
+
+/**
+ * Demo only (v1.11): this week's boss with its strength set by hand at `at` on `date`. Hits that already landed stay as they
+ * were; quests done later, and the next midnight, change the strength by the usual rules. Only the boss's own field is used.
+ */
+export interface DemoStrength {
+  at: number;
+  date: string;
+  /** "Skip to next night": the boss goes through a night (heals, then midnight's changes) instead of a picked strength. */
+  night?: true;
+  /** Snow Golem: frost layers, 0–5. */
+  frost?: number;
+  /** Dust Dragon: the player its shield faces. */
+  faces?: CharacterId;
+  /** Mold Slime Twins: Sulan heals Bulan tonight, Bulan shields Sulan, or only Sulan / only Bulan is left, enraged. */
+  twins?: 'heal' | 'shield' | 'sulan' | 'bulan';
+  /** Hungry Ogre: the totems standing, oldest first. */
+  totems?: ('healing' | 'wind' | 'shield')[];
+  /** Clutter Goblin: guards standing, 0–4, at full HP. */
+  guards?: number;
 }
 
 // ---------------------------------------------------------------------------
