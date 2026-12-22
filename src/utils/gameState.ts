@@ -201,6 +201,7 @@ function parseRaids(raw: unknown): RaidWeek[] {
                 outcome,
                 ...(typeof result!.at === 'number' ? { at: result!.at } : {}),
                 ...(Array.isArray(result!.lastHit) ? { lastHit: result!.lastHit.filter(isCharacterId) } : {}),
+                ...(Array.isArray(result!.mostDamage) ? { mostDamage: result!.mostDamage.filter(isCharacterId) } : {}),
               },
             }
           : {}),

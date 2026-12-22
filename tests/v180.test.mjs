@@ -171,20 +171,22 @@ check('freezes: anything done that day counts (together too), late quests don\'t
   assert.deepEqual(onlyLate.freezes, [], 'its only streak was kept by the late entry');
 });
 
-check('3 freezes per chronicle, none carried over; no marker means counting starts now', () => {
+check('freezes per chronicle (2 since v1.11, 3 before), none carried over; no marker means counting starts now', () => {
   const streak = [log(day(-12), 'wife'), log(day(-11), 'wife'), log(day(-10), 'wife')];
   const next = m.advanceDays(running(streak, day(-10)), today);
-  assert.deepEqual(next.freezes.map((freeze) => freeze.date), [day(-9), day(-8), day(-7)]);
-  assert.equal(m.currentStreak(m.buildStreakIndex(next.logs, undefined, next.freezes), 'trash', 'wife', today).days, 0, 'broke on day 4');
+  const dates = [day(-9), day(-8), day(-7)].slice(0, m.STREAK_FREEZES_PER_CHRONICLE);
+  assert.deepEqual(next.freezes.map((freeze) => freeze.date), dates);
+  assert.equal(m.currentStreak(m.buildStreakIndex(next.logs, undefined, next.freezes), 'trash', 'wife', today).days, 0, 'broke once they ran out');
   const unmarked = running(streak, undefined);
   delete unmarked.freezesSettledOn;
   const started = m.advanceDays(unmarked, today);
   assert.deepEqual(started.freezes, []);
   assert.equal(started.freezesSettledOn, day(-1));
-  // A new chronicle brings 3 new ones.
+  // A new chronicle brings new ones: only freezes from its own days count.
   const ended = { ...next, chronicle: { id: 1, startDate: day(-20), endDate: day(-8), endsAtMs: 0 } };
-  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: day(-7), endDate: day(20) } }, 'wife'), 1);
-  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: day(-6), endDate: day(20) } }, 'wife'), 0);
+  const lastFreeze = dates.at(-1);
+  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: lastFreeze, endDate: day(20) } }, 'wife'), 1);
+  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: m.addDays(lastFreeze, 1), endDate: day(20) } }, 'wife'), 0);
   assert.ok(ended);
 });
 
@@ -301,10 +303,10 @@ check('server and hosting: hourly reminder jobs, authenticated endpoints, API ke
 // --- UI ---------------------------------------------------------------------------------
 check('tier pips explain every level; hearts sit on the partner\'s card', () => {
   const view = source('src/components/skills/SkillsView.tsx');
-  assert.match(view, /<TierPips level=\{level\} skill=\{skill\} \/>/);
+  assert.match(view, /<TierPips level=\{level\} skill=\{skill\} fresh=\{fresh\} \/>/);
   assert.match(source('src/components/skills/SkillPickerModal.tsx'), /<TierPips level=\{owned\?\.level \?\? 0\} skill=\{skill\} \/>/);
   assert.match(source('src/components/skills/SkillDescription.tsx'), /export function skillLevelTable/);
-  assert.match(source('src/components/dashboard/CharacterCard.tsx'), /<HeartButton to=\{id\} \/>/);
+  assert.match(source('src/components/dashboard/CharacterCard.tsx'), /<HeartButton to=\{id\} onFlying=\{setHeartFlying\} \/>/);
   const i18n = source('src/utils/i18n.ts');
   assert.match(i18n, /'skill\.shopSavvy\.name': 'Errand Runner'/);
   assert.match(i18n, /'skill\.shopSavvy\.name': 'Việc vặt'/);

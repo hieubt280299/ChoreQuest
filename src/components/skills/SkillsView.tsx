@@ -1,5 +1,5 @@
 import { ChevronUp, Plus } from 'pixelarticons/react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { HALL_OF_FAME_EVERY, MAX_SKILL_LEVEL, MAX_SKILLS_PER_CHARACTER, SKILL_POOL } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -11,6 +11,7 @@ import { availableSkillFilters, matchesSkillFilter, type SkillFilter } from '../
 import { CharacterName, NAME_SLOT, spliceName } from '../ui/CharacterName';
 import { Card } from '../ui/Card';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
+import { Glint } from '../ui/Glint';
 import { IconButton } from '../ui/IconButton';
 import { LevelBadge } from '../ui/LevelBadge';
 import { PageHeader } from '../ui/PageHeader';
@@ -19,20 +20,21 @@ import { Tooltip } from '../ui/Tooltip';
 import { SkillConfirm, type SkillChoice } from './SkillConfirm';
 import { SkillDescription, skillLevelTable, skillLevelValues } from './SkillDescription';
 import { spouseOf } from '../../constants/characters';
+import { useCardFlight } from '../../hooks/useCardFlight';
 import { useLater } from '../../hooks/useLater';
 
 /**
  * Four chunky tier pips. Given the skill, hovering or tapping them shows its values at all 4 levels, the current
- * one highlighted ("XP gain: 10% / 20% / 30% / 40%").
+ * one highlighted ("XP gain: 10% / 20% / 30% / 40%"). `fresh` pops the newest pip in.
  */
-export function TierPips({ level, skill }: { level: number; skill?: SkillDefinition }) {
+export function TierPips({ level, skill, fresh = false }: { level: number; skill?: SkillDefinition; fresh?: boolean }) {
   const { t } = useLanguage();
   const pips = (
     <span className="flex gap-1.5" aria-hidden>
       {[1, 2, 3, 4].map((tier) => (
         <span
           key={tier}
-          className={`h-3 w-6 ${level >= tier ? 'bg-ember-500 shadow-[inset_0_-3px_0_0_#a44a14,0_0_0_2px_#2b1a12]' : 'bg-parchment-300 shadow-[0_0_0_2px_#2b1a12]'}`}
+          className={`h-3 w-6 ${fresh && level === tier ? 'fx-pop fx-pop-late' : ''} ${level >= tier ? 'bg-ember-500 shadow-[inset_0_-3px_0_0_#a44a14,0_0_0_2px_#2b1a12]' : 'bg-parchment-300 shadow-[0_0_0_2px_#2b1a12]'}`}
         />
       ))}
     </span>
@@ -113,6 +115,8 @@ function SkillCard({
   onUnlock,
   onUpgrade,
   extra,
+  fresh,
+  arriving,
   characterLevel,
 }: {
   skill: SkillDefinition;
@@ -123,14 +127,27 @@ function SkillCard({
   onUnlock: () => void;
   onUpgrade: () => void;
   extra?: ReactNode;
+  /** Just learned or upgraded: a violet glint, and its icon and newest pip pop. */
+  fresh: boolean;
+  /** Just learned and still on its way: its place in the Learned list is kept, empty. */
+  arriving: boolean;
   characterLevel: number;
 }) {
   const { t } = useLanguage();
   return (
-    <Card className="!py-3 !pl-3 !pr-3">
+    <Card
+      className={`px-focus isolate !py-3 !pl-3 !pr-3 ${arriving ? 'opacity-0' : ''}`}
+      // Takes the focus when it lands in the Learned list, so a screen reader says where it went.
+      tabIndex={-1}
+      role="group"
+      aria-label={t(skill.nameKey as TranslationKey)}
+      data-skill={skill.id}
+    >
+      {fresh && <span aria-hidden className="skill-ward pointer-events-none absolute inset-0 -z-10" />}
+      <Glint tone="arcane" play={fresh} />
       <div className="flex items-center gap-3">
         <span
-          className={`flex h-12 w-12 shrink-0 items-center justify-center ${level > 0 ? 'px-slot-dark text-flame-300' : 'px-slot text-wood-500'}`}
+          className={`flex h-12 w-12 shrink-0 items-center justify-center ${level > 0 ? 'px-slot-dark text-flame-300' : 'px-slot text-wood-500'} ${fresh ? 'fx-pop' : ''}`}
         >
           <SkillIcon icon={skill.icon} size={24} />
         </span>
@@ -138,7 +155,7 @@ function SkillCard({
           <p className="text-xl font-extrabold leading-tight">{t(skill.nameKey as TranslationKey)}</p>
           <SkillDescription skill={skill} level={level} characterLevel={characterLevel} className="text-base leading-snug text-wood-600" />
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <TierPips level={level} skill={skill} />
+            <TierPips level={level} skill={skill} fresh={fresh} />
             {extra}
           </div>
         </div>
@@ -156,14 +173,25 @@ function SkillCard({
 
 /**
  * Your character's skills, split into Learned and Unlearned (hidden once all 8 slots are used). Each list
- * keeps the fixed pool order, and unlock buttons pause briefly after an unlock: the learned card leaves the
- * list, so a quick second tap would otherwise land on the skill that slid into its place.
+ * keeps the fixed pool order. A learned skill flies to its place in the Learned list and lights up there; unlock buttons
+ * pause until it lands, so a quick second tap can't hit the skill that slid into its place.
  */
 function SkillTree({ characterId }: { characterId: CharacterId }) {
   const { t } = useLanguage();
   const { state, unlockSkill, upgradeSkill, canActAs } = useGame();
   const [cooling, setCooling] = useState(false);
   const later = useLater();
+  // The skill just learned or upgraded, lit up for a moment (a learned one moves to the Learned list as it does).
+  const [fresh, setFresh] = useState<string | null>(null);
+  const freshLater = useLater();
+  const lightUp = (skillId: string) => {
+    setFresh(skillId);
+    freshLater(() => setFresh(null), 2600);
+  };
+  // The skill flying up to the Learned list.
+  const [arriving, setArriving] = useState<string | null>(null);
+  const prepareFlight = useCardFlight();
+  const tree = useRef<HTMLDivElement>(null);
   const [choice, setChoice] = useState<SkillChoice | null>(null);
   const [filter, setFilter] = useState<SkillFilter>('all');
   const character = state.characters[characterId];
@@ -178,10 +206,22 @@ function SkillTree({ characterId }: { characterId: CharacterId }) {
   const unlearned = notLearned.filter((skill) => matchesSkillFilter(skill, activeFilter));
   const slotsFull = character.skills.length >= MAX_SKILLS_PER_CHARACTER;
 
+  const cardOf = (skillId: string) => tree.current?.querySelector<HTMLElement>(`[data-skill="${skillId}"]`) ?? null;
   const unlock = (skillId: string) => {
+    // The card as it looks now: learning it takes it off the Unlearned list.
+    const flight = prepareFlight(cardOf(skillId));
     if (unlockSkill(characterId, skillId).ok) {
       setCooling(true);
-      later(() => setCooling(false), 600);
+      setArriving(skillId);
+      flight.start(
+        () => cardOf(skillId),
+        () => {
+          setArriving(null);
+          lightUp(skillId);
+          later(() => setCooling(false), 300);
+          cardOf(skillId)?.focus({ preventScroll: true });
+        },
+      );
     }
   };
   const card = (skill: SkillDefinition) => {
@@ -196,6 +236,8 @@ function SkillTree({ characterId }: { characterId: CharacterId }) {
         canUpgrade={level > 0 && level < MAX_SKILL_LEVEL && points > 0}
         onUnlock={() => setChoice({ skill, level })}
         onUpgrade={() => setChoice({ skill, level })}
+        fresh={fresh === skill.id}
+        arriving={arriving === skill.id}
         characterLevel={getLevelFromXp(character.xp)}
         extra={
           skill.effect.kind === 'mvp_tickets' && level > 0 ? (
@@ -209,7 +251,7 @@ function SkillTree({ characterId }: { characterId: CharacterId }) {
   };
 
   return (
-    <div className="space-y-5">
+    <div ref={tree} className="space-y-5">
       <CharacterSkillHeader character={character} />
       <section className="space-y-4" aria-label={t('skills.learned')}>
         <h2 className="px-title text-2xl">
@@ -251,8 +293,9 @@ function SkillTree({ characterId }: { characterId: CharacterId }) {
         onCancel={() => setChoice(null)}
         onConfirm={() => {
           if (choice) {
-            if (choice.level > 0) upgradeSkill(characterId, choice.skill.id);
-            else unlock(choice.skill.id);
+            if (choice.level > 0) {
+              if (upgradeSkill(characterId, choice.skill.id).ok) lightUp(choice.skill.id);
+            } else unlock(choice.skill.id);
           }
           setChoice(null);
         }}

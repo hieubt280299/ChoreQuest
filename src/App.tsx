@@ -105,14 +105,17 @@ export default function App() {
           <InviteBanner />
           <RewardBanner onOpen={() => setRewardsOpen(true)} />
           <TrialBanner onOpenWardrobe={() => setWardrobeOpen(true)} />
-          {view === 'dashboard' && <DashboardView onNavigate={setView} onOpenRewards={() => setRewardsOpen(true)} />}
-          {view === 'tasks' && (onBreak ? <QuestsClosed /> : <TasksView />)}
-          {view === 'boss' && <BossView celebrate={bossCelebrate} onCelebrated={() => setBossCelebrate(false)} />}
-          {view === 'skills' && <SkillsView />}
-          {view === 'history' && <HistoryView />}
-          {view === 'calendar' && <CalendarView />}
-          {view === 'settings' && <SettingsView />}
-          {view === 'demo' && demoMode && <DemoView />}
+          {/* Each page fades in (opacity only: a transform here would trap the pages' fixed toasts and dialogs). */}
+          <div key={view} className="view-in">
+            {view === 'dashboard' && <DashboardView onNavigate={setView} onOpenRewards={() => setRewardsOpen(true)} />}
+            {view === 'tasks' && (onBreak ? <QuestsClosed /> : <TasksView />)}
+            {view === 'boss' && <BossView celebrate={bossCelebrate} onCelebrated={() => setBossCelebrate(false)} />}
+            {view === 'skills' && <SkillsView />}
+            {view === 'history' && <HistoryView />}
+            {view === 'calendar' && <CalendarView />}
+            {view === 'settings' && <SettingsView />}
+            {view === 'demo' && demoMode && <DemoView />}
+          </div>
         </main>
       </div>
       <BottomNav view={view} onChange={setView} onOpenWardrobe={() => setWardrobeOpen(true)} />

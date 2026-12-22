@@ -1,18 +1,23 @@
 import { Clock } from 'pixelarticons/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { spouseOf } from '../../constants/characters';
 import type { CardReward } from '../../constants/gameRules';
 import { useSfx } from '../../context/AudioContext';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCharacterName } from '../../hooks/useCharacterName';
+import { useLater } from '../../hooks/useLater';
 import type { RaidWeek } from '../../types';
 import { cardDeck, flipsLeft, gridRevealed } from '../../utils/bossCards';
 import { isBreakDay, weekStart } from '../../utils/bossRaid';
 import { addDays, formatCountdown, formatDay, parseDateKey } from '../../utils/calculations';
+import { flyTo, shownOf } from '../../utils/flyTo';
 import type { TranslationKey } from '../../utils/i18n';
 import { Icon } from '../ui/Icon';
 import { CARD_RARITY, RewardCard } from './RewardCard';
+
+/** After the last flip: the card turns over and can be read before its prize flies off, in ms. */
+const PRIZES_FLY_AFTER_MS = 1100;
 
 type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
@@ -39,6 +44,7 @@ function timeLeft(at: number, now: number, t: Translate): string {
  * The shared reward card grid of a beaten boss, on the Boss screen: whose turn it is, a countdown to the automatic flips,
  * and the 12 cards (3 × 4 on phones, 4 × 3 wider, never wider than a phone-sized card). A flip pays at once and is read
  * out to screen readers; once neither player has flips left, every card turns over and the ones nobody took are greyed.
+ * After a player's last flip (never between flips), everything they won flies to the Home tab once: that's where it is.
  * Each turned-over card's label says what it holds, how rare it is and who took it.
  */
 export function RewardGrid({ grid }: { grid: RaidWeek }) {
@@ -54,6 +60,9 @@ export function RewardGrid({ grid }: { grid: RaidWeek }) {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
+
+  const cards = useRef<HTMLDivElement>(null);
+  const later = useLater();
 
   const deck = cardDeck(grid);
   const flips = grid.flips ?? [];
@@ -73,6 +82,13 @@ export function RewardGrid({ grid }: { grid: RaidWeek }) {
           : t('raid.cards.hint', { count: mine })
         : t('raid.cards.waiting', { partner: name(spouseOf(activeCharacter)) });
 
+  /** The prizes on this player's cards, once the last one is flipped. */
+  const sendHome = (indexes: number[]) =>
+    later(() => {
+      const prizes = indexes.map((index) => cards.current?.children[index]?.querySelector('[data-prize] svg'));
+      flyTo(prizes, () => shownOf('[data-nav="dashboard"]'));
+    }, PRIZES_FLY_AFTER_MS);
+
   return (
     <section className="raid-panel space-y-3 p-4" aria-labelledby="reward-cards">
       <div className="space-y-1.5">
@@ -89,7 +105,7 @@ export function RewardGrid({ grid }: { grid: RaidWeek }) {
           </p>
         )}
       </div>
-      <div className="mx-auto grid w-full max-w-[35rem] grid-cols-3 gap-3 p-1 sm:grid-cols-4" role="group" aria-label={t('raid.cards.title')}>
+      <div ref={cards} className="mx-auto grid w-full max-w-[35rem] grid-cols-3 gap-3 p-1 sm:grid-cols-4" role="group" aria-label={t('raid.cards.title')}>
         {deck.map((card, index) => {
           const taken = flips.find((item) => item.index === index);
           const up = !!taken || revealed;
@@ -115,6 +131,7 @@ export function RewardGrid({ grid }: { grid: RaidWeek }) {
                 const result = flipCard(index);
                 setError(result.ok ? null : result.error);
                 setAnnounce(result.ok ? t('raid.cards.youGot', { reward }) : '');
+                if (result.ok && mine === 1) sendHome([...flips.filter((item) => item.by === activeCharacter).map((item) => item.index), index]);
               }}
             />
           );

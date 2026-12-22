@@ -4,6 +4,7 @@ import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { FirstGlint } from '../ui/Glint';
 import { Icon } from '../ui/Icon';
 import { rewardCopy } from './rewardCopy';
 
@@ -16,7 +17,8 @@ export function RewardBanner({ onOpen }: { onOpen: () => void }) {
   const copy = rewardCopy(reward);
 
   return (
-    <Card tone="ember" className="flex flex-wrap items-center gap-3 p-4">
+    <Card tone="ember" className="isolate flex flex-wrap items-center gap-3 p-4">
+      <FirstGlint id={`reward:${reward.chronicleId}`} tone="gold" />
       <Icon as={Trophy} size={36} className="px-blink text-brick-700" />
       <div className="min-w-[12rem] flex-1">
         <p className="text-lg font-extrabold uppercase leading-tight">

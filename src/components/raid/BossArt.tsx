@@ -1,4 +1,4 @@
-import { DRAGON, DRAGON_KO, GOBLIN, GOBLIN_KO, GOLEM, GOLEM_KO, MYSTERY_BOSS, OGRE, OGRE_KO, TWIN_A, TWIN_A_KO, TWIN_B, TWIN_B_KO } from '../../assets/bossSprites';
+import { DRAGON, DRAGON_KO, GOBLIN, GOBLIN_KO, GOLEM, GOLEM_KO, ICON_DRAGON, ICON_GOBLIN, ICON_GOLEM, ICON_OGRE, ICON_TWINS, MYSTERY_BOSS, OGRE, OGRE_KO, TWIN_A, TWIN_A_KO, TWIN_B, TWIN_B_KO } from '../../assets/bossSprites';
 import type { Sprite } from '../../assets/sprites';
 import { useLanguage } from '../../context/LanguageContext';
 import type { BossId } from '../../types';
@@ -12,6 +12,15 @@ export const TWIN_SPRITES: [Sprite, Sprite] = [TWIN_A, TWIN_B];
 /** Each boss knocked out (the victory; the twins: both puddles). */
 export const BOSS_KO_SPRITES: Record<Exclude<BossId, 'twins'>, Sprite> = { golem: GOLEM_KO, dragon: DRAGON_KO, ogre: OGRE_KO, goblin: GOBLIN_KO };
 export const TWIN_KO_SPRITES: [Sprite, Sprite] = [TWIN_A_KO, TWIN_B_KO];
+
+/** Each boss's face, small enough for a line of text (the twins share one). */
+const BOSS_FACES: Record<BossId, Sprite> = { golem: ICON_GOLEM, dragon: ICON_DRAGON, twins: ICON_TWINS, ogre: ICON_OGRE, goblin: ICON_GOBLIN };
+
+/** A boss's face as an icon, named for screen readers. */
+export function BossFace({ boss, scale = 2 }: { boss: BossId; scale?: number }) {
+  const { t } = useLanguage();
+  return <PixelSprite frames={[BOSS_FACES[boss]]} scale={scale} className="shrink-0" title={t(`boss.${boss}` as TranslationKey)} />;
+}
 
 /**
  * Derived sprites are made once per sprite and kept: the same rows every render, so the memoised pixel drawing

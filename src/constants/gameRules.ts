@@ -418,8 +418,8 @@ export function dailyInterestCap(level: number): number {
   return level > 0 ? (interest?.effect.caps?.[level - 1] ?? 0) : 0;
 }
 
-/** Streak Freezes each player gets per chronicle (they don't carry over). */
-export const STREAK_FREEZES_PER_CHRONICLE = 3;
+/** Streak Freezes each player gets per chronicle (they don't carry over). v1.11: 2 (was 3). */
+export const STREAK_FREEZES_PER_CHRONICLE = 2;
 /** Normal Tickets a heart gives the player who receives it. */
 export const HEART_TICKETS = 1;
 /** XP for claiming the daily Normal Ticket, and for sending the daily heart (since v1.9). */

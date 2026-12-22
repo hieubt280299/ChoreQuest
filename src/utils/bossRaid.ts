@@ -419,10 +419,17 @@ export function raidThisWeek(state: Pick<GameState, 'raids'>, today: string): Ra
   return state.raids?.find((raid) => raid.week === week);
 }
 
+/** Who dealt the most damage, compared as shown on the party plates (whole numbers); both players on a tie. */
+export function mostDamage(damageBy: Record<CharacterId, number>): CharacterId[] {
+  const shown = CHARACTER_IDS.map((id) => Math.round(damageBy[id]));
+  const top = Math.max(...shown);
+  return CHARACTER_IDS.filter((_, index) => shown[index] === top);
+}
+
 /** The result a boss week has as of `today`, if it's settled: beaten, escaped (past Sunday) or left (a break began). */
 function resultOf(state: GameState, raid: RaidWeek, today: string): RaidResult | null {
   const fight = bossFight(state, raid, today);
-  if (fight.defeated) return { outcome: 'won', at: fight.wonAt, lastHit: fight.lastHit };
+  if (fight.defeated) return { outcome: 'won', at: fight.wonAt, lastHit: fight.lastHit, mostDamage: mostDamage(fight.damageBy) };
   if (today <= fight.lastDay) return null;
   return { outcome: fight.lastDay === addDays(raid.week, 6) ? 'escaped' : 'left' };
 }
@@ -474,11 +481,12 @@ export function currentBossFight(state: GameState, today: string): { raid: RaidW
   return { raid, fight: bossFight(state, raid, today) };
 }
 
-/** What a quest did to its week's boss (for the reward toast), if that week has a boss. */
-export function bossHitFor(state: GameState, log: Pick<TaskLog, 'id' | 'date'>, today: string): BossHit | null {
+/** What a quest did to its week's boss, and which boss (for the reward toast), if that week has one. */
+export function bossHitFor(state: GameState, log: Pick<TaskLog, 'id' | 'date'>, today: string): (BossHit & { boss: BossId }) | null {
   const raid = (state.raids ?? []).find((item) => item.week === weekStart(log.date) && item.boss);
-  if (!raid) return null;
-  return bossFight(state, raid, today).hits[log.id] ?? null;
+  if (!raid?.boss) return null;
+  const hit = bossFight(state, raid, today).hits[log.id];
+  return hit ? { ...hit, boss: raid.boss } : null;
 }
 
 /** The next boss after this week (for a quiet week or before the first boss): who, at which level, from which Monday. */

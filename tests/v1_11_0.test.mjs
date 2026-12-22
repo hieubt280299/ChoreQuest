@@ -267,10 +267,32 @@ check('the win is recorded by the quest that drops the boss (via settle), with t
   assert.equal(won.raids[0].result.outcome, 'won');
   assert.equal(won.raids[0].result.at, kill.timestamp);
   assert.deepEqual(won.raids[0].result.lastHit, ['husband', 'wife'], 'a Both quest: both players');
+  // The Dragon's shield faces the wife on Monday and Wednesday (half damage), so the husband's side of the Both quest hits harder.
+  assert.deepEqual(won.raids[0].result.mostDamage, ['husband'], 'kept with the win: who dealt the most by then');
   const undone = m.advanceDays({ ...won, logs: won.logs.filter((item) => item.id !== kill.id) }, day(3));
   assert.equal(undone.raids[0].result.outcome, 'won', 'undoing afterwards doesn\'t bring it back');
   const solo = m.advanceDays(game([log(day(0), 'husband', { baseXp: 999 })], [raid('dragon', 100)]), day(0));
   assert.deepEqual(solo.raids[0].result.lastHit, ['husband']);
+});
+
+check('the extra card flip goes to whoever dealt the most damage, not the last hit; both on a tie', () => {
+  // Golem, 1,000 HP: the wife deals 540 on Monday (1 frost layer), the husband finishes the last 460 on Tuesday.
+  const logs = [log(day(1), 'husband', { baseXp: 999 }), log(day(0), 'wife', { baseXp: 600 })];
+  const won = m.advanceDays(game(logs, [raid('golem', 1000)]), day(1)).raids[0];
+  assert.deepEqual(won.result.lastHit, ['husband']);
+  assert.deepEqual(won.result.mostDamage, ['wife']);
+  assert.deepEqual([m.flipsLeft(won, 'wife'), m.flipsLeft(won, 'husband')], [3, 2], 'the extra flip is the wife\'s');
+  // Compared as shown (whole numbers): 50.4 and 49.6 read 50 and 50, a tie, so both get it.
+  assert.deepEqual(m.mostDamage({ husband: 50.4, wife: 49.6 }), ['husband', 'wife']);
+  assert.deepEqual(m.mostDamage({ husband: 50.6, wife: 49.4 }), ['husband']);
+  // The Golem splits a Both hit evenly (the Dragon wouldn't: its shield halves one side).
+  const tie = m.advanceDays(game([log(day(0), 'both', { baseXp: 5000 })], [raid('golem', 100)]), day(0)).raids[0];
+  assert.deepEqual(tie.result.mostDamage, ['husband', 'wife'], 'a Both quest alone: a tie');
+  assert.deepEqual([m.flipsLeft(tie, 'wife'), m.flipsLeft(tie, 'husband')], [3, 3]);
+  // A win recorded before mostDamage was kept: its last hitter keeps the extra flip.
+  assert.equal(m.flipsLeft(raid('dragon', 100, { result: { outcome: 'won', at: 1, lastHit: ['husband'] } }), 'husband'), 3);
+  for (const language of ['en', 'vi']) assert.ok(m.translations[language]['raid.victory.mostDamage'] && !m.translations[language]['raid.victory.lastHit']);
+  assert.match(m.translations.en['raid.info.goal'], /Whoever deals more damage flips 1 more card/);
 });
 
 check('settle records a win a v1.10 phone saved; advanceDays is the same object when nothing is due', () => {
@@ -283,8 +305,21 @@ check('settle records a win a v1.10 phone saved; advanceDays is the same object 
 check('the quest toast shows the hit', () => {
   const hit = log(day(0), 'wife', { baseXp: 40, category: 'cleaning' });
   const state = game([hit], [raid('dragon')]);
-  assert.deepEqual(m.bossHitFor(state, hit, day(0)), { damage: 40 }, 'weak ×2, shielded ×0.5');
+  assert.deepEqual(m.bossHitFor(state, hit, day(0)), { boss: 'dragon', damage: 40 }, 'weak ×2, shielded ×0.5');
   assert.equal(m.bossHitFor(game([hit]), hit, day(0)), null, 'no boss, no hit');
+  // The boss's face says whose HP it is, with its name for screen readers.
+  assert.match(source('src/components/tasks/QuestToast.tsx'), /<BossFace boss=\{reward\.bossHit\.boss\} \/>/);
+  assert.match(source('src/components/raid/BossArt.tsx'), /BOSS_FACES: Record<BossId, Sprite>[\s\S]*?title=\{t\(`boss\.\$\{boss\}`/);
+});
+
+check('a learned skill flies to the Learned list, lights up and takes the focus; it just jumps there with motion off', () => {
+  const view = source('src/components/skills/SkillsView.tsx');
+  assert.match(view, /const flight = prepareFlight\(cardOf\(skillId\)\);\s*if \(unlockSkill\(characterId, skillId\)\.ok\)/, 'copied before it leaves its list');
+  assert.match(view, /setArriving\(null\);\s*lightUp\(skillId\);[\s\S]*?cardOf\(skillId\)\?\.focus\(\{ preventScroll: true \}\)/);
+  const flight = source('src/hooks/useCardFlight.ts');
+  assert.match(flight, /prefersReducedMotion\(\) \|\| getQuality\(\) === 'low'/);
+  assert.match(flight, /useEffect\(\(\) => \(\) => stop\.current\(\), \[\]\)/, 'leaving the page removes the flying copy');
+  assert.match(flight, /\['wheel', 'touchmove', 'keydown'\]/, 'scrolling by hand takes over');
 });
 
 // --- Breaks (v1.10) --------------------------------------------------------------------------------------------------
@@ -323,6 +358,7 @@ check('a usual week is counted per Chronicle day; weeks with no Chronicle day ar
 });
 
 // --- Reward cards ----------------------------------------------------------------------------------------------------
+// A won boss; `lastHit` stands in for who gets the extra flip (a result without `mostDamage` gives it to the last hitter).
 const wonRaid = (lastHit = ['wife'], extra = {}) => raid('dragon', 100, { result: { outcome: 'won', at: 1, lastHit }, ...extra });
 
 check('the deck: 12 cards, the same at every level with bigger amounts; averages 1x to 3x (±1%)', () => {
@@ -348,7 +384,7 @@ check('the grid is shuffled from the week and the boss: reopening never reshuffl
   assert.deepEqual(kinds(deck), kinds(m.BOSS_DECKS[0]));
 });
 
-check('flips: 2 each, 3 for the last hitter; a card already taken is refused; every card turns over at the end', () => {
+check('flips: 2 each, 3 for the top damage dealer; a card already taken is refused; every card turns over at the end', () => {
   let state = game([], [wonRaid(['wife'])]);
   assert.equal(m.flipsLeft(state.raids[0], 'wife'), 3);
   assert.equal(m.flipsLeft(state.raids[0], 'husband'), 2);
@@ -583,7 +619,7 @@ check('boss weeks, Streak Shields owned and used are saved in new fields and loa
         { week: WEEK, boss: 'kraken', level: 1, maxHp: 5 },
         { week: WEEK, boss: 'golem', level: 9, maxHp: 5 },
         { week: '2027-01-04', rest: true },
-        { week: WEEK, boss: 'golem', level: 2, maxHp: 50, result: { outcome: 'won', lastHit: ['wife', 'cat'] }, flips: [{ index: 99, by: 'wife', at: 1, date: WEEK }, { index: 3, by: 'wife', at: 1, date: WEEK, gold: 30 }] },
+        { week: WEEK, boss: 'golem', level: 2, maxHp: 50, result: { outcome: 'won', lastHit: ['wife', 'cat'], mostDamage: ['husband', 'dog'] }, flips: [{ index: 99, by: 'wife', at: 1, date: WEEK }, { index: 3, by: 'wife', at: 1, date: WEEK, gold: 30 }] },
       ],
       streakShields: { husband: -1, wife: 2.7 },
       shieldsUsed: [{ characterId: 'cat', date: WEEK, taskIds: [] }, { characterId: 'wife', date: WEEK, taskIds: ['x', 7] }],
@@ -592,7 +628,7 @@ check('boss weeks, Streak Shields owned and used are saved in new fields and loa
   const clean = m.fromHouseholdDoc(messy, day(1), false);
   assert.deepEqual(clean.raids, [
     { week: '2027-01-04', rest: true },
-    { week: WEEK, boss: 'golem', level: 2, maxHp: 50, result: { outcome: 'won', lastHit: ['wife'] }, flips: [{ index: 3, by: 'wife', at: 1, date: WEEK, gold: 30 }] },
+    { week: WEEK, boss: 'golem', level: 2, maxHp: 50, result: { outcome: 'won', lastHit: ['wife'], mostDamage: ['husband'] }, flips: [{ index: 3, by: 'wife', at: 1, date: WEEK, gold: 30 }] },
   ]);
   assert.deepEqual(clean.streakShields, { husband: 0, wife: 2 });
   assert.deepEqual(clean.shieldsUsed, [{ characterId: 'wife', date: WEEK, taskIds: ['x'] }]);
@@ -626,6 +662,7 @@ check('boss sprites fit their grids and use the shared palette', () => {
     'ITEM_TICKET', 'ITEM_GOLDEN_TICKET', 'ITEM_XP', 'ITEM_SHIELD', 'CARD_CREST', 'CARD_FILIGREE',
     'GOLEM_KO', 'DRAGON_KO', 'TWIN_A_KO', 'TWIN_B_KO', 'OGRE_KO', 'GOBLIN_KO',
     'MYSTERY_BOSS', 'FROST_FLAKE', 'FROST_FLAKE_OFF',
+    'ICON_GOLEM', 'ICON_DRAGON', 'ICON_TWINS', 'ICON_OGRE', 'ICON_GOBLIN',
   ]);
   const rows = (name) => [...blocks.find((block) => block[1] === name)[2].matchAll(/'([^']*)'/g)].map((row) => row[1]);
   for (const [name] of blocks.map((block) => [block[1]])) {
@@ -941,7 +978,7 @@ check('demo "Get a Streak Shield": a shield for the player, and a 3-day streak i
   assert.match(action, /const offer = canActAs\(activeCharacter\) && shields > 0 && !shieldUsedToday\(activeCharacter\) && keepable\.length > 0;/);
   assert.match(action, /<Modal open=\{open\} onClose=\{\(\) => setOpen\(false\)\} title=\{t\('shield\.confirmTitle'\)\}>/, 'it always asks first');
   const card = source('src/components/dashboard/CharacterCard.tsx');
-  assert.match(card, /\{shields > 0 && \(\s*<InventoryItem label=\{shieldLabel\}>/);
+  assert.match(card, /\{shields > 0 && \(\s*<InventoryItem label=\{shieldLabel\} amount=\{shields\} tone="azure">/);
   // Five slots (with big counts) don't fit one row on a phone: each is a slot of its own, and they wrap.
   assert.match(card, /<div className="flex flex-wrap gap-x-2\.5 gap-y-3">/);
   assert.match(card, /wrapperClassName="px-slot inline-flex h-10"/);
@@ -991,6 +1028,84 @@ check('own spin: while the wheel turns, the ticket is spent but the gold, a Gold
   assert.match(context, /setTurningSpins\(\(current\) => \(\{ \.\.\.current, \[spinId\]: Number\.POSITIVE_INFINITY \}\)\);\s+const \{ result, saved \} = commit\(/);
   assert.match(context, /Object\.keys\(turningSpins\), \{ keepSpentTicket: true \}/);
   assert.match(source('src/components/dashboard/WheelOfFortune.tsx'), /const finish = \(\) => \{[\s\S]*?revealSpin\(spin\.id\);[\s\S]*?setResult\(spin\)/);
+});
+
+check('Streak Freezes: 2 per Chronicle; Freeze and Shield texts each name their job (a day off, a busy day)', () => {
+  assert.equal(m.STREAK_FREEZES_PER_CHRONICLE, 2, 'was 3');
+  const en = m.translations.en;
+  const vi = m.translations.vi;
+  for (const key of ['freeze.tooltip', 'freeze.tooltipOne']) {
+    assert.match(en[key], /For a day off: if you do no quests/, key);
+    assert.match(vi[key], /Dành cho ngày nghỉ/, key);
+  }
+  for (const key of ['shield.tooltip', 'shield.tooltipOne', 'shield.help']) {
+    assert.match(en[key], /For a busy day: .*3\+ day streaks you can’t get to today/, key);
+    assert.match(vi[key], /Dành cho ngày bận/, key);
+  }
+  assert.match(en['shield.help'], /On a day off, Streak Freezes keep your streaks by themselves/);
+  const quests = m.PATCH_NOTES[0].notes.quests;
+  assert.ok(quests.en.includes('Streak Freezes: 2 per Chronicle instead of 3.') && quests.vi.includes('Đóng băng chuỗi: 2 lần mỗi Mùa thay vì 3.'));
+});
+
+check('shielded quests: an azure ward under the text, a shield badge and an azure streak chip; one-off motion', () => {
+  const card = source('src/components/tasks/TaskCard.tsx');
+  assert.match(card, /const warded = !done && shieldedBy\.length > 0;/, 'only quests still to do');
+  assert.match(card, /warded \|\| golden \|\| stamped \? 'isolate' : ''/);
+  assert.match(card, /className="shield-ward shield-sheen pointer-events-none absolute inset-0 -z-10 overflow-hidden"/, 'the ward sits under the text');
+  assert.doesNotMatch(card, /safeToday|shield-tag/, 'no tag: the badge and the chip already say it');
+  assert.match(card, /prev\.shieldedBy\.join\(\) === next\.shieldedBy\.join\(\)/, 'the memoized row updates when a shield goes up');
+  const view = source('src/components/tasks/TasksView.tsx');
+  assert.match(view, /shieldedToday\.get\(id\)\?\.has\(task\.id\) && !streaks\[index\]\.doneToday/, 'until its player does the quest');
+  const badge = source('src/components/tasks/StreakBadge.tsx');
+  assert.match(badge, /if \(shielded\) \{[\s\S]*?<Icon as=\{Shield\}[\s\S]*?t\('shield\.chip'/);
+  assert.match(source('src/components/tasks/StreakShieldAction.tsx'), /className="shield-banner shield-sheen/);
+  const css = source('src/index.css');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.shield-sheen::after \{\s*animation: none;/);
+  assert.doesNotMatch(css, /shield-[a-z]+ \{[^}]*infinite/, 'nothing loops');
+  for (const language of ['en', 'vi']) {
+    for (const key of ['shield.chip', 'shield.chipHelp']) assert.ok(m.translations[language][key], `${language} ${key}`);
+  }
+  assert.equal(m.translations.en['shield.chip'].replace('{{days}}', 5), '5-day streak, safe today');
+});
+
+check('one-off effects: one colour per meaning, played once under the text, off with reduced motion or low graphics', () => {
+  const css = source('src/index.css');
+  const effects = css.slice(css.indexOf('.fx-glint {'), css.indexOf('Low graphics quality'));
+  assert.doesNotMatch(effects, /infinite/, 'nothing loops');
+  for (const tone of ['gold', 'moss', 'arcane', 'azure', 'crimson']) assert.match(effects, new RegExp(`\\.fx-${tone} \\{`), tone);
+  const reduced = effects.slice(effects.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+  for (const name of ['fx-glint', 'fx-glint::after', 'fx-pop', 'fx-burst', 'fx-beckon', 'view-in']) assert.ok(reduced.includes(`.${name}`), name);
+  // With its animation off, a glint is invisible.
+  assert.match(css, /\.fx-glint \{[^}]*opacity: 0;/);
+  assert.match(css, /\.px-blink \{\s*animation: px-blink 1s steps\(1\) 4;/, 'blinking stops within 5 seconds');
+  // framer-motion follows the reduced-motion setting too.
+  assert.match(source('src/main.tsx'), /<MotionConfig reducedMotion="user">/);
+  // Pages fade by opacity only: a transform would trap their fixed toasts and dialogs.
+  assert.match(css, /@keyframes view-in \{\s*from \{\s*opacity: 0;\s*\}\s*\}/);
+  assert.match(source('src/components/ui/Glint.tsx'), /const \[rises, setRises\] = useState\(0\)/, 'nothing plays just by opening a page');
+  // A finished quest is stamped, then leaves; it can't be tapped meanwhile, and leaves at once with motion off.
+  const view = source('src/components/tasks/TasksView.tsx');
+  assert.match(view, /if \(prefersReducedMotion\(\) \|\| getQuality\(\) === 'low'\) return;\s*setStamped/);
+  assert.match(view, /if \(splitDone\) return !done \|\| stamped\.has\(task\.id\);/);
+  const card = source('src/components/tasks/TaskCard.tsx');
+  assert.match(card, /leaving \? 'pointer-events-none' : ''/);
+  assert.match(card, /prev\.stamped === next\.stamped &&\s*prev\.leaving === next\.leaving/);
+  assert.match(card, /const golden = lucky && !done && !warded;/);
+});
+
+check('flights are for single moments: a heart, a new avatar, and all boss prizes once after the last flip', () => {
+  const fly = source('src/utils/flyTo.ts');
+  assert.match(fly, /prefersReducedMotion\(\) \|\| getQuality\(\) === 'low'/);
+  assert.match(fly, /if \(from\.length === 0 \|\| !place\(\)\) \{\s*land\(\);/, 'nothing waits for a flight that never starts');
+  assert.match(source('src/index.css'), /\.fly-item \{[^}]*pointer-events: none;/, 'never takes a tap');
+  // Between flips nothing flies, so the next card can be opened right away.
+  const grid = source('src/components/raid/RewardGrid.tsx');
+  assert.match(grid, /if \(result\.ok && mine === 1\) sendHome\(/);
+  assert.equal(grid.match(/sendHome\(/g).length, 1);
+  assert.equal(source('src/components/auth/Navigation.tsx').match(/data-nav=\{item\.id\}/g).length, 2, 'the bottom bar and the side menu');
+  // The heart and the top bar's portrait change as the flight lands.
+  assert.match(source('src/components/dashboard/CharacterCard.tsx'), /\{heart && !heartFlying && <ReceivedHearts/);
+  assert.match(source('src/components/cosmetics/RewardPickerModal.tsx'), /holdPortrait\(\{ id: me, avatar: worn \}\);\s*flyTo\([\s\S]*?\(\) => holdPortrait\(null\)\)/);
 });
 
 check('Wheel bad-luck protection: each own miss moves 0.1% from a miss to the jackpot (max 20%), anyone\'s jackpot resets both', () => {

@@ -179,6 +179,7 @@ export function BottomNav({
                     onChange(item.id);
                     setMoreOpen(false);
                   }}
+                  data-nav={item.id}
                   aria-current={active ? 'page' : undefined}
                   className={tabClass(active)}
                 >
@@ -240,6 +241,7 @@ export function SideNav({
                 disabled={(locked && !active) || closed}
                 title={closed ? questsClosed! : undefined}
                 onClick={() => onChange(item.id)}
+                data-nav={item.id}
                 aria-current={active ? 'page' : undefined}
                 className={`px-tab w-full px-4 py-2.5 text-lg ${active ? 'translate-x-2' : ''}`}
               >

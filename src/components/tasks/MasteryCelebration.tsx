@@ -7,6 +7,7 @@ import { useDialogA11y } from '../../hooks/useDialogA11y';
 import type { CharacterId } from '../../types';
 import { Button } from '../ui/Button';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
+import { Glint } from '../ui/Glint';
 import { GoldCounter } from '../ui/GoldCounter';
 import { Icon } from '../ui/Icon';
 import { LevelBadge } from '../ui/LevelBadge';
@@ -43,15 +44,17 @@ export function MasteryCelebration({
 
       <motion.div
         {...celebrationMotion}
-        className="px-panel px-panel-ember relative w-full max-w-sm p-6 text-center"
+        className="px-panel px-panel-ember relative isolate w-full max-w-sm p-6 text-center"
       >
+        <Glint tone="gold" />
         <div className="mx-auto mb-3 flex items-center justify-center gap-2 text-brick-700">
           <Icon as={Crown} size={36} className="px-blink" />
         </div>
         <div
-          className="mx-auto mb-4 flex h-32 w-32 items-end justify-center"
+          className="relative mx-auto mb-4 flex h-32 w-32 items-end justify-center"
           style={{ backgroundImage: 'radial-gradient(circle, rgba(255,224,138,0.9) 0%, rgba(255,224,138,0) 70%)' }}
         >
+          <span aria-hidden className="fx-burst" />
           <span className="bob">
             <CharacterAvatar id={characterId} scale={6} framed={false} />
           </span>

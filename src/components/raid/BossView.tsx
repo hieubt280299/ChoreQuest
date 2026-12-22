@@ -108,7 +108,8 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
       : escaped?.boss
         ? t('raid.quiet', { boss: bossName(escaped.boss), date: nextDate })
         : t('raid.upcoming', { date: nextDate });
-  const lastHit = live?.raid.result?.lastHit ?? [];
+  // Who dealt the most damage (the extra card flip); a win recorded before that was kept names its last hitter.
+  const topDamage = live?.raid.result?.mostDamage ?? live?.raid.result?.lastHit ?? [];
   const daysLeft = live ? dayCount(bossDay, live.fight.lastDay) : 0;
   const hits = live ? weekHits(state, live.raid, live.fight) : [];
 
@@ -158,10 +159,10 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
                     {t('raid.victory.title')}
                   </p>
                   <p className="bg-[#140c16]/80 px-2 py-0.5 text-sm font-extrabold uppercase text-[#fffbeb]">{t('raid.victory.beaten', { boss: bossName(boss) })}</p>
-                  {lastHit.length > 0 && (
+                  {topDamage.length > 0 && (
                     <p className="flex items-center gap-1 bg-[#140c16]/80 px-2 py-0.5 text-sm font-bold text-[#fffbeb]">
                       <Icon as={Trophy} size={12} className="text-[#f59e0b]" />
-                      {t('raid.victory.lastHit', { who: lastHit.length > 1 ? t('tasks.both') : name(lastHit[0]) })}
+                      {t('raid.victory.mostDamage', { who: topDamage.length > 1 ? t('tasks.both') : name(topDamage[0]) })}
                     </p>
                   )}
                 </div>

@@ -29,14 +29,14 @@ export const PATCH_NOTES: VersionConfig[] = [
         en: [
           'Weekly Boss Raid: a new boss arrives every Monday on the new Boss tab, and every quest you finish hits it.',
           'Hit its weakness for x2 damage, and beat it by Sunday night.',
-          'Beat the boss to flip reward cards together for tickets, gold, XP and Streak Shields.',
+          'Beat the boss to flip reward cards together for tickets, gold, XP and Streak Shields. Whoever deals more damage flips an extra card.',
           'Streak Shield: use one on a busy day to keep all your streaks.',
           'New skills: Weekday Warrior and Weekend Hero.',
         ],
         vi: [
           'Đánh trùm hằng tuần: mỗi thứ Hai có một con trùm mới ở thẻ Trùm, và mỗi nhiệm vụ bạn làm đều đánh trúng nó.',
           'Đánh vào điểm yếu để gây x2 sát thương, và hạ trùm trước tối Chủ nhật.',
-          'Hạ trùm để cùng nhau lật thẻ thưởng: vé, vàng, EXP và Khiên chuỗi.',
+          'Hạ trùm để cùng nhau lật thẻ thưởng: vé, vàng, EXP và Khiên chuỗi. Ai gây nhiều sát thương hơn được lật thêm 1 thẻ.',
           'Khiên chuỗi: dùng vào ngày bận rộn để giữ mọi chuỗi của bạn.',
           'Kỹ năng mới: Chiến binh ngày thường và Anh hùng cuối tuần.',
         ],
@@ -80,11 +80,13 @@ export const PATCH_NOTES: VersionConfig[] = [
           'Cooking quests: 35 XP and 35 gold instead of 40 / 40.',
           'Heavy quests: Vacuum House and Mop House 37 / 37 instead of 42 / 42, Supermarket Shopping 40 / 40 instead of 45 / 45, Clean Bathroom 50 XP / 55 gold instead of 55 / 60.',
           'Heavy quests now start at 36 XP instead of 41.',
+          'Streak Freezes: 2 per Chronicle instead of 3.',
         ],
         vi: [
           'Nhiệm vụ nấu ăn: 35 EXP và 35 vàng thay vì 40 / 40.',
           'Việc nặng: Hút bụi nhà và Lau nhà 37 / 37 thay vì 42 / 42, Đi siêu thị 40 / 40 thay vì 45 / 45, Cọ rửa nhà vệ sinh 50 EXP / 55 vàng thay vì 55 / 60.',
           'Việc nặng giờ bắt đầu từ 36 EXP thay vì 41.',
+          'Đóng băng chuỗi: 2 lần mỗi Mùa thay vì 3.',
         ],
       },
       fixes: {

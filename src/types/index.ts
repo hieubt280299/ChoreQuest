@@ -260,8 +260,8 @@ export interface RewardToast {
   streakDays?: Partial<Record<CharacterId, number>>;
   streakGold?: Partial<Record<CharacterId, number>>;
   levelUps: LevelUpReward[];
-  /** What the quest did to this week's boss: its damage, or a miss (the Hungry Ogre's Wind totem). */
-  bossHit?: { damage: number; missed?: boolean };
+  /** What the quest did to this week's boss, and which one: its damage, or a miss (the Hungry Ogre's Wind totem). */
+  bossHit?: { boss: BossId; damage: number; missed?: boolean };
 }
 
 /** What one character got for levelling up. */
@@ -378,13 +378,15 @@ export type BossId = 'golem' | 'dragon' | 'twins' | 'ogre' | 'goblin';
 export type BossLevel = 1 | 2 | 3 | 4 | 5;
 
 /**
- * How a boss week ended: beaten (`at` the winning hit, `lastHit` who finished that quest), escaped (not beaten by
- * Sunday), or left (a break began before it was beaten: no win, no escape).
+ * How a boss week ended: beaten (`at` the winning hit, `lastHit` who finished that quest, `mostDamage` who had dealt the
+ * most damage by then), escaped (not beaten by Sunday), or left (a break began before it was beaten: no win, no escape).
  */
 export interface RaidResult {
   outcome: 'won' | 'escaped' | 'left';
   at?: number;
   lastHit?: CharacterId[];
+  /** Who dealt the most damage to the boss, as shown (whole numbers); both players on a tie. They get an extra flip. */
+  mostDamage?: CharacterId[];
 }
 
 /** One reward card turned over: `index` is its place in the grid; it keeps what it paid for the gold race. */

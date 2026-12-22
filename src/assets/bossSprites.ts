@@ -1167,3 +1167,75 @@ export const FROST_FLAKE_OFF: Sprite = [
 ];
 
 // --- end of the mystery silhouette ---
+
+// --- boss faces: 14 pixels wide, for tight spots such as the quest toast ---
+export const ICON_GOLEM: Sprite = [
+  'D)....DD....)D',
+  'D?)..D?(D..)?D',
+  '.D()D)(()D)(D.',
+  '..D)VVVVVV)D..',
+  '..DVVVVVVVVD..',
+  '.DVVVVVVVVVVD.',
+  '.DV((VVVV((VD.',
+  '.DVV(VVVV(VVD.',
+  '.DZVVVDDVVVZD.',
+  '.DZDjDjjDjDZD.',
+  '..DZDjDDjDZD..',
+  '...DDDDDDDD...',
+];
+export const ICON_DRAGON: Sprite = [
+  'Dt..........tD',
+  '.Dt........tD.',
+  '.DtD......DtD.',
+  '..DtDDDDDDtD..',
+  '..D--------D..',
+  '.D-UU----UU-D.',
+  '.D-uUu--uUu-D.',
+  '.Duu------uuD.',
+  '..DuuDuuDuuD..',
+  '..DtDtDDtDtD..',
+  '..DuTTTTTTuD..',
+  '...DDDDDDDD...',
+];
+export const ICON_TWINS: Sprite = [
+  '...DD....DD...',
+  '..DqqD..D]]D..',
+  '.DqqqqDD]]]]D.',
+  'DqqnqqDD]]N]]D',
+  'DqIDnqDD]qDN]D',
+  'DnnnnnDDNNNNND',
+  'DnDDDDDDDDDDND',
+  'DnttTtDDtTttND',
+  'DnTTTTDDTTTTND',
+  'DnDtDtDDtDtDND',
+  '.DmmmmDDMMMMD.',
+  '..DDDD..DDDD..',
+];
+export const ICON_OGRE: Sprite = [
+  '.Dt........tD.',
+  '.DtD.DDDD.DtD.',
+  '..DtD3333DtD..',
+  '..D33333333D..',
+  '.D3333333333D.',
+  '.D3DD3333DD3D.',
+  '.D3UU3KK3UU3D.',
+  '.DK33KJJK33KD.',
+  '.DKtDDDDDDtKD.',
+  '.DKtTTTTTTtKD.',
+  '..DKKKKKKKKD..',
+  '...DDDDDDDD...',
+];
+export const ICON_GOBLIN: Sprite = [
+  'D............D',
+  'DHD..DDDD..DHD',
+  'D+HDDqqqqDDH+D',
+  '.D+HqqqqqqH+D.',
+  '..D+HHHHHH+D..',
+  '..DUUHHHHUUD..',
+  '..D+UH==HU+D..',
+  '..D+HH==HH+D..',
+  '..DtDtDtDtDD..',
+  '..D+DDDDDD+D..',
+  '...D++++++D...',
+  '....DDDDDD....',
+];

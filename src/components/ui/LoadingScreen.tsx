@@ -8,7 +8,7 @@ export function LoadingScreen() {
       <PixelSprite frames={FIRE} fps={6} scale={5} />
       <p className="px-wordmark text-base">ChoreQuest</p>
       <p className="font-arcade text-[10px] text-parchment-300">
-        LOADING<span className="px-blink">_</span>
+        LOADING<span className="px-blink px-blink-on">_</span>
       </p>
     </div>
   );

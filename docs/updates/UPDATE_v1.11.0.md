@@ -99,7 +99,8 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 #### Win, escape and last hit
 
 * **Recording the result.** The win is recorded by the op that drops the boss to 0, and by `settle` as a safety net, so a quest saved by a v1.10 phone still counts. The record keeps `{ outcome: 'won', at, lastHit }`.
-* **Last hit:** whoever finished the quest that dropped the boss to 0 (both players for a Both quest). They get a 3rd flip on the reward cards. Twins: the quest that drops the last twin.
+* **Last hit:** whoever finished the quest that dropped the boss to 0 (both players for a Both quest). Twins: the quest that drops the last twin. Kept for the victory replay; the 3rd flip went to the last hitter until 2026-12-22.
+* **Most damage** (decided 2026-12-22): whoever dealt more damage up to the winning hit gets a 3rd flip on the reward cards, not the last hitter. Compared as the party plates show it, in whole numbers; both players on a tie (e.g. a fight won by Both quests alone). Recorded with the win (`result.mostDamage`), so it's final like the win. The victory banner says "Most damage: {who}" ("Both" on a tie), and the boss info adds "Whoever deals more damage flips 1 more card (both of you on a tie)."
 * **Escape:** settled at the first `settle` after Sunday: `{ outcome: 'escaped' }`, the quiet week, then the level drop. A fight ended early by a break settles as `{ outcome: 'left' }` instead (see Breaks).
 * **Push:** the phone that records the win (the last hitter's, or the one whose `settle` records it) calls a new `/api/boss` (modelled on `api/heart.ts`). The server announces only a fresh win stored in `game.raids`, once per boss week, to the other account. The partner gets "{boss} is down! Flip your reward cards." / "{boss} đã gục! Lật thẻ thưởng nào."
 
@@ -127,7 +128,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
     * **During a break:** "No boss raids during the break", and the reward cards if some are still waiting.
 * **Home** (`BossBanner`, under the Today card): a slim banner that opens the Boss screen: the boss's picture, name, level, HP bar and days left; knocked out, with "Defeated!" or your flips left, once it's beaten; who comes next (the hooded mystery shape) in a quiet week or once the cards are done. During a break, only if reward cards are waiting. The cabin scene stays as it was.
 * **Quest cards:** a sword "x2" chip on quests the boss is weak to, with a tooltip (like the Lucky chip). Not in the Yesterday view.
-* **After a quest:** the reward toast adds the hit ("−42 HP"; "Missed!" on a Wind miss).
+* **After a quest:** the reward toast adds the hit ("−42 HP"; "Missed!" on a Wind miss) next to a small face of the boss (its own 14×12 icon per boss, the twins share one), so it's clear whose HP it is (2026-12-22).
 * **Sprites** (`assets/bossSprites.ts`, revised 2026-12-15 to be scary): the Snow Golem (a hunched giant of stone and ice, a crystal heart, frost eyes and fangs, 64×62), the Dust Dragon (horned and roaring, tattered wings spread, a barbed tail, 74×62), Sulan and Bulan (mould slimes with burning eyes and maws of fangs, 36×34 each), the Hungry Ogre (a rust-red brute with tusks, a bloodied apron and a huge cleaver, 66×64), the Clutter Goblin (long ears, burning eyes, a jagged dagger, a sack of junk, 48×48), a junk-heap guard, 3 skull totems, the Dragon's spiked shield, the frost counter's snowflakes (`FROST_FLAKE`, lit and unlit), the next boss's hooded mystery shape (`MYSTERY_BOSS`), the reward card items and the card back's crest and corners. A darker palette for them (blood, burning eyes, frost glow, slate, mould, bone, dust, soot). Original pixel art, no emoji, every text in EN + VI.
 * **Demo** (the **Demo mode** tab, demo only; added 2026-12-18): every demo tool in one place, grouped as Chronicle (Finish this Chronicle, Try a break / End the break now), Boss Raid (Try a boss, Beat this week's boss), Streak Shield (Get a Streak Shield) and Music (the Christmas songs preview), with Exit demo at the bottom. On phones it's in the More drawer, on wide screens in the side menu; leaving the demo goes back Home. Settings and the Sound card no longer hold demo tools (the Account card still says it's a demo and can exit it).
     * **"Try a boss"** (added 2026-12-15): pick any boss and level, and this week gets it at full HP (quests already logged this week don't count against it). A day picker shows the fight as on any day of this week, to check how each strength builds up (frost, totems and guards each midnight; the Dragon's daily side; the Twins' heal and shield days). Quests logged still count for today.
@@ -148,7 +149,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
     boss?: BossId;
     level?: 1 | 2 | 3 | 4 | 5;
     maxHp?: number;
-    result?: { outcome: 'won' | 'escaped' | 'left'; at?: number; lastHit?: CharacterId[] };
+    result?: { outcome: 'won' | 'escaped' | 'left'; at?: number; lastHit?: CharacterId[]; mostDamage?: CharacterId[] };
     // Each flip keeps the day and the gold and XP it paid, for the gold race (section 2).
     flips?: { index: number; by: CharacterId; at: number; date: string; gold?: number; xp?: number; auto?: true }[];
   }
@@ -192,7 +193,7 @@ The household's 8 full weeks of play (2026-10-05 to 2026-11-29, export of 2026-1
     * **Rarity:** legendary: the top prize; epic: Golden, Big gold; rare: Tickets, Gold, Shield; common: Ticket, XP, Small.
     * **Countdown:** "Cards left turn over in 2d 4h", while this week's grid has flips left and next Monday's boss will come.
     * The deck for the boss's level is shuffled with a Fisher–Yates seeded from the week and boss, so reopening the app never reshuffles.
-3. **Flips:** 2 each, 3 for a last hitter (`flipCardOnState(state, characterId, index, today, now)`: an op never reads the clock itself).
+3. **Flips:** 2 each, 3 for whoever dealt the most damage (`flipCardOnState(state, characterId, index, today, now)`: an op never reads the clock itself).
     * A flipped card turns face up for both, with the flipper's name, and its reward is paid right away.
     * If both tap the same card at once, the transaction rejects the second: "Your partner just took that card. Pick another." / "Người ấy vừa lật thẻ này. Chọn thẻ khác nhé." (`raid.error.cardTaken`).
 4. **Waiting:** after your flips, the screen says "Waiting for {partner}…" / "Đang chờ {partner}…" and shows their flips live. There's always a partner to wait for: a household can only play once both have joined (`canPlay`), so no boss is beaten before that.
@@ -329,6 +330,46 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 
 **Quests** (2026-12-21): Cooking and Heavy quests 5 XP and 5 gold less: Cook Lunch, Cook Dinner and Cook Pet's Food 35 / 35 (were 40 / 40); Vacuum House and Mop House 37 / 37 (42 / 42); Supermarket Shopping 40 / 40 (45 / 45); Clean Bathroom 50 XP / 55 gold (55 / 60). Heavy now starts at **36 XP** (`HEAVY_MIN_XP`, was 41), so none of them falls into Moderate. Saved built-ins still on the v1.10 values move (`V111_REBALANCE`); edited quests stay. Boss damage follows base XP, so for up to 4 weeks (until the usual week catches up) bosses are about 6% harder.
 
+**Streak Freezes and Streak Shields** (2026-12-22):
+
+* **2 Streak Freezes per Chronicle** (was 3), from the running Chronicle on. On the real log (2026-10-05 to 2026-12-02) a day off that would break a 3+ day streak came about twice a month per player, so 2 still cover a usual month.
+* **Clearer jobs in the texts** (EN + VI): a Freeze is for a day off (used by itself when no quest is done), a Shield for a busy day (used on the Quests tab to keep the 3+ day streaks not done yet). That busy-day case is the common one: about 10 days a month per player on the same log. The Shield's help under its button adds that Freezes cover days off by themselves.
+* **Not changed** (decided 2026-12-22): a Shield used on a day that ends with no quest done still counts as spent (no Freeze is used that day); the suggested refund wasn't taken.
+* **Shielded quests on the Quests tab** (2026-12-22): once a Shield is up, every quest it keeps shows it until its player does that quest today.
+    * **Row:** an azure ward (a 3px azure rim, a thin white inner line and a soft glow over a light azure tint), drawn under the text (`isolate` on the card, the ward at `-z-10`), so the text keeps its contrast: 4.7:1 or more for every text colour in every theme (the lowest is Cottage's wood-600).
+    * **Badge:** a gold-rimmed azure shield on the quest's icon.
+    * **No tag:** a "Safe today" tag was tried and removed (2026-12-22): it took too much of the row, and the badge and the chip already say it by shape.
+    * **Streak chip:** the shielded player's chip turns azure with a shield instead of the flame (white on azure, 6.7:1); screen readers hear "5-day streak, safe today", and its tooltip adds that a Streak Shield keeps it even if the quest is skipped.
+    * **Banner:** "Shield up: n streaks safe today" above the quests becomes a matching deep-azure banner with the same badge (white text, 10:1).
+    * **Motion:** a one-off sheen across the row and banner and a pop of the badge when they show. Nothing loops; no motion with reduced motion or low graphics.
+    * **Colours:** the azure is the same in every theme, so the Shield always looks like the Shield against the warm cabin palettes.
+
+**One-off effects across the app** (2026-12-22): the Shield's effect, made shared (`components/ui/Glint.tsx`, `.fx-*`).
+
+* **One colour per meaning:** gold = a reward or luck, green = done, violet = a skill grows, crimson = the boss, azure = protected. An icon, a number or words always say it too.
+* **Where:**
+
+| Moment | Effect |
+| --- | --- |
+| A quest is finished | The row glints green and its check stamps in, then it fades while the rows below slide up (0.48 s; it can't be tapped meanwhile). The toast glints gold, its coin and the boss damage pop, and "Done today" glints green |
+| Every quest is done | The "all done" card is green, with a glint |
+| Today's Lucky Quest | A gold ward on its row (a Streak Shield's azure one goes first), with a glint the first time |
+| Gold, tickets, Freezes, Shields or XP go up | That slot (or the XP bar) glints and pops; the level badge pops on a new level. Shield icons are azure here too |
+| A skill is learned or upgraded | A learned skill lifts off the Unlearned list and flies to its place in the Learned list while the page scrolls with it (about 1 s; scrolling by hand takes over), then takes the focus. The card glints violet, its icon and newest pip pop, and it stays violet for 2.6 s |
+| A heart is sent (once a day) | Three hearts fly from the button to the partner's portrait; the beating heart shows there as they land (was: hearts floating up and fading) |
+| An avatar is unlocked (once per Chronicle) | It flies from the reward dialog to the portrait in the top bar, which changes as it lands |
+| The last boss card is flipped (once per boss, per player) | About a second later, everything that player won flies to the Home tab together. Nothing flies between flips, so the next card can be opened at once |
+| Boss banner on Home | A crimson glint for a new boss, a gold one when cards are waiting; the HP bar slides |
+| Level-up, Mastery, jackpot | Gold rays burst behind the hero, and the card glints |
+| Wheel win, Chronicle reward banner | A gold glint |
+| Switching tabs | The page fades in (0.18 s) |
+
+* **Flights are for single moments** (decided 2026-12-22): never for something repeated, such as each card flip, each quest hitting the boss or each Wheel win.
+* **Rules:** each plays once and never loops; it's drawn under the text and leaves nothing behind; opening a page doesn't replay a gain, and a "first time" glint plays once per app start.
+* **Contrast:** at rest, text on the gold ward and the green card is 5:1 or more in every theme. Coloured text can drop to about 3.4:1 for a split second as the brightest band passes (Cottage and Mushroom, the lowest).
+* **Reduced motion and low graphics:** none of it plays, a finished quest leaves at once, and a learned skill's page jumps to its new place, where the violet tint still shows. framer-motion's pop-ups now follow the reduced-motion setting too (they fade instead of moving).
+* **Blinking stops:** stars, crowns and trophies blink 4 times, then rest; the Wheel's "Spin" beats softly 3 times instead of blinking on and off for good.
+
 **Wheel of Fortune odds, with bad-luck protection** (2026-12-19):
 
 * The jackpot starts at **0.5%** (was 2%) and a miss at **19.5%** (was 18%); small, normal and big prizes keep 35 / 30 / 15%.
@@ -375,7 +416,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
     * **HP:** the usual week, history skipping, the default 500, and the factor × level.
     * **Damage:** weakness, Lucky, Both, late = 0, hearts deal no damage, time order, undo heals, a win is final.
     * **Each strength:** frost and melting; the shield side and Monday pick; twins heal, shield, no spill and enrage; totems (raise, break by Both only, Wind seeded, heal); guards (summon, cap, split, no spill, weakness bypass).
-    * **Result:** the win from a quest and from `settle`, last hit (solo, Both), escape.
+    * **Result:** the win from a quest and from `settle`, last hit (solo, Both), most damage (the extra flip, a tie), escape.
     * **Cards:** the seeded shuffle, flips (2 / 3, taken card, waiting, reveal), auto flips at expiry (after a rollover, dated in the running Chronicle), rewards (tickets, gold and XP kept on the flip and replayed in the race, level-ups, Streak Shields), and deck averages 1x–3x.
     * **Streak Shield:** the streaks it keeps (3+ days, not done today), no growth and no streak gold that day, quests still done that day, no Freeze spent on a shielded empty day, one a day, errors.
     * **Weekday Warrior / Weekend Hero:** day split, late entries, Both.
@@ -392,14 +433,14 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 
 * **Late quests** deal no damage and don't count toward a usual week, so each boss week is final at Sunday 23:59:59.
 * **A win is final:** undoing quests afterwards doesn't bring the boss back.
-* **A Both quest that lands the last hit** gives both players a 3rd flip.
+* **A tie in damage** (as shown, in whole numbers) gives both players a 3rd flip.
 * **Hearts** deal no damage: only quests hit the boss.
 * **The Dragon's Monday shield**, on a tie, faces the wife.
 * **Streak Shield:** today only; a confirmation before it's used; it can't be taken back once used.
 * **Answered 2026-12-15:**
     * A dedicated Boss screen replaces the Boss card on Home: a Boss tab plus a slim Home banner. It has a battle log, a hit replay and a lair for each boss (no command bar), and holds the reward cards. The bosses are scary and look powerful. The cabin scene stays as it was.
     * After a win, the app goes to the Boss screen by itself (the first time each player opens it).
-    * Every card back is the same: a crimson back would tell which face-down cards hold the best rewards, the last hitter would take them first, and the decks' 1x–3x balance assumes random picks. Crimson frames show on high-reward fronts only.
+    * Every card back is the same: a crimson back would tell which face-down cards hold the best rewards, whoever flips first would take them, and the decks' 1x–3x balance assumes random picks. Crimson frames show on high-reward fronts only.
 * **Answered 2026-12-09:**
     * Each player sees the victory screen, not only the first to open the app.
     * No boss raids during a break: a boss arrives only on a Monday that's a Chronicle day, and a break ends a fight early, with the boss leaving (no win, no escape).

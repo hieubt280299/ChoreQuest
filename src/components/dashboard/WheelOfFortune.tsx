@@ -19,6 +19,7 @@ import { SLICES, sliceAt, WHEEL_SKINS, wheelFaceUrl, wheelSkinFor, type WheelSki
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
+import { Glint } from '../ui/Glint';
 import { GoldCounter } from '../ui/GoldCounter';
 import { Icon } from '../ui/Icon';
 import { backdropMotion, celebrationMotion, dialogMotion } from '../ui/Modal';
@@ -80,8 +81,9 @@ function JackpotCelebration({ spin, onClose }: { spin: WheelSpinEvent; onClose: 
       <PixelConfetti />
       <motion.div
         {...celebrationMotion}
-        className="px-panel px-panel-ember relative w-full max-w-sm p-6 text-center"
+        className="px-panel px-panel-ember relative isolate w-full max-w-sm p-6 text-center"
       >
+        <Glint tone="gold" />
         <Icon as={Crown} size={48} className="px-blink mx-auto text-brick-700" />
         <h2
           className="px-title mt-2 text-5xl uppercase text-flame-300"
@@ -93,7 +95,8 @@ function JackpotCelebration({ spin, onClose }: { spin: WheelSpinEvent; onClose: 
         >
           {t('wheel.jackpotTitle')}
         </h2>
-        <div className="mx-auto my-4 flex w-fit items-end gap-3">
+        <div className="relative mx-auto my-4 flex w-fit items-end gap-3">
+          <span aria-hidden className="fx-burst" />
           <span className="bob">
             <CharacterAvatar id={spin.characterId} scale={4} framed={false} />
           </span>
@@ -165,10 +168,11 @@ function SpinResultCard({ spin, onClose }: { spin: WheelSpinEvent; onClose: () =
         aria-label={won ? t('wheel.wonTitle') : t('wheel.missTitle')}
         tabIndex={-1}
         {...dialogMotion}
-        className="px-panel w-full max-w-sm p-6 text-center outline-none"
+        className="px-panel isolate w-full max-w-sm p-6 text-center outline-none"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mb-2 flex items-center justify-center gap-3 text-ember-500">
+        {won && <Glint tone="gold" />}
+        <div className={`mb-2 flex items-center justify-center gap-3 text-ember-500 ${won ? 'fx-pop fx-pop-late' : ''}`}>
           {won ? (
             <>
               <Icon as={Sparkles} size={24} />
@@ -446,7 +450,7 @@ export function WheelOfFortune() {
         {/* Idle hint on the hub: press to spin. */}
         {canSpin && (
           <span className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
-            <span className="px-btn px-btn-primary px-blink px-2.5 py-1 text-lg group-hover:brightness-110 group-active:translate-y-[3px]">
+            <span className="px-btn px-btn-primary fx-beckon px-2.5 py-1 text-lg group-hover:brightness-110 group-active:translate-y-[3px]">
               {t('wheel.spin')}
             </span>
           </span>

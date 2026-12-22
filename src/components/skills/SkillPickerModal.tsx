@@ -7,6 +7,7 @@ import type { CharacterId } from '../../types';
 import { getLevelFromXp, skillPointsAvailable } from '../../utils/calculations';
 import type { TranslationKey } from '../../utils/i18n';
 import { Button } from '../ui/Button';
+import { RiseGlint } from '../ui/Glint';
 import { Modal } from '../ui/Modal';
 import { SkillIcon } from '../ui/SkillIcon';
 import { SkillConfirm, type SkillChoice } from './SkillConfirm';
@@ -42,7 +43,8 @@ export function SkillPickerModal({
           const canUnlock = !owned && points > 0 && character.skills.length < MAX_SKILLS_PER_CHARACTER;
           const canUpgrade = !!owned && owned.level < 4 && points > 0;
           return (
-            <div key={skill.id} className="px-slot flex items-center gap-3 p-3">
+            <div key={skill.id} className="px-slot relative isolate flex items-center gap-3 p-3">
+              <RiseGlint value={owned?.level ?? 0} tone="arcane" />
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center ${owned ? 'px-slot-dark text-flame-300' : 'text-wood-600'}`}>
                 <SkillIcon icon={skill.icon} size={24} />
               </span>

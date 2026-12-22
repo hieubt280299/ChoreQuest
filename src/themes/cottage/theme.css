@@ -53,6 +53,7 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
+[data-theme='cottage'] .shield-banner,
 [data-theme='cottage'] .px-panel,
 [data-theme='cottage'] .px-slot,
 [data-theme='cottage'] .px-slot-dark,

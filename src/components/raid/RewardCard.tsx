@@ -158,7 +158,7 @@ export function RewardCard({
                   className="flex aspect-square items-center justify-center bg-[#fffbeb] shadow-[inset_0_0_0_1px_#fff]"
                   style={{ width: box.size ?? '62%', border: `2px solid ${dim ? '#78716c' : color}` }}
                 >
-                  <span className={dim ? 'opacity-80 brightness-75 grayscale' : undefined}>
+                  <span data-prize className={dim ? 'opacity-80 brightness-75 grayscale' : undefined}>
                     <PixelSprite frames={item.frames} scale={box.scale} />
                   </span>
                 </span>

@@ -78,6 +78,6 @@ export const GUARD_HP_SPREAD = 0.02;
 // --- Reward cards ------------------------------------------------------------------------------------------------
 
 export const BOSS_CARD_COUNT = 12;
-/** Flips each player gets after a win, and the last hitter's. */
+/** Flips each player gets after a win, and those of whoever dealt the most damage (both players on a tie). */
 export const BOSS_FLIPS = 2;
-export const LAST_HIT_FLIPS = 3;
+export const MOST_DAMAGE_FLIPS = 3;

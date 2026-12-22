@@ -1,8 +1,8 @@
 // Boss reward cards (v1.11): a beaten boss opens one shared grid of 12 face-down cards for the couple. Each player
-// flips 2 (the last hitter 3); a flip pays at once. When the next boss arrives, flips left are made at random.
+// flips 2 (whoever dealt the most damage 3); a flip pays at once. When the next boss arrives, flips left are made at random.
 // Each flip keeps what it paid, so the gold race can replay it without a new kind of event (`cardEvents`).
 
-import { BOSS_CARD_COUNT, BOSS_FLIPS, LAST_HIT_FLIPS } from '../constants/bosses';
+import { BOSS_CARD_COUNT, BOSS_FLIPS, MOST_DAMAGE_FLIPS } from '../constants/bosses';
 import { BOSS_DECKS, type BossCard, type CardReward } from '../constants/gameRules';
 import { CHARACTER_IDS, spouseOf } from '../constants/characters';
 import type { CardEvent, CardFlip, CharacterId, GameState, LevelUpReward, RaidWeek } from '../types';
@@ -16,9 +16,13 @@ export function cardDeck(raid: Pick<RaidWeek, 'week' | 'boss' | 'level'>): BossC
   return seededShuffle(BOSS_DECKS[(raid.level ?? 1) - 1], `${raid.week}|${raid.boss}|cards`);
 }
 
-/** Flips a player gets for a won boss: 2, or 3 for a last hitter (both players for a Both quest). */
+/**
+ * Flips a player gets for a won boss: 2, or 3 for whoever dealt the most damage (both players on a tie). A win recorded
+ * before `mostDamage` was kept has none: its last hitter keeps the 3rd flip they had then.
+ */
 export function flipsAllowed(raid: RaidWeek, characterId: CharacterId): number {
-  return raid.result?.lastHit?.includes(characterId) ? LAST_HIT_FLIPS : BOSS_FLIPS;
+  const extra = raid.result?.mostDamage ?? raid.result?.lastHit;
+  return extra?.includes(characterId) ? MOST_DAMAGE_FLIPS : BOSS_FLIPS;
 }
 
 export function flipsLeft(raid: RaidWeek, characterId: CharacterId): number {

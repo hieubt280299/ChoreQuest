@@ -1,11 +1,13 @@
 import { Trophy, User } from 'pixelarticons/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AVATARS, DEFAULT_AVATAR, DEFAULT_THEME, THEMES } from '../../constants/cosmetics';
 import { WINNER_GOLDEN_TICKETS } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { holdPortrait } from '../../hooks/useHeldPortrait';
 import { useTheme } from '../../hooks/useTheme';
 import type { AvatarId, CharacterId, ThemeId } from '../../types';
+import { flyTo, shownOf } from '../../utils/flyTo';
 import type { TranslationKey } from '../../utils/i18n';
 import { Button } from '../ui/Button';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
@@ -28,6 +30,7 @@ export function RewardPickerModal({ open, onClose }: { open: boolean; onClose: (
   const [theme, setPickedTheme] = useState<ThemeId | null>(null);
   const [avatar, setPickedAvatar] = useState<AvatarId | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
+  const avatarTiles = useRef<HTMLDivElement>(null);
   const me: CharacterId = activeCharacter;
   const { cosmetics } = state;
   const reward = canRename(me) ? pendingReward(me) : null;
@@ -50,12 +53,17 @@ export function RewardPickerModal({ open, onClose }: { open: boolean; onClose: (
   const lockedAvatars = AVATARS[me].filter((item) => item !== DEFAULT_AVATAR[me] && !cosmetics.avatars[me].includes(item));
 
   const take = (kind: 'theme' | 'avatar' | 'tickets', item?: ThemeId | AvatarId) => {
+    const worn = cosmetics.activeAvatar[me];
     const result = claimReward(me, kind, item);
     setError(result.ok ? null : result.error);
     if (!result.ok) return;
     if (kind === 'theme' && item) setTheme(item as ThemeId);
-    if (kind === 'avatar') setPickedAvatar(null);
-    else setPickedTheme(null);
+    if (kind === 'avatar') {
+      // The new avatar flies to the portrait in the top bar, which changes as it lands.
+      holdPortrait({ id: me, avatar: worn });
+      flyTo([avatarTiles.current?.querySelector('[aria-pressed="true"] [data-avatar] svg')], () => shownOf(`[data-header-portrait="${me}"]`), () => holdPortrait(null));
+      setPickedAvatar(null);
+    } else setPickedTheme(null);
   };
 
   const copy = reward ? rewardCopy(reward) : null;
@@ -125,10 +133,10 @@ export function RewardPickerModal({ open, onClose }: { open: boolean; onClose: (
                 <Icon as={User} size={24} className="shrink-0 text-ember-700" />
                 {t('cosmetics.avatarPrize')}
               </h3>
-              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+              <div ref={avatarTiles} className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {lockedAvatars.map((item) => (
                   <Tile key={item} label={avatarName(item)} state="pick" selected={avatar === item} onClick={() => setPickedAvatar(item)}>
-                    <span className="flex h-14 items-end">
+                    <span data-avatar className="flex h-14 items-end">
                       <CharacterAvatar id={me} avatar={item} scale={3} framed={false} />
                     </span>
                   </Tile>

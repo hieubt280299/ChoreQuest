@@ -134,7 +134,7 @@ export function TodayCard({ onNavigate }: { onNavigate: (view: AppView) => void 
         </Note>
       )}
       {shieldUse && (
-        <Note icon={<Icon as={Shield} size={24} />}>
+        <Note icon={<Icon as={Shield} size={24} className="shield-ink" />}>
           {shieldUse.taskIds.length === 1 ? t('shield.doneOne') : t('shield.done', { count: shieldUse.taskIds.length })}
         </Note>
       )}

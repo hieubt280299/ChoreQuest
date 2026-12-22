@@ -25,8 +25,11 @@ export function StreakShieldAction() {
 
   if (usedToday) {
     return (
-      <p className="px-slot flex items-center gap-3 px-3 py-2 text-base font-bold leading-tight text-wood-700" role="status">
-        <Icon as={Shield} size={24} className="text-moss-700" />
+      // The same azure as the shielded quests below, so the two read as one thing.
+      <p className="shield-banner shield-sheen relative isolate flex items-center gap-3 overflow-hidden px-3 py-2 text-base font-extrabold leading-tight" role="status">
+        <span aria-hidden className="shield-emblem fx-pop h-9 w-9 shrink-0">
+          <Icon as={Shield} size={24} />
+        </span>
         {usedToday.taskIds.length === 1 ? t('shield.doneOne') : t('shield.done', { count: usedToday.taskIds.length })}
       </p>
     );

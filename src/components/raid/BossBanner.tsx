@@ -6,6 +6,7 @@ import { flipsLeft, gridRevealed } from '../../utils/bossCards';
 import { latestBossWeek, raidThisWeek, shownHp, upcomingBoss } from '../../utils/bossRaid';
 import { dayCount, formatDay, formatGold } from '../../utils/calculations';
 import type { TranslationKey } from '../../utils/i18n';
+import { FirstGlint } from '../ui/Glint';
 import { Icon } from '../ui/Icon';
 import { BossArt } from './BossArt';
 
@@ -46,8 +47,13 @@ export function BossBanner({ onOpen }: { onOpen: () => void }) {
   const fight = live?.fight;
   const hp = fight ? (fight.twins ? fight.twins.a + fight.twins.b : fight.hp) : 0;
 
+  // Crimson when a boss stands, gold once its cards are waiting: a glint the first time each shows.
+  const glint = flips > 0 ? 'gold' : live && !beaten ? 'crimson' : null;
+  const glintId = `boss:${live?.raid.week ?? rewardGrid?.week}:${glint}`;
+
   return (
-    <button type="button" onClick={onOpen} className="raid-panel px-focus flex w-full items-center gap-3 p-3 text-left">
+    <button type="button" onClick={onOpen} className="raid-panel px-focus relative isolate flex w-full items-center gap-3 p-3 text-left">
+      {glint && <FirstGlint key={glintId} id={glintId} tone={glint} />}
       <span className="flex h-16 w-20 shrink-0 items-end justify-center overflow-hidden">
         <BossArt boss={shown ?? next.boss} scale={1} shadow={!shown} beaten={!!shown && (beaten || !live)} />
       </span>
@@ -59,7 +65,7 @@ export function BossBanner({ onOpen }: { onOpen: () => void }) {
         {fight && !beaten && (
           <span className="block">
             <span className="block h-2 w-full bg-[#140c16] p-px shadow-[0_0_0_1px_#4a1e10]">
-              <span className="block h-full bg-gradient-to-b from-[#ff3b2f] to-[#a3121f]" style={{ width: `${Math.max(0, Math.min(100, (shownHp(hp) / fight.maxHp) * 100))}%` }} />
+              <span className="block h-full bg-gradient-to-b from-[#ff3b2f] to-[#a3121f] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, (shownHp(hp) / fight.maxHp) * 100))}%` }} />
             </span>
             <span className="mt-0.5 block font-arcade text-[11px] text-[#fffbeb]/80">
               {formatGold(shownHp(hp))}/{formatGold(fight.maxHp)}
