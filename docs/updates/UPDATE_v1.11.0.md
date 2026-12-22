@@ -130,7 +130,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 * **Quest cards:** a sword "x2" chip on quests the boss is weak to, with a tooltip (like the Lucky chip). Not in the Yesterday view.
 * **After a quest:** the reward toast adds the hit ("−42 HP"; "Missed!" on a Wind miss) next to a small face of the boss (its own 14×12 icon per boss, the twins share one), so it's clear whose HP it is (2026-12-22).
 * **Sprites** (`assets/bossSprites.ts`, revised 2026-12-15 to be scary): the Snow Golem (a hunched giant of stone and ice, a crystal heart, frost eyes and fangs, 64×62), the Dust Dragon (horned and roaring, tattered wings spread, a barbed tail, 74×62), Sulan and Bulan (mould slimes with burning eyes and maws of fangs, 36×34 each), the Hungry Ogre (a rust-red brute with tusks, a bloodied apron and a huge cleaver, 66×64), the Clutter Goblin (long ears, burning eyes, a jagged dagger, a sack of junk, 48×48), a junk-heap guard, 3 skull totems, the Dragon's spiked shield, the frost counter's snowflakes (`FROST_FLAKE`, lit and unlit), the next boss's hooded mystery shape (`MYSTERY_BOSS`), the reward card items and the card back's crest and corners. A darker palette for them (blood, burning eyes, frost glow, slate, mould, bone, dust, soot). Original pixel art, no emoji, every text in EN + VI.
-* **Demo** (the **Demo mode** tab, demo only; added 2026-12-18): every demo tool in one place, grouped as Chronicle (Finish this Chronicle, Try a break / End the break now), Boss Raid (Try a boss, Beat this week's boss), Streak Shield (Get a Streak Shield) and Music (the Christmas songs preview), with Exit demo at the bottom. On phones it's in the More drawer, on wide screens in the side menu; leaving the demo goes back Home. Settings and the Sound card no longer hold demo tools (the Account card still says it's a demo and can exit it).
+* **Demo** (the **Demo mode** tab, demo only; added 2026-12-18): every demo tool in one place, grouped as Chronicle (Finish this Chronicle, Try a break / End the break now), Boss Raid (Try a boss, Beat this week's boss), Streak Shield (Get a Streak Shield), Wardrobe (Unlock all themes and avatars / Lock them again, which goes back to what was unlocked and worn; added 2026-12-22) and Music (the Christmas songs preview), with Exit demo at the bottom. On phones it's in the More drawer, on wide screens in the side menu; leaving the demo goes back Home. Settings and the Sound card no longer hold demo tools (the Account card still says it's a demo and can exit it).
     * **"Try a boss"** (added 2026-12-15): pick any boss and level, and this week gets it at full HP (quests already logged this week don't count against it). A day picker shows the fight as on any day of this week, to check how each strength builds up (frost, totems and guards each midnight; the Dragon's daily side; the Twins' heal and shield days). Quests logged still count for today.
     * **"Beat this week's boss"** fills the week with sample quests until the boss falls; the app then goes to the Boss screen for the victory and the cards.
     * **"Let the boss escape"** (added 2026-12-21, `escapeDemoBoss`): this week's boss (or the one that would come next) becomes last week's boss, not beaten by Sunday (`outcome: 'escaped'`), and this week the quiet week after it. The Boss screen and the Home banner show "{boss} got away. The next boss arrives on {date}.", and the next boss comes a level lower, as after a real escape. Refused on a break day.
@@ -186,7 +186,7 @@ The household's 8 full weeks of play (2026-10-05 to 2026-11-29, export of 2026-1
     * **The cards live on the Boss screen** (decided 2026-12-15), right under the arena, until the next boss arrives, even after every card is turned over.
 2. **The grid:** 12 face-down cards, 3 × 4 on phones and 4 × 3 on wider screens (`RewardGrid`, `RewardCard`), on the Boss screen. It's **shared**: one grid for the couple.
     * **Look** (revised 2026-12-15): a high-contrast warm palette on a dark panel (#2B2118 to #1A1410, gold border), so the cards pop; text in ivory (#FFFBEB), headings and the countdown chip in gold and warm orange.
-    * **Back:** like an engraved collectible card. A thick bevelled bronze-gold metal frame, flourishes in the corners, a sunburst with a radial glow, and an original winged crest in the middle. A yellow-white glow on hover and focus. Every back is the same, so a back never gives away what's under it (see the open question in section 7).
+    * **Back:** like an engraved collectible card. A thick bevelled bronze-gold metal frame, flourishes in the corners, a sunburst with a radial glow, and an original winged crest in the middle. A yellow-white glow on hover and focus. Every back is the same, so a back never gives away what's under it (see the open question in section 8).
     * **Front:** a clean parchment card (#FEF3C7 to #FFFBEB) in the same frame, crimson with a warm pulsing aura for high rewards (epic and legendary). Top to bottom: 1–4 rarity pips (common to legendary, so rarity never rests on colour alone); the item's name in its rarity's colour (common green #2F6B2B, rare blue #2F5AA8, epic purple #8A3FB0, legendary rust #9A3412, all 4.5:1 or more); its sprite in a square box with a rarity border, sized to the card, the item filling about two thirds of it at a whole-number pixel scale; the amount in words ("60 gold", "40 XP", "×2"); any extra gold; who took it on a dark ribbon along the bottom ("Random" under an automatic flip). Cards nobody took are greyed once all are turned over (greyer parchment, a grey item, a "Not taken" ribbon), every text still at 4.5:1 or more. No text on a card is smaller than the app's `text-xs`.
     * **Size:** 2:3 cards, 3 a row on phones and 4 wider; the grid is capped at 35rem so cards stay about phone size on a desktop.
     * **Accessibility:** each turned-over card's label says what it holds, its rarity and who took it ("Card 3: 2 Golden Tickets. Legendary. Not taken."). Cards that can't be flipped are `aria-disabled`, not disabled, so they stay in the tab order and the results can be read by keyboard. Each flip is read out ("You got 60 gold!").
@@ -248,19 +248,34 @@ An **active** Streak Freeze, won only from reward cards. You use it on a busy da
 | When it works | By itself, on a day you did nothing | When you use it, on any day |
 | What it keeps | All your streaks | Your streaks of 3+ days not done that day |
 
-* **Using it** (moved 2026-12-18): a "Use Streak Shield (n)" action button on the **Quests** tab, above the search (`StreakShieldAction`), shown while you own one, haven't used one today, and have a streak of 3+ days not done yet today; not in the Yesterday view. Once used, the same spot (and a note on Home's Today card) reads "Shield up: {n} streaks safe today".
+* **Using it** (moved 2026-12-18): a "Use Streak Shield (n)" action button on the **Quests** tab, above the search (`StreakShieldAction`), shown while you own one, haven't used one today, and have a streak of 3+ days not done yet today; not in the Yesterday view. Once used, the same spot (and a note on Home's Today card) reads "Shield up: {n} streaks safe today": the ones still not done, so it matches the azure quests; with none left, "Shield up: all your streaks are safe today" / "Đã bật khiên: mọi chuỗi đều an toàn hôm nay".
 * **Shown:** the count on the character card's inventory strip, after the Streak Freezes, while you own any (pixel shield, moss green), with a tooltip: "2 Streak Shields: each keeps your streaks of 3+ days for one day, even the ones you skip. Use one on the Quests tab."
     * It always asks first: a confirm dialog lists the streaks it will keep ("Dinner Dishwashing, 12 days") and says it can't be undone ("Once used, it can't be taken back." / "Đã dùng thì không lấy lại được.").
     * "Use Streak Shield" / "Dùng Khiên chuỗi"; done: "Shield up: {n} streaks safe today" / "Đã bật khiên: {n} chuỗi an toàn hôm nay".
 * **Rules:**
     * Today only (not in the Yesterday view), one a day, and it can't be taken back once confirmed.
     * Not during a break between Chronicles (v1.10.0): streaks are frozen then anyway.
-    * The quests it keeps are fixed when it's used: every streak of yours that is 3+ days long and not done yet today (a Both quest counts for you).
+    * It keeps every streak of yours that was 3+ days long as of yesterday, whatever happens to its quest later that day (reviewed 2026-12-22; it used to leave out quests already done when it went up). It can be used only while at least one of them isn't done yet, and the dialog lists those.
+
+| That day | The streak |
+| --- | --- |
+| Skipped | Kept, no day added |
+| Done, before or after the Shield | Grows and pays as usual |
+| Done before the Shield, then undone | Kept, and shown azure again |
+| Undone, then done again | Grows, with the same streak gold as the first time |
+| Moved to the partner, or done by them | Kept |
+| Done by the partner with Tag Team | Kept whole: the cover takes no day off it (the partner is still paid) |
+| Missed yesterday, then logged late after the Shield went up | Kept (`refreshShields` adds it) |
+| Yesterday's late entry undone | Already broken yesterday: not shown as safe |
+| Under 3 days as of yesterday | Not kept |
+| Its quest switched off | Kept, and no Freeze is spent for it |
+
+    * Left open past midnight, the dialog spends nothing: "A new day has started. Check your streaks and try again."
     * A kept streak doesn't grow and pays no streak gold that day, like a Freeze; it goes on from the next day.
     * Quests you still do that day count as usual.
     * On a shielded day with nothing done, no Streak Freeze is spent: `streakWouldBreak` sees the shield.
 * **Saved:** `game.shieldsUsed: { characterId, date, taskIds }[]`, pruned like freezes (`pruneLogs` in `settle`); the count owned in `game.streakShields`.
-* **Streaks:** `buildStreakIndex` takes the used shields, and each (quest, player, date) in one is a kept day with no day off (`kept()`), like a frozen day but per quest.
+* **Streaks:** `buildStreakIndex` takes the used shields, and each (quest, player, date) in one is a kept day with no day off (`kept()`), like a frozen day but per quest; it goes before a Tag Team cover. `taskIds` holds every 3+ day streak as of the day before, done ones too (a done day counts as done first). `refreshShields`, in `applyOp`, adds streaks brought back later that day; it never removes any and never touches past days.
 * **Op:** `shieldStreaksOnState(state, characterId, today)` (not `use…`, which reads as a React hook). Errors: `shield.error.none`, `shield.error.usedToday`, `shield.error.nothingToKeep`, and `break.error.closed` on a break day.
 
 ---
@@ -351,7 +366,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 
 | Moment | Effect |
 | --- | --- |
-| A quest is finished | The row glints green and its check stamps in, then it fades while the rows below slide up (0.48 s; it can't be tapped meanwhile). The toast glints gold, its coin and the boss damage pop, and "Done today" glints green |
+| A quest is finished | The row glints green and its check stamps in, then it fades while the rows below slide up (1.2 s: 0.9 s to see it, at the Shield's pace, then 0.3 s to leave; was 0.48 s, too quick to notice; it can't be tapped meanwhile, and an undo brings it back at once). The toast glints gold, its coin and the boss damage pop, and "Done today" glints green as the row lands there |
 | Every quest is done | The "all done" card is green, with a glint |
 | Today's Lucky Quest | A gold ward on its row (a Streak Shield's azure one goes first), with a glint the first time |
 | Gold, tickets, Freezes, Shields or XP go up | That slot (or the XP bar) glints and pops; the level badge pops on a new level. Shield icons are azure here too |
@@ -409,7 +424,14 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 
 ---
 
-### 6. ✅ Release Checklist
+### 6. 🎨 Theme Polish (added 2026-12-22)
+
+* **One meaning per colour in every theme:** gold for Golden Tickets and rewards, icy blue for Streak Freezes, orange for streaks, crimson for the boss, azure for the Shield. Enchanted Forest's errors are berry red and its gold is gold.
+* **Readable everywhere:** celebration titles have a full dark outline, small text is at least 4.5:1, and Mushroom Kingdom's secondary text is a neutral cocoa instead of brick orange.
+* **Each theme feels complete:** its own Wheel (red jackpot, darkest slice for a miss), a scene that follows the time of day with one gentle motion (clouds, petals and a butterfly, fireflies, snow), and a matching phone status bar.
+* **Not in this version:** redesigning Mushroom Kingdom's scene.
+
+### 7. ✅ Release Checklist
 
 * **Tests:** `tests/v1_11_0.test.mjs`. Not `v1110`: `npm test -- v111` matches file names by substring and would also run it. It covers:
     * **Schedule:** the rotation, winter Golem, quiet week, level up / down, the first boss on 2026-12-28, and catching up missed weeks.
@@ -418,7 +440,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
     * **Each strength:** frost and melting; the shield side and Monday pick; twins heal, shield, no spill and enrage; totems (raise, break by Both only, Wind seeded, heal); guards (summon, cap, split, no spill, weakness bypass).
     * **Result:** the win from a quest and from `settle`, last hit (solo, Both), most damage (the extra flip, a tie), escape.
     * **Cards:** the seeded shuffle, flips (2 / 3, taken card, waiting, reveal), auto flips at expiry (after a rollover, dated in the running Chronicle), rewards (tickets, gold and XP kept on the flip and replayed in the race, level-ups, Streak Shields), and deck averages 1x–3x.
-    * **Streak Shield:** the streaks it keeps (3+ days, not done today), no growth and no streak gold that day, quests still done that day, no Freeze spent on a shielded empty day, one a day, errors.
+    * **Streak Shield:** the streaks it keeps (3+ days as of yesterday), every case in section 3's table and 200 random days, no growth and no streak gold that day, quests still done that day, no Freeze spent on a shielded empty day, one a day, errors.
     * **Weekday Warrior / Weekend Hero:** day split, late entries, Both.
     * **Breaks (v1.10.0):** no boss in a week that starts in a break, a fight ended by a break (`left`, level kept, order goes on, also for a break planned later), partial HP, usual week per Chronicle day, weeks with no Chronicle day skipped, cards closed during a break and open again from Day 1, Streak Shield refused.
     * **Rebalance:** every changed skill and quest value; Fortune's Favor pays no level-up tickets; Tag Team's XP; Hall of Fame every 3rd MVP day; Heavy from 36 XP.
@@ -429,7 +451,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 
 ---
 
-### 7. ✅ Decisions (answered 2026-12-03)
+### 8. ✅ Decisions (answered 2026-12-03)
 
 * **Late quests** deal no damage and don't count toward a usual week, so each boss week is final at Sunday 23:59:59.
 * **A win is final:** undoing quests afterwards doesn't bring the boss back.

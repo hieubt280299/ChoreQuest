@@ -1,6 +1,6 @@
 import { COIN } from '../../assets/sprites';
 import { AnimatedSprite } from '../../components/ui/pixel/PixelSprite';
-import { SCENE_H as H, SCENE_W as W } from '../scene';
+import { phaseFor, SCENE_FULL_W as FULL_W, SCENE_H as H, SCENE_LEFT as LEFT, SCENE_SIDE, SCENE_W as W, type DayPhase, type SceneProps } from '../scene';
 import './theme.css';
 
 // Mushroom Kingdom: a side-scrolling level under a #5C94FC sky, with brick ground (#C84C0C), green hills
@@ -92,7 +92,7 @@ function Pipe({ x, top }: { x: number; top: number }) {
 
 function Ground() {
   const blocks = [];
-  for (let x = 0; x < W; x += 8) {
+  for (let x = -24; x < W + SCENE_SIDE; x += 8) {
     blocks.push(
       <g key={x}>
         <R x={x} y={GROUND_Y} w={8} h={H - GROUND_Y} f={BRICK} />
@@ -105,14 +105,43 @@ function Ground() {
   return <g>{blocks}</g>;
 }
 
-export function SceneBack() {
+/** The sky through the day; `shade` is laid over the whole level, so blocks and hills dim with it. */
+const SKIES: Record<DayPhase, { sky: string; low: string; shade?: string }> = {
+  day: { sky: SKY, low: SKY },
+  dawn: { sky: '#f4a88c', low: '#fcd8a8', shade: 'rgb(252 152 104 / 0.12)' },
+  dusk: { sky: '#c4608c', low: '#f8a070', shade: 'rgb(120 32 96 / 0.2)' },
+  night: { sky: '#1c2464', low: '#303c8c', shade: 'rgb(12 16 72 / 0.45)' },
+};
+
+const STARS: [number, number][] = [[-15, 5], [-7, 17], [4, 14], [20, 3], [31, 16], [42, 6], [57, 3], [69, 13], [92, 14], [114, 17], [122, 19], [135, 9]];
+
+export function SceneBack({ hour }: SceneProps) {
+  const phase = phaseFor(hour);
+  const { sky, low, shade } = SKIES[phase];
+  const night = phase === 'night';
   return (
     <>
-      <R x={0} y={0} w={W} h={H} f={SKY} />
-      <Cloud x={6} y={5} />
-      <Cloud x={74} y={3} />
+      <R x={LEFT} y={0} w={FULL_W} h={H} f={sky} />
+      <R x={LEFT} y={24} w={FULL_W} h={H - 24} f={low} />
+      {night &&
+        STARS.map(([x, y]) => (
+          <g key={x} className="twinkle" style={{ animationDelay: `${-x * 0.13}s` }}>
+            <R x={x} y={y} w={1} h={1} f="#fcfcfc" />
+          </g>
+        ))}
+      <g className="cloud-drift">
+        <Cloud x={6} y={5} />
+        <Cloud x={-17} y={11} />
+      </g>
+      <g className="cloud-drift cloud-drift-slow">
+        <Cloud x={74} y={3} />
+        <Cloud x={122} y={14} />
+      </g>
       <Hill x={26} width={30} height={12} />
       <Hill x={62} width={18} height={7} />
+      {/* Wide screens: the hills roll on. */}
+      <Hill x={-20} width={19} height={9} />
+      <Hill x={119} width={22} height={11} />
       {/* Bushes */}
       <R x={4} y={GROUND_Y - 3} w={10} h={3} f={GREEN} />
       <R x={6} y={GROUND_Y - 4} w={6} h={1} f={GREEN} />
@@ -122,8 +151,17 @@ export function SceneBack() {
       <AnimatedSprite frames={COIN} fps={6} x={52} y={8} />
       <Pipe x={102} top={30} />
       <Ground />
+      {shade && <rect x={LEFT} y={0} width={FULL_W} height={H} fill={shade} />}
+      {/* The moon stays bright above the shade. */}
+      {night && (
+        <>
+          <R x={107} y={5} w={6} h={8} f="#fcf4c8" />
+          <R x={106} y={6} w={8} h={6} f="#fcf4c8" />
+          <R x={109} y={7} w={2} h={2} f="#e4d490" />
+        </>
+      )}
     </>
   );
 }
 
-export const sceneLabel = 'The two heroes on a sunny Mushroom Kingdom level';
+export const sceneLabel = 'The two heroes on a Mushroom Kingdom level';

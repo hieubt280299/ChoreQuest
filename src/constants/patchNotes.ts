@@ -32,6 +32,7 @@ export const PATCH_NOTES: VersionConfig[] = [
           'Beat the boss to flip reward cards together for tickets, gold, XP and Streak Shields. Whoever deals more damage flips an extra card.',
           'Streak Shield: use one on a busy day to keep all your streaks.',
           'New skills: Weekday Warrior and Weekend Hero.',
+          'Every theme now has its own Wheel, and its scene changes from day to night.',
         ],
         vi: [
           'Đánh trùm hằng tuần: mỗi thứ Hai có một con trùm mới ở thẻ Trùm, và mỗi nhiệm vụ bạn làm đều đánh trúng nó.',
@@ -39,6 +40,7 @@ export const PATCH_NOTES: VersionConfig[] = [
           'Hạ trùm để cùng nhau lật thẻ thưởng: vé, vàng, EXP và Khiên chuỗi. Ai gây nhiều sát thương hơn được lật thêm 1 thẻ.',
           'Khiên chuỗi: dùng vào ngày bận rộn để giữ mọi chuỗi của bạn.',
           'Kỹ năng mới: Chiến binh ngày thường và Anh hùng cuối tuần.',
+          'Mỗi giao diện giờ có Vòng quay riêng, và khung cảnh thay đổi theo ngày đêm.',
         ],
       },
       skills: {

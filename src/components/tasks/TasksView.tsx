@@ -11,6 +11,7 @@ import { fuzzyScoreAny } from '../../utils/fuzzy';
 import { addDays, localDateKey } from '../../utils/calculations';
 import { taskName } from '../../utils/taskNames';
 import { isWeakTo } from '../../utils/bossRaid';
+import { STREAK_MIN_DAYS } from '../../utils/streaks';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FirstGlint, RiseGlint } from '../ui/Glint';
@@ -106,7 +107,7 @@ export function TasksView() {
   // Quests this player just finished: each stays in place for a moment, stamped, before it leaves the list. Skipped with
   // reduced motion or low graphics (the row leaves at once).
   const [stamped, setStamped] = useState<ReadonlySet<string>>(() => new Set());
-  const stampTimers = useRef(new Set<number>());
+  const stampTimers = useRef(new Map<string, number>());
   useEffect(() => {
     const timers = stampTimers.current;
     return () => timers.forEach((id) => window.clearTimeout(id));
@@ -114,11 +115,13 @@ export function TasksView() {
   const stamp = useCallback((taskId: string) => {
     if (prefersReducedMotion() || getQuality() === 'low') return;
     setStamped((current) => new Set(current).add(taskId));
+    // Undone and finished again while its row was still there: it starts over.
+    window.clearTimeout(stampTimers.current.get(taskId));
     const id = window.setTimeout(() => {
-      stampTimers.current.delete(id);
+      stampTimers.current.delete(taskId);
       setStamped((current) => new Set([...current].filter((item) => item !== taskId)));
     }, QUEST_LEAVE_MS);
-    stampTimers.current.add(id);
+    stampTimers.current.set(taskId, id);
   }, []);
 
   // The quest toast belongs to this page: leaving it ends the notice (level-up cards don't depend on it).
@@ -222,11 +225,13 @@ export function TasksView() {
   }, [state.shieldsUsed, today]);
   const questRow = (task: Task) => {
     const log = logFor(task.id);
+    // Undone from the toast while its row was leaving: it stays, at once.
+    const justDone = !!log && stamped.has(task.id);
     const streaks: [Streak, Streak] = [getStreak(task.id, 'husband'), getStreak(task.id, 'wife')];
     // A shielded streak shows as safe until its player does the quest today (then it simply grows).
     const shieldedBy = showingYesterday
       ? []
-      : CHARACTER_IDS.filter((id, index) => shieldedToday.get(id)?.has(task.id) && !streaks[index].doneToday);
+      : CHARACTER_IDS.filter((id, index) => shieldedToday.get(id)?.has(task.id) && streaks[index].days >= STREAK_MIN_DAYS && !streaks[index].doneToday);
     return (
       <TaskCard
         key={task.id}
@@ -237,8 +242,8 @@ export function TasksView() {
         shieldedBy={shieldedBy}
         lucky={!showingYesterday && task.id === luckyTaskId}
         weakBoss={!showingYesterday && weakBoss && isWeakTo(weakBoss, task) ? weakBoss : null}
-        stamped={stamped.has(task.id)}
-        leaving={splitDone && stamped.has(task.id)}
+        stamped={justDone}
+        leaving={splitDone && justDone}
         editing={editMode && canEditSettings && !showingYesterday}
         canPlay={canPlay}
         canFix={!!log && canManageLog(log)}
@@ -333,7 +338,8 @@ export function TasksView() {
           <Button variant="secondary" className="relative isolate w-full" aria-expanded={showDone} onClick={() => setShowDone((value) => !value)}>
             <Icon as={ChevronDown} size={24} className={showDone ? 'rotate-180' : ''} />
             {t('tasks.doneSection', { count: doneToday.length })}
-            <RiseGlint value={doneToday.length} tone="moss" />
+            {/* It glints as the finished row lands here, after that row's own glint. */}
+            <RiseGlint value={doneToday.filter((task) => !stamped.has(task.id)).length} tone="moss" />
           </Button>
           {showDone && <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{doneToday.filter((task) => !stamped.has(task.id)).map(questRow)}</div>}
         </>

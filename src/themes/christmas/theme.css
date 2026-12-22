@@ -85,6 +85,11 @@
     0 0 8px rgba(255, 228, 150, 0.6);
 }
 
+/* Small labels on the candle-orange cards are darker, so they stay readable. */
+[data-theme='christmas'] .px-panel-ember :is(.text-wood-600, .text-moss-700) {
+  color: rgb(var(--c-wood-700));
+}
+
 /* Falling snow in the scene: each flake drifts down and a little to the left, then starts again from the top. Off with
    reduced motion (and with low graphics, which stops every animation). */
 .snowfall {

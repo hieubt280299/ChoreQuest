@@ -54,6 +54,7 @@
   background-repeat: no-repeat;
 }
 [data-theme='cottage'] .shield-banner,
+[data-theme='cottage'] .raid-banner,
 [data-theme='cottage'] .px-panel,
 [data-theme='cottage'] .px-slot,
 [data-theme='cottage'] .px-slot-dark,
@@ -63,6 +64,10 @@
 [data-theme='cottage'] .px-bar,
 [data-theme='cottage'] .px-level {
   border-radius: 12px;
+}
+/* The scene follows its frame's rounded corners. */
+[data-theme='cottage'] .cabin-scene {
+  border-radius: 8px;
 }
 [data-theme='cottage'] .px-panel-wood {
   background-image: repeating-linear-gradient(180deg, transparent 0 22px, rgb(var(--c-wood-900) / 0.25) 22px 24px);
@@ -80,4 +85,61 @@
 }
 [data-theme='cottage'] .px-btn-brick {
   background-color: rgb(var(--c-brick-600));
+}
+
+/* Blossom petals drift down from the tree and a butterfly flutters over the meadow. Off with reduced motion (and with low
+   graphics, which stops every animation). */
+.petal {
+  animation: petal-fall 9s linear infinite;
+}
+@keyframes petal-fall {
+  from {
+    transform: translate(-14px, -34px);
+  }
+  25% {
+    transform: translate(-2px, -24px);
+  }
+  50% {
+    transform: translate(0, -14px);
+  }
+  75% {
+    transform: translate(12px, -6px);
+  }
+  to {
+    transform: translate(16px, 8px);
+  }
+}
+.butterfly {
+  animation: butterfly-path 16s ease-in-out infinite alternate;
+}
+.butterfly-wings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: butterfly-flap 0.5s steps(1) infinite;
+}
+@keyframes butterfly-path {
+  20% {
+    transform: translate(-8px, -5px);
+  }
+  45% {
+    transform: translate(-19px, 1px);
+  }
+  70% {
+    transform: translate(-27px, -6px);
+  }
+  to {
+    transform: translate(-38px, 2px);
+  }
+}
+@keyframes butterfly-flap {
+  50% {
+    transform: scaleX(0.34);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .petal,
+  .butterfly,
+  .butterfly-wings {
+    animation: none;
+  }
 }

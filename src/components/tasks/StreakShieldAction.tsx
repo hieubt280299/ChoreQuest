@@ -10,27 +10,29 @@ import { Modal } from '../ui/Modal';
 
 /**
  * The Streak Shield on the Quests tab (v1.11), above the search: "Use Streak Shield (n)" while the player owns one,
- * hasn't used one today and has a 3+ day streak not done yet today; "Shield up: n streaks safe today" once used. It
+ * hasn't used one today and has a 3+ day streak not done yet today; once used, "Shield up: n streaks safe today" counts the
+ * ones still not done (the azure rows below), then says all are safe. It
  * always asks first, listing the streaks it will keep and that it can't be taken back. Not in the Yesterday view.
  */
 export function StreakShieldAction() {
   const { t, language } = useLanguage();
-  const { state, today, activeCharacter, canActAs, shieldsOwned, shieldUsedToday, shieldableStreaks, activateStreakShield } = useGame();
+  const { state, activeCharacter, canActAs, shieldsOwned, shieldUsedToday, shieldableStreaks, shieldedStreaks, activateStreakShield } = useGame();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const shields = shieldsOwned(activeCharacter);
   const keepable = shieldableStreaks(activeCharacter);
-  const usedToday = state.shieldsUsed.find((use) => use.characterId === activeCharacter && use.date === today);
-  const offer = canActAs(activeCharacter) && shields > 0 && !shieldUsedToday(activeCharacter) && keepable.length > 0;
+  const usedToday = shieldUsedToday(activeCharacter);
+  const offer = canActAs(activeCharacter) && shields > 0 && !usedToday && keepable.length > 0;
 
   if (usedToday) {
+    const safe = shieldedStreaks(activeCharacter).length;
     return (
       // The same azure as the shielded quests below, so the two read as one thing.
       <p className="shield-banner shield-sheen relative isolate flex items-center gap-3 overflow-hidden px-3 py-2 text-base font-extrabold leading-tight" role="status">
         <span aria-hidden className="shield-emblem fx-pop h-9 w-9 shrink-0">
           <Icon as={Shield} size={24} />
         </span>
-        {usedToday.taskIds.length === 1 ? t('shield.doneOne') : t('shield.done', { count: usedToday.taskIds.length })}
+        {safe === 0 ? t('shield.doneAll') : safe === 1 ? t('shield.doneOne') : t('shield.done', { count: safe })}
       </p>
     );
   }

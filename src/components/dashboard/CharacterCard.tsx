@@ -128,7 +128,7 @@ export function CharacterCard({ character, active }: { character: Character; act
                   <Tooltip
                     label={
                       <>
-                        <Icon as={Trophy} size={12} className="text-ember-700" />
+                        <Icon as={Trophy} size={12} className="gold-ink" />
                         <span className="font-arcade text-[9px]">{wins}</span>
                         <span className="sr-only">{t('champion.wins', { count: wins })}</span>
                       </>
@@ -168,7 +168,7 @@ export function CharacterCard({ character, active }: { character: Character; act
           </InventoryItem>
           {character.goldenTickets > 0 && (
             <InventoryItem label={goldenLabel} amount={character.goldenTickets}>
-              <span className="inline-flex items-center gap-1.5 text-ember-700">
+              <span className="inline-flex items-center gap-1.5 gold-ink">
                 <Icon as={Ticket} size={24} />
                 <span className="font-arcade text-[10px]">{character.goldenTickets}</span>
               </span>
@@ -182,7 +182,7 @@ export function CharacterCard({ character, active }: { character: Character; act
           </InventoryItem>
           {/* Streak Freezes left this chronicle. */}
           <InventoryItem label={freezeLabel} amount={freezes} tone="azure">
-            <span className="inline-flex items-center gap-1.5 text-wood-700">
+            <span className="ice-ink inline-flex items-center gap-1.5">
               <Icon as={Snowflake} size={24} />
               <span className="font-arcade text-[10px]">{freezes}</span>
             </span>

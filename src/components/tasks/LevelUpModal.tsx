@@ -66,7 +66,7 @@ export function LevelUpModal({
         <Glint tone="gold" />
         <div className="flex items-center justify-center gap-2 text-brick-700">
           <Icon as={Star} size={24} className="px-blink" />
-          <h2 className="px-title text-4xl uppercase text-flame-300" style={{ textShadow: '3px 3px 0 #b04a34, 5px 5px 0 #2b1a12' }}>
+          <h2 className="px-title px-title-win text-4xl uppercase">
             {t('tasks.levelUp')}
           </h2>
           <Icon as={Star} size={24} className="px-blink" />
@@ -101,11 +101,11 @@ export function LevelUpModal({
         </div>
 
         <ul className="mb-5 space-y-2">
-          <RewardRow icon={<Icon as={Star} size={24} className="text-ember-600" />} label={t('levelUp.gold')} delay={0.6}>
+          <RewardRow icon={<Icon as={Star} size={24} className="gold-ink" />} label={t('levelUp.gold')} delay={0.6}>
             <GoldCounter amount={levelUp.bonusGold} spin />
           </RewardRow>
           {levelUp.goldenTickets > 0 && (
-            <RewardRow icon={<Icon as={Ticket} size={24} className="text-ember-600" />} label={t('levelUp.goldenTickets')} delay={0.75}>
+            <RewardRow icon={<Icon as={Ticket} size={24} className="gold-ink" />} label={t('levelUp.goldenTickets')} delay={0.75}>
               <span className="font-arcade text-[10px]">+{levelUp.goldenTickets}</span>
             </RewardRow>
           )}

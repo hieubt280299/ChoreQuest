@@ -24,15 +24,24 @@ export interface SliceStyle {
   text: string;
 }
 
+export interface WheelRim {
+  /** Two tones: outer and inner edge of a plank, or (with `stripe`) alternating bands. */
+  colors: [string, string];
+  /** Width of each band in degrees. */
+  stripe?: number;
+  /** Small marks spaced around the rim (spots, runes), in degrees. */
+  mark?: { color: string; every: number; width: number };
+}
+
 /**
- * How the wheel looks. The classic wheel has a wooden rim; the Christmas one (v1.10, with the Christmas Eve theme) has
- * snow, pine, gold and berry slices, a night slice with falling snow for a miss, and a candy-cane rim.
+ * How the wheel looks: one skin per theme. In all of them the jackpot is the red slice, the big prize is gold or orange and
+ * a miss is the dark one, so a theme never changes what a colour says.
  */
 export interface WheelSkin {
   slices: Record<WheelPrize, SliceStyle>;
-  rim: 'wood' | 'candyCane';
-  /** Snowflakes sprinkled on the "miss" slices. */
-  snow: boolean;
+  rim: WheelRim;
+  /** Colour of the specks sprinkled on the "miss" slices (snow, fireflies, petals, stars). */
+  specks?: string;
 }
 
 export const WHEEL_SKINS = {
@@ -41,29 +50,64 @@ export const WHEEL_SKINS = {
       small: { fill: '#ecd6a4', shade: '#dcbc80', text: 'text-ink' },
       normal: { fill: '#86b049', shade: '#638c3c', text: 'text-ink' },
       big: { fill: '#f39a3d', shade: '#c85f1f', text: 'text-ink' },
-      jackpot: { fill: '#b04a34', shade: '#8f3a2c', text: 'text-flame-300' },
+      jackpot: { fill: '#9c3a28', shade: '#7a2c20', text: 'text-flame-300' },
       none: { fill: '#5a3621', shade: '#3d2518', text: 'text-parchment-300' },
     },
-    rim: 'wood',
-    snow: false,
+    rim: { colors: ['#9c6337', '#7a4a2a'] },
   },
   christmas: {
     slices: {
       small: { fill: '#f4f8fd', shade: '#c9d8ea', text: 'text-ink' },
       normal: { fill: '#2f7a3a', shade: '#1f5a3a', text: 'text-parchment-50' },
       big: { fill: '#f2c040', shade: '#c8901f', text: 'text-ink' },
-      jackpot: { fill: '#c0392b', shade: '#8f1f1a', text: 'text-flame-300' },
+      jackpot: { fill: '#a82a22', shade: '#7c1814', text: 'text-flame-300' },
       none: { fill: '#1c2d4f', shade: '#121c33', text: 'text-parchment-300' },
     },
-    rim: 'candyCane',
-    snow: true,
+    rim: { colors: ['#d8382f', '#f4f8fd'], stripe: 7.5 },
+    specks: '#f4f8fd',
+  },
+  // A toadstool cap: red rim with cream spots, a starry night for a miss.
+  mushroom: {
+    slices: {
+      small: { fill: '#fcf0c8', shade: '#e4cf94', text: 'text-ink' },
+      normal: { fill: '#4cc048', shade: '#2c9030', text: 'text-ink' },
+      big: { fill: '#f8b800', shade: '#c88800', text: 'text-ink' },
+      jackpot: { fill: '#b01808', shade: '#800c00', text: 'text-flame-300' },
+      none: { fill: '#28246c', shade: '#181444', text: 'text-parchment-300' },
+    },
+    rim: { colors: ['#d03020', '#a01c10'], mark: { color: '#fcf0c8', every: 18, width: 7 } },
+    specks: '#a4b4fc',
+  },
+  // A flower garden: petal-pink and cream rim, petals on a dusky lavender miss.
+  cottage: {
+    slices: {
+      small: { fill: '#fff3cf', shade: '#ecd9a0', text: 'text-ink' },
+      normal: { fill: '#a9cc7e', shade: '#86ad5c', text: 'text-ink' },
+      big: { fill: '#f6c65a', shade: '#d9a030', text: 'text-ink' },
+      jackpot: { fill: '#a8435f', shade: '#862f49', text: 'text-flame-300' },
+      none: { fill: '#574a68', shade: '#41364f', text: 'text-parchment-300' },
+    },
+    rim: { colors: ['#e795ae', '#fff6e0'], stripe: 12 },
+    specks: '#eaa6bb',
+  },
+  // Old bark with glowing runes, fireflies in the dark of a miss.
+  forest: {
+    slices: {
+      small: { fill: '#dbe7c6', shade: '#b4c99a', text: 'text-ink' },
+      normal: { fill: '#62b04e', shade: '#43873a', text: 'text-ink' },
+      big: { fill: '#f0c850', shade: '#c49a2c', text: 'text-ink' },
+      jackpot: { fill: '#96222c', shade: '#6d151f', text: 'text-flame-300' },
+      none: { fill: '#17332a', shade: '#0d211a', text: 'text-parchment-300' },
+    },
+    rim: { colors: ['#5e3a22', '#3e2616'], mark: { color: '#6fe0d0', every: 15, width: 3.5 } },
+    specks: '#e4f58c',
   },
 } satisfies Record<string, WheelSkin>;
 
 export type WheelSkinId = keyof typeof WHEEL_SKINS;
 
-/** The wheel that goes with a theme: the Christmas wheel with Christmas Eve, the classic one otherwise. */
-export const wheelSkinFor = (theme: ThemeId): WheelSkinId => (theme === 'christmas' ? 'christmas' : 'classic');
+/** The wheel that goes with a theme: every theme has its own; Cozy Hearth's is the classic one. */
+export const wheelSkinFor = (theme: ThemeId): WheelSkinId => (theme === 'hearth' ? 'classic' : theme);
 
 const INK = '#2b1a12';
 const GOLD = '#ffd166';
@@ -90,9 +134,10 @@ export function paintWheelFace(skinId: WheelSkinId = 'classic'): Uint8ClampedArr
       if (r > 34.5 || (r > 31 && r <= 32)) color = INK;
       else if (r > 32) {
         if (fromBorder < 1.3) color = GOLD;
-        // Candy cane: red and white stripes around the rim. Wood: a two-tone plank.
-        else if (skin.rim === 'candyCane') color = Math.floor(angle / 7.5) % 2 === 0 ? '#d8382f' : '#f4f8fd';
-        else color = r > 33.5 ? '#9c6337' : '#7a4a2a';
+        else if (skin.rim.mark && angle % skin.rim.mark.every < skin.rim.mark.width) color = skin.rim.mark.color;
+        // Bands around the rim (a candy cane), or a two-tone plank.
+        else if (skin.rim.stripe) color = skin.rim.colors[Math.floor(angle / skin.rim.stripe) % 2];
+        else color = skin.rim.colors[r > 33.5 ? 0 : 1];
       } else if (r < 3.5) color = GOLD;
       else if (r < 5) color = INK;
       else if (fromBorder < 0.6) color = INK;
@@ -100,8 +145,8 @@ export function paintWheelFace(skinId: WheelSkinId = 'classic'): Uint8ClampedArr
         const style = skin.slices[slice.prize];
         // Solid shade near the rim, a one-pixel dither band, then the flat slice colour.
         color = r > 28 || (r > 26.5 && (x + y) % 2 === 0) ? style.shade : style.fill;
-        // Snowflakes on the night-sky "miss" slices.
-        if (skin.snow && slice.prize === 'none' && r < 26 && (x * 37 + y * 61) % 29 === 0) color = '#f4f8fd';
+        // Snowflakes, stars, petals or fireflies on the "miss" slices.
+        if (skin.specks && slice.prize === 'none' && r < 26 && (x * 37 + y * 61) % 29 === 0) color = skin.specks;
       }
       const [red, green, blue] = rgb(color);
       const index = (y * FACE_SIZE + x) * 4;

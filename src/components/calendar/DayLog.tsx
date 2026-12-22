@@ -116,7 +116,7 @@ export function DayLog({
             key={id}
             className="inline-flex max-w-full items-center gap-1 bg-parchment-300 px-1.5 text-sm font-extrabold uppercase leading-tight text-ink shadow-[0_0_0_2px_#2b1a12]"
           >
-            <Icon as={Snowflake} size={12} />
+            <Icon as={Snowflake} size={12} className="ice-ink" />
             <span className="max-w-[8rem] truncate">
               <CharacterName id={id} />
             </span>
@@ -269,7 +269,7 @@ export function DayLog({
                   <p className="flex flex-wrap items-center gap-x-2 text-sm font-bold uppercase text-wood-600">
                     <span className="max-w-[10rem] truncate">{log.completedBy === 'both' ? t('tasks.both') : <CharacterName id={log.completedBy} />}</span>
                     {streak >= STREAK_MIN_DAYS && (
-                      <span className="inline-flex items-center gap-0.5 text-ember-700">
+                      <span className="inline-flex items-center gap-0.5 streak-ink">
                         <Icon as={Fire} size={12} />
                         {t('calendar.streak', { days: streak })}
                       </span>

@@ -355,7 +355,7 @@ export function SettingsView() {
                         onChange={(event) => upsertTask({ ...task, xp: Number(event.target.value) })}
                       />
                     </label>
-                    <label className="flex items-center gap-1.5 text-sm font-extrabold uppercase text-ember-700">
+                    <label className="flex items-center gap-1.5 text-sm font-extrabold uppercase gold-ink">
                       {t('tasks.gold')}
                       <input
                         type="number"

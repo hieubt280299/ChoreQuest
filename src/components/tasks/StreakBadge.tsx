@@ -40,14 +40,14 @@ export function StreakBadge({ streak, showAvatar, shielded = false }: { streak: 
       label={
         <>
           {showAvatar && <CharacterAvatar id={streak.characterId} scale={1} framed={false} />}
-          <Icon as={Fire} size={12} className={paying ? 'text-brick-700' : 'text-ember-600'} />
+          <Icon as={Fire} size={12} className={paying ? 'text-brick-700' : 'streak-ink'} />
           <span className="font-arcade text-[9px]">{streak.days}</span>
           <span className="sr-only">{t('calendar.streak', { days: streak.days })}</span>
         </>
       }
       content={t('calendar.streak', { days: streak.days })}
       triggerClassName={`px-hit inline-flex items-center gap-1 px-1 py-0.5 leading-none shadow-[0_0_0_2px_#2b1a12] ${
-        paying ? 'bg-ember-400 text-ink' : 'bg-parchment-200 text-wood-700'
+        paying ? 'streak-fill text-ink' : 'bg-parchment-200 text-wood-700'
       }`}
     />
   );

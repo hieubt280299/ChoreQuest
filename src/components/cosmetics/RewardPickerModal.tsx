@@ -78,7 +78,7 @@ export function RewardPickerModal({ open, onClose }: { open: boolean; onClose: (
           {reward.tickets && (
             <section aria-labelledby="reward-prize" className="space-y-3">
               <h3 id="reward-prize" className="flex items-center gap-2 text-lg font-extrabold uppercase leading-tight">
-                <Icon as={Trophy} size={24} className="shrink-0 text-ember-700" />
+                <Icon as={Trophy} size={24} className="shrink-0 gold-ink" />
                 {t(reward.theme ? 'cosmetics.winnerPick' : 'cosmetics.winnerPrize')}
               </h3>
               {reward.theme && (
@@ -110,7 +110,7 @@ export function RewardPickerModal({ open, onClose }: { open: boolean; onClose: (
                 </>
               )}
               <div className="px-slot flex items-center gap-3 p-3">
-                <Icon as={Ticket} size={36} className="shrink-0 text-ember-700" />
+                <Icon as={Ticket} size={36} className="shrink-0 gold-ink" />
                 <span className="min-w-0 flex-1 text-base font-extrabold leading-tight">
                   {t('cosmetics.prizeTickets', { count: WINNER_GOLDEN_TICKETS })}
                 </span>
@@ -130,7 +130,7 @@ export function RewardPickerModal({ open, onClose }: { open: boolean; onClose: (
           {reward.avatar && (
             <section aria-labelledby="reward-avatar" className={`space-y-3 ${reward.tickets ? 'border-t-2 border-ink/10 pt-4' : ''}`}>
               <h3 id="reward-avatar" className="flex items-center gap-2 text-lg font-extrabold uppercase leading-tight">
-                <Icon as={User} size={24} className="shrink-0 text-ember-700" />
+                <Icon as={User} size={24} className="shrink-0 gold-ink" />
                 {t('cosmetics.avatarPrize')}
               </h3>
               <div ref={avatarTiles} className="grid grid-cols-3 gap-3 sm:grid-cols-4">

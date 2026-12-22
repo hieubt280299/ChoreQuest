@@ -76,6 +76,11 @@ const covered = (index: StreakIndex, taskId: string, characterId: CharacterId, d
   index.covered.get(taskId)?.[characterId].has(date) ?? false;
 const shielded = (index: StreakIndex, taskId: string, characterId: CharacterId, date: string) =>
   index.shielded.get(taskId)?.[characterId].has(date) ?? false;
+/** Whether the character has a counting streak (3+ days) on the quest up to and including `date`. */
+export function hasStreakOn(index: StreakIndex, taskId: string, characterId: CharacterId, date: string): boolean {
+  return streakEndingOn(index, taskId, characterId, date) >= STREAK_MIN_DAYS;
+}
+
 /** A day that bridges the streak as it is: a Streak Freeze (every quest) or a Streak Shield (this quest). */
 const held = (index: StreakIndex, taskId: string, characterId: CharacterId, date: string) =>
   frozen(index, characterId, date) || shielded(index, taskId, characterId, date);
@@ -87,7 +92,7 @@ function kept(index: StreakIndex, taskId: string, characterId: CharacterId, date
 
 /**
  * Consecutive days ending on `endDate` (inclusive) that the character completed the quest. Frozen days bridge a gap;
- * covered days bridge it too but take a day off the streak each.
+ * covered days bridge it too but take a day off the streak each, unless a Streak Shield already kept it that day.
  */
 export function streakEndingOn(index: StreakIndex, taskId: string, characterId: CharacterId, endDate: string): number {
   const dates = index.done.get(taskId)?.[characterId];
@@ -96,6 +101,7 @@ export function streakEndingOn(index: StreakIndex, taskId: string, characterId: 
   let covers = 0;
   for (let date = endDate; ; date = addDays(date, -1)) {
     if (dates.has(date)) count += 1;
+    else if (shielded(index, taskId, characterId, date)) continue;
     else if (covered(index, taskId, characterId, date)) covers += 1;
     else if (!held(index, taskId, characterId, date)) break;
   }
@@ -131,6 +137,7 @@ export function longestStreak(index: StreakIndex, characterId: CharacterId): num
       let covers = 0;
       if (bridged) {
         for (let day = addDays(dates[i - 1], 1); day < dates[i]; day = addDays(day, 1)) {
+          if (shielded(index, taskId, characterId, day)) continue;
           if (covered(index, taskId, characterId, day)) covers += 1;
           else if (!held(index, taskId, characterId, day)) {
             bridged = false;

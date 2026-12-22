@@ -1134,6 +1134,51 @@ body,
 .shield-ink {
   color: #1d4ed8;
 }
+/* Colours that mean the same thing in every theme (a theme's own accents recolour buttons and bars, never these): gold for
+   Golden Tickets and rewards, icy blue for Streak Freezes, orange for streaks, crimson for the boss. The inks are for light
+   cards, the fills carry their own text colour. */
+.gold-ink {
+  color: #7d4a00;
+}
+.ice-ink {
+  color: #0a647f;
+}
+.streak-ink {
+  color: #9c3c0c;
+}
+.boss-ink {
+  color: #a3121f;
+}
+.gold-fill {
+  background-color: #ffd166;
+  color: #2b1a12;
+}
+.streak-fill {
+  background-color: #f39a3d;
+  color: #2b1a12;
+}
+.boss-fill {
+  background-color: #a3121f;
+  color: #fffbeb;
+}
+/* Celebration titles (Level up!, Mastery, Wheel wins): gold with a full dark pixel outline, readable on any card. It wins
+   over the themes' own title styles. */
+.px-title-win {
+  color: #ffdf80 !important;
+  /* A touch lighter than other titles, so the outline doesn't close the gap in "!". */
+  font-weight: 600;
+  letter-spacing: 0.07em !important;
+  text-shadow:
+    -2px 0 0 #2b1a12,
+    2px 0 0 #2b1a12,
+    0 -2px 0 #2b1a12,
+    0 2px 0 #2b1a12,
+    -2px -2px 0 #2b1a12,
+    2px -2px 0 #2b1a12,
+    -2px 2px 0 #2b1a12,
+    2px 2px 0 #2b1a12,
+    5px 5px 0 #b04a34 !important;
+}
 /* A shielded streak chip: white on azure (6.7:1). */
 .shield-chip {
   background-color: #1d4ed8;
@@ -1179,9 +1224,10 @@ body,
   transform: translateX(-130%);
   animation: fx-sheen 700ms steps(14) 1 both;
 }
-.fx-quick,
-.fx-quick::after {
-  animation-duration: 420ms;
+/* A finished quest: the Streak Shield's pace, so it's seen before the row leaves (QUEST_LEAVE_MS). */
+.fx-slow,
+.fx-slow::after {
+  animation-duration: 1000ms;
 }
 @keyframes fx-tint {
   0%,
@@ -1224,6 +1270,9 @@ body,
 }
 .fx-pop-late {
   animation-delay: 180ms;
+}
+.fx-pop-slow {
+  animation-duration: 650ms;
 }
 @keyframes fx-pop {
   0% {

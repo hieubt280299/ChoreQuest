@@ -1,10 +1,11 @@
 // Demo only: "Finish this Chronicle" fills the last month with sample quests for both players and ends the chronicle,
 // so the results (pop-up, gold race, awards, crown, wins and rewards) can be tried without waiting a month.
 
-import type { BossId, BossLevel, CharacterId, Completer, GameState, RaidWeek, Task, TaskLog } from '../types';
+import type { BossId, BossLevel, CharacterId, Completer, GameState, RaidWeek, Task, TaskLog, ThemeId } from '../types';
 import { addDays, computeRewardBreakdown, defaultChronicle, endOfDayMs, grantRewards, splitFromBreakdown } from './calculations';
 import { onBreak } from './chronicleBreak';
 import type { TranslationKey } from './i18n';
+import { DEFAULT_AVATAR } from '../constants/cosmetics';
 import { SKILL_POOL } from '../constants/gameRules';
 import { advanceDays } from './gameState';
 import { luckyBase, luckyQuestId } from './lucky';
@@ -12,6 +13,7 @@ import { CHARACTER_IDS, recipientsOf } from '../constants/characters';
 import { bossFight, bossMaxHp, breakDayChecker, isWeakTo, latestBossWeek, levelAfter, nextBossAfter, weekStart } from './bossRaid';
 import { shieldableStreaks, shieldsOwned } from './streakShield';
 import { STREAK_MIN_DAYS } from './streaks';
+import { avatarAvailable } from './trials';
 
 /** Days of sample play before today. */
 export const DEMO_CHRONICLE_DAYS = 30;
@@ -250,6 +252,23 @@ export function giveDemoShield(state: GameState, today: string, characterId: Cha
     next = sampleLog(next, task, day, characterId, order, `demo-shield-${characterId}`).state;
   });
   return advanceDays(next, today);
+}
+
+/**
+ * Demo only ("Unlock all themes and avatars"): everything in the Wardrobe can be worn while it's on. What's really unlocked
+ * stays as it was, so Chronicle rewards still work and turning it off undoes it exactly: an avatar that's locked again gives
+ * way to the one worn before (the Demo mode tab does the same for the theme, which is this device's choice).
+ */
+export function setDemoUnlock(state: GameState, on: boolean, theme: ThemeId, today: string): GameState {
+  const { demoUnlock, ...cosmetics } = state.cosmetics;
+  if (on === !!demoUnlock) return state;
+  if (on) return { ...state, cosmetics: { ...cosmetics, demoUnlock: { theme, activeAvatar: { ...cosmetics.activeAvatar } } } };
+  const activeAvatar = { ...cosmetics.activeAvatar };
+  for (const id of CHARACTER_IDS) {
+    const worn = [activeAvatar[id], demoUnlock!.activeAvatar[id]].find((avatar) => avatarAvailable(cosmetics, id, avatar, today));
+    activeAvatar[id] = worn ?? DEFAULT_AVATAR[id];
+  }
+  return { ...state, cosmetics: { ...cosmetics, activeAvatar } };
 }
 
 /**

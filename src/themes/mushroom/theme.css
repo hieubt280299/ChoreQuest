@@ -41,12 +41,12 @@
   --c-plum-500: 104 68 252;
   --c-plum-300: 200 188 252;
 }
-/* Mushroom Kingdom: #5C94FC sky with pixel clouds, #C84C0C brick boards, #00A800 greens, #F8B800 coin gold,
+/* Mushroom Kingdom: #5C94FC sky with soft pixel clouds, #C84C0C brick boards, #00A800 greens, #F8B800 coin gold,
    black and white type. */
 [data-theme='mushroom'] body,
 .theme-bg[data-theme='mushroom'] {
   background-color: #5c94fc;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48' shape-rendering='crispEdges'%3E%3Cg fill='%23fcfcfc'%3E%3Crect x='10' y='10' width='12' height='2'/%3E%3Crect x='8' y='12' width='18' height='2'/%3E%3Crect x='6' y='14' width='22' height='4'/%3E%3Crect x='40' y='30' width='8' height='2'/%3E%3Crect x='38' y='32' width='14' height='2'/%3E%3Crect x='36' y='34' width='18' height='3'/%3E%3C/g%3E%3Cg fill='%23a4e4fc'%3E%3Crect x='6' y='18' width='22' height='1'/%3E%3Crect x='36' y='37' width='18' height='1'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48' shape-rendering='crispEdges'%3E%3Cg fill='%2394bcfc'%3E%3Crect x='10' y='10' width='12' height='2'/%3E%3Crect x='8' y='12' width='18' height='2'/%3E%3Crect x='6' y='14' width='22' height='4'/%3E%3Crect x='40' y='30' width='8' height='2'/%3E%3Crect x='38' y='32' width='14' height='2'/%3E%3Crect x='36' y='34' width='18' height='3'/%3E%3C/g%3E%3Cg fill='%2378a8fc'%3E%3Crect x='6' y='18' width='22' height='1'/%3E%3Crect x='36' y='37' width='18' height='1'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 256px 192px;
   background-repeat: repeat;
 }
@@ -72,7 +72,13 @@
 [data-theme='mushroom'] .px-title:not(.px-panel .px-title) {
   color: #ffffff;
   text-shadow:
-    2px 2px 0 #000000,
+    -2px 0 0 #000000,
+    2px 0 0 #000000,
+    0 -2px 0 #000000,
+    0 2px 0 #000000,
+    -2px -2px 0 #000000,
+    2px -2px 0 #000000,
+    -2px 2px 0 #000000,
     3px 3px 0 #000000;
 }
 [data-theme='mushroom'] .px-title {
@@ -80,7 +86,7 @@
 }
 
 /* Light text straight on the sky (subtitles, filter labels, counts) gets a black pixel outline, so it stays readable
-   over the white clouds. Text inside panels and dark slots keeps its own styling. */
+   over the clouds. Text inside panels and dark slots keeps its own styling. */
 [data-theme='mushroom'] :is(.px-subtitle, .text-parchment-100, .text-parchment-300):not(:is(.px-panel, .px-slot-dark, .px-tooltip) *) {
   color: #ffffff;
   text-shadow:
@@ -93,4 +99,32 @@
     0 1px 0 #000000,
     1px 1px 0 #000000,
     2px 2px 0 #000000;
+}
+
+/* Secondary text is a neutral cocoa: in the boards' brick orange, every small label looked like a warning. The boards, tabs
+   and frames keep their brick. */
+[data-theme='mushroom'] :is(.text-wood-500, .text-wood-600, .text-wood-700, .text-wood-800) {
+  color: #594536;
+}
+
+/* The scene's clouds drift slowly. Off with reduced motion (and with low graphics, which stops every animation). */
+.cloud-drift {
+  animation: cloud-drift 26s ease-in-out infinite alternate;
+}
+.cloud-drift-slow {
+  animation-duration: 38s;
+  animation-direction: alternate-reverse;
+}
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-6px);
+  }
+  to {
+    transform: translateX(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud-drift {
+    animation: none;
+  }
 }

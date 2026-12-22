@@ -244,8 +244,8 @@ export function createInitialState(today = localDateKey()): GameState {
   };
 }
 
-/** Household cosmetics from stored data, keeping only known items (defaults are always owned). */
-function parseCosmetics(raw: unknown, today: string): Cosmetics {
+/** Household cosmetics from stored data, keeping only known items (defaults are always owned). `demoUnlock` is kept only for the demo. */
+function parseCosmetics(raw: unknown, today: string, demo: boolean): Cosmetics {
   const data = (raw ?? {}) as Partial<Cosmetics>;
   const base = defaultCosmetics();
   const ids = CHARACTER_IDS;
@@ -255,11 +255,21 @@ function parseCosmetics(raw: unknown, today: string): Cosmetics {
       Array.isArray(data.avatars?.[id]) ? [...new Set(data.avatars![id].filter((item) => isAvatarFor(id, item)))] : [],
     ]),
   ) as Cosmetics['avatars'];
+  const before = demo ? data.demoUnlock : undefined;
+  const demoUnlock: Cosmetics['demoUnlock'] =
+    before && isThemeId(before.theme)
+      ? {
+          theme: before.theme,
+          activeAvatar: Object.fromEntries(
+            ids.map((id) => [id, isAvatarFor(id, before.activeAvatar?.[id]) ? before.activeAvatar[id] : DEFAULT_AVATAR[id]]),
+          ) as Cosmetics['activeAvatar'],
+        }
+      : undefined;
   // The worn avatar must be owned, or free in a trial running `today` (after it, it goes back to the default).
   const activeAvatar = Object.fromEntries(
     ids.map((id) => {
       const chosen = data.activeAvatar?.[id];
-      return [id, isAvatarFor(id, chosen) && avatarAvailable({ avatars }, id, chosen, today) ? chosen : DEFAULT_AVATAR[id]];
+      return [id, isAvatarFor(id, chosen) && avatarAvailable({ avatars, demoUnlock }, id, chosen, today) ? chosen : DEFAULT_AVATAR[id]];
     }),
   ) as Cosmetics['activeAvatar'];
   const trialsEquipped = Array.isArray(data.trialsEquipped)
@@ -285,6 +295,7 @@ function parseCosmetics(raw: unknown, today: string): Cosmetics {
     activeAvatar,
     rewards: rewards.slice(-24),
     ...(trialsEquipped ? { trialsEquipped } : {}),
+    ...(demoUnlock ? { demoUnlock } : {}),
   };
 }
 
@@ -408,7 +419,7 @@ function migrateSkills(skills: unknown): CharacterSkill[] {
  * Builds a valid GameState from stored data (current shape, or the older month-based shape),
  * then (unless `advance` is false) settles any days that passed: interest and chronicle rollover.
  */
-export function parseGameState(raw: unknown, today = localDateKey(), advance = true): GameState | null {
+export function parseGameState(raw: unknown, today = localDateKey(), advance = true, demo = false): GameState | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as Partial<GameState> & { activeMonth?: string };
   if (!data.characters?.husband || !data.characters?.wife) return null;
@@ -458,7 +469,7 @@ export function parseGameState(raw: unknown, today = localDateKey(), advance = t
     prizeHistory: backfillStats(parseHistory(data.prizeHistory), Array.isArray(data.logs) ? data.logs : [], today),
     wheel: { jackpotBonus: count(data.wheel?.jackpotBonus) },
     events: parseEvents(data.events),
-    cosmetics: parseCosmetics(data.cosmetics, today),
+    cosmetics: parseCosmetics(data.cosmetics, today, demo),
     ...(isDateKey(data.mvpSettledOn) ? { mvpSettledOn: data.mvpSettledOn } : {}),
     ...(typeof data.levelResetAt === 'number' ? { levelResetAt: data.levelResetAt } : {}),
     ...(Array.isArray(data.appliedOps) ? { appliedOps: data.appliedOps.filter((id): id is string => typeof id === 'string') } : {}),

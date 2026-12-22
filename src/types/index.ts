@@ -363,7 +363,7 @@ export interface StreakFreeze {
   date: string;
 }
 
-/** A Streak Shield used on `date` (v1.11): it keeps the player's streaks on `taskIds` (3+ days, not done yet then). */
+/** A Streak Shield used on `date` (v1.11): it keeps the player's streaks on `taskIds` (3+ days as of the day before). */
 export interface StreakShieldUse {
   characterId: CharacterId;
   date: string;
@@ -477,6 +477,11 @@ export interface Cosmetics {
   rewards: CosmeticReward[];
   /** Trials (`COSMETIC_TRIALS` ids) whose avatars were already put on once, so a trial does it only once (v1.10). */
   trialsEquipped?: string[];
+  /**
+   * Demo only (v1.11): every theme and avatar can be worn. Nothing is added to what's unlocked, and this keeps what was worn
+   * before, for the way back. Dropped from any household save (`parseGameState`).
+   */
+  demoUnlock?: { theme: ThemeId; activeAvatar: Record<CharacterId, AvatarId> };
 }
 
 /** The playable game state as the UI sees it (assembled from the household document or local demo storage). */

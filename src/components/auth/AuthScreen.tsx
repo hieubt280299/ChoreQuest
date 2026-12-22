@@ -46,7 +46,7 @@ export function AuthScreen() {
       </div>
       {/* First thing under the title, so first-time visitors see it before signing in (hidden in the installed app). */}
       <InstallButton variant="banner" />
-      <div className="px-panel px-panel-wood p-2">
+      <div className="px-panel px-panel-wood p-1">
         <CabinScene />
       </div>
       {!firebaseConfigured && (

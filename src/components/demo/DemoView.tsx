@@ -1,4 +1,4 @@
-import { Hourglass, Logout, Music, Shield, Skull } from 'pixelarticons/react';
+import { Hourglass, Logout, Music, Shield, Shirt, Skull } from 'pixelarticons/react';
 import type { ReactNode } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -7,7 +7,7 @@ import { Card } from '../ui/Card';
 import { Icon } from '../ui/Icon';
 import { PageHeader } from '../ui/PageHeader';
 import { ChristmasMusicPreview } from './ChristmasMusicPreview';
-import { DemoBoss, DemoBreak, DemoEscape, DemoShield, FinishDemoChronicle } from './DemoTools';
+import { DemoBoss, DemoBreak, DemoEscape, DemoShield, DemoWardrobe, FinishDemoChronicle } from './DemoTools';
 import { DemoTryBoss } from './DemoTryBoss';
 
 /** One group of demo tools; the first tool in it loses its top divider (it sits right under the title). */
@@ -26,7 +26,7 @@ function ToolCard({ icon, title, children }: { icon: typeof Hourglass; title: st
 /**
  * The Demo mode tab (demo mode only): every demo tool in one place, grouped. The Chronicle (finish it with a sample month,
  * try a break), the Boss Raid (try any boss and level, show the fight on any day, beat it), the Streak Shield (get one),
- * and music (preview the Christmas songs). Exiting the demo is here too.
+ * the Wardrobe (unlock everything, and back), and music (preview the Christmas songs). Exiting the demo is here too.
  */
 export function DemoView() {
   const { t } = useLanguage();
@@ -45,6 +45,9 @@ export function DemoView() {
       </ToolCard>
       <ToolCard icon={Shield} title={t('demo.shield')}>
         <DemoShield />
+      </ToolCard>
+      <ToolCard icon={Shirt} title={t('cosmetics.title')}>
+        <DemoWardrobe />
       </ToolCard>
       <ToolCard icon={Music} title={t('demo.music')}>
         <ChristmasMusicPreview />

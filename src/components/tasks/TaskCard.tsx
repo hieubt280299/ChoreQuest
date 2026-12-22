@@ -25,10 +25,13 @@ export const CATEGORY_ICONS: Record<TaskCategory, typeof Home> = {
 };
 
 /** Completed rows keep a bar in the colour of who did the quest: knight red, mage purple, gold for both. */
-const DONE_BAR = { husband: 'bg-brick-500', wife: 'bg-plum-500', both: 'bg-ember-500' } as const;
+const DONE_BAR = { husband: 'bg-brick-500', wife: 'bg-plum-500', both: 'gold-fill' } as const;
 
-/** How long a quest you just finished stays in the list, stamped, while the rows below close the gap. */
-export const QUEST_LEAVE_MS = 480;
+/**
+ * How long a quest you just finished stays in the list: about 0.9 s to see its glint and stamped check (the Streak Shield's
+ * pace), then 0.3 s while it fades and the rows below close the gap.
+ */
+export const QUEST_LEAVE_MS = 1200;
 /** `gap-3` between two rows. */
 const ROW_GAP = 12;
 
@@ -85,7 +88,7 @@ export const TaskCard = memo(
       const animation = panel.animate(
         [
           { opacity: 1, marginBottom: '0px' },
-          { opacity: 1, marginBottom: '0px', offset: 0.6, easing: 'ease-in-out' },
+          { opacity: 1, marginBottom: '0px', offset: 0.75, easing: 'ease-in-out' },
           { opacity: 0, marginBottom: closed },
         ],
         { duration: QUEST_LEAVE_MS, fill: 'forwards' },
@@ -106,9 +109,9 @@ export const TaskCard = memo(
             <FirstGlint id={`lucky:${task.id}`} tone="gold" />
           </>
         )}
-        {stamped && <Glint tone="moss" quick />}
+        {stamped && <Glint tone="moss" slow />}
         <span className={`${done ? 'px-slot-dark text-moss-400' : 'px-slot text-brick-600'} relative flex h-10 w-10 shrink-0 items-center justify-center`}>
-          <Icon as={done ? Check : CATEGORY_ICONS[task.category]} size={24} className={stamped ? 'fx-pop' : ''} />
+          <Icon as={done ? Check : CATEGORY_ICONS[task.category]} size={24} className={stamped ? 'fx-pop fx-pop-slow' : ''} />
           {warded && (
             <span aria-hidden className="shield-emblem fx-pop absolute -left-2 -top-2 h-6 w-6">
               <Icon as={Shield} size={12} />
@@ -132,7 +135,7 @@ export const TaskCard = memo(
                   </>
                 }
                 content={t('lucky.help')}
-                triggerClassName="px-hit inline-flex items-center gap-1 bg-ember-400 px-1 py-0.5 leading-none text-ink shadow-[0_0_0_2px_#2b1a12]"
+                triggerClassName="px-hit inline-flex items-center gap-1 gold-fill px-1 py-0.5 leading-none text-ink shadow-[0_0_0_2px_#2b1a12]"
               />
             )}
             {weakBoss && (
@@ -146,7 +149,7 @@ export const TaskCard = memo(
                   </>
                 }
                 content={t('raid.weakHelp', { boss: t(`boss.${weakBoss}` as TranslationKey) })}
-                triggerClassName="px-hit inline-flex items-center gap-1 bg-brick-500 px-1 py-0.5 leading-none text-parchment-50 shadow-[0_0_0_2px_#2b1a12]"
+                triggerClassName="px-hit inline-flex items-center gap-1 boss-fill px-1 py-0.5 leading-none shadow-[0_0_0_2px_#2b1a12]"
               />
             )}
             {streaks.map((streak) => (

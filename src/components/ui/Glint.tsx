@@ -9,11 +9,11 @@ export type GlintTone = 'gold' | 'moss' | 'arcane' | 'crimson' | 'azure';
 /**
  * A band of light that sweeps across its parent once, then leaves nothing behind. It's drawn under the text, so the
  * parent needs `relative isolate`; `over` puts it on top instead (a bar with no text). Plays when mounted, and again
- * whenever `play` changes; 0 or false shows nothing. Never loops, and stays invisible with reduced motion or low graphics.
+ * whenever `play` changes; 0 or false shows nothing. `slow` gives a finished quest time to be seen before its row leaves. Never loops, and stays invisible with reduced motion or low graphics.
  */
-export function Glint({ tone, play = 1, over = false, quick = false }: { tone: GlintTone; play?: number | boolean; over?: boolean; quick?: boolean }) {
+export function Glint({ tone, play = 1, over = false, slow = false }: { tone: GlintTone; play?: number | boolean; over?: boolean; slow?: boolean }) {
   if (!play) return null;
-  return <span key={Number(play)} aria-hidden className={`fx-glint fx-${tone} ${over ? 'z-10' : '-z-10'} ${quick ? 'fx-quick' : ''}`} />;
+  return <span key={Number(play)} aria-hidden className={`fx-glint fx-${tone} ${over ? 'z-10' : '-z-10'} ${slow ? 'fx-slow' : ''}`} />;
 }
 
 /** How many times a value has gone up since this mounted (0 at first, so nothing plays just by opening a page). */

@@ -59,7 +59,7 @@ export function MasteryCelebration({
             <CharacterAvatar id={characterId} scale={6} framed={false} />
           </span>
         </div>
-        <h2 className="px-title text-4xl uppercase text-flame-300" style={{ textShadow: '3px 3px 0 #b04a34, 5px 5px 0 #2b1a12' }}>
+        <h2 className="px-title px-title-win text-4xl uppercase">
           {t('mastery.title')}
         </h2>
         <p className="mb-4 mt-2 text-lg font-bold">{t('mastery.subtitle', { name: name(characterId) })}</p>

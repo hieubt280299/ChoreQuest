@@ -86,12 +86,7 @@ function JackpotCelebration({ spin, onClose }: { spin: WheelSpinEvent; onClose: 
         <Glint tone="gold" />
         <Icon as={Crown} size={48} className="px-blink mx-auto text-brick-700" />
         <h2
-          className="px-title mt-2 text-5xl uppercase text-flame-300"
-          // A dark pixel outline keeps the yellow title readable on the orange jackpot card.
-          style={{
-            textShadow:
-              '-2px 0 0 #2b1a12, 2px 0 0 #2b1a12, 0 -2px 0 #2b1a12, 0 2px 0 #2b1a12, -2px -2px 0 #2b1a12, 2px -2px 0 #2b1a12, -2px 2px 0 #2b1a12, 2px 2px 0 #2b1a12, 5px 5px 0 #b04a34',
-          }}
+          className="px-title px-title-win mt-2 text-5xl uppercase"
         >
           {t('wheel.jackpotTitle')}
         </h2>
@@ -172,7 +167,7 @@ function SpinResultCard({ spin, onClose }: { spin: WheelSpinEvent; onClose: () =
         onClick={(event) => event.stopPropagation()}
       >
         {won && <Glint tone="gold" />}
-        <div className={`mb-2 flex items-center justify-center gap-3 text-ember-500 ${won ? 'fx-pop fx-pop-late' : ''}`}>
+        <div className={`mb-2 flex items-center justify-center gap-3 gold-ink ${won ? 'fx-pop fx-pop-late' : ''}`}>
           {won ? (
             <>
               <Icon as={Sparkles} size={24} />
@@ -186,9 +181,9 @@ function SpinResultCard({ spin, onClose }: { spin: WheelSpinEvent; onClose: () =
           )}
         </div>
         <h2
-          className={`px-title text-4xl uppercase ${won ? 'text-flame-300' : 'text-brick-700'}`}
+          className={`px-title text-4xl uppercase ${won ? 'px-title-win' : 'text-brick-700'}`}
           // The miss title is dark brick on the parchment card (light text there was hard to read).
-          style={{ textShadow: won ? '3px 3px 0 #b04a34, 5px 5px 0 #2b1a12' : '3px 3px 0 rgb(var(--c-ink) / 0.25)' }}
+          style={won ? undefined : { textShadow: '3px 3px 0 rgb(var(--c-ink) / 0.25)' }}
         >
           {won ? t('wheel.wonTitle') : t('wheel.missTitle')}
         </h2>

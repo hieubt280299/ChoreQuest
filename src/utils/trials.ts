@@ -22,14 +22,19 @@ export function avatarOwned(cosmetics: Pick<Cosmetics, 'avatars'>, characterId: 
   return avatar === DEFAULT_AVATAR[characterId] || cosmetics.avatars[characterId].includes(avatar);
 }
 
-/** A theme that may be worn today: owned, or free in a running trial. */
-export function themeAvailable(cosmetics: Pick<Cosmetics, 'themes'>, theme: ThemeId, today: string): boolean {
-  return themeOwned(cosmetics, theme) || activeTrial(today)?.theme === theme;
+/** A theme that may be worn today: owned, free in a running trial, or unlocked with everything else in the demo. */
+export function themeAvailable(cosmetics: Pick<Cosmetics, 'themes' | 'demoUnlock'>, theme: ThemeId, today: string): boolean {
+  return !!cosmetics.demoUnlock || themeOwned(cosmetics, theme) || activeTrial(today)?.theme === theme;
 }
 
-/** An avatar this character may wear today: owned, or free in a running trial. */
-export function avatarAvailable(cosmetics: Pick<Cosmetics, 'avatars'>, characterId: CharacterId, avatar: AvatarId, today: string): boolean {
-  return avatarOwned(cosmetics, characterId, avatar) || activeTrial(today)?.avatars[characterId] === avatar;
+/** An avatar this character may wear today: owned, free in a running trial, or unlocked with everything else in the demo. */
+export function avatarAvailable(
+  cosmetics: Pick<Cosmetics, 'avatars' | 'demoUnlock'>,
+  characterId: CharacterId,
+  avatar: AvatarId,
+  today: string,
+): boolean {
+  return !!cosmetics.demoUnlock || avatarOwned(cosmetics, characterId, avatar) || activeTrial(today)?.avatars[characterId] === avatar;
 }
 
 /**

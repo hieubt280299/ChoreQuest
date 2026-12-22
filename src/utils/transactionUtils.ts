@@ -1,6 +1,7 @@
 import type { GameState } from '../types';
 import type { TranslationKey } from './i18n';
 import { advanceDays, pruneLogs, toHouseholdSections } from './gameState';
+import { refreshShields } from './streakShield';
 
 /**
  * One player action as a pure function of the game state. It may run several times (optimistically on this
@@ -48,7 +49,8 @@ export function applyOp(state: GameState, op: GameOp, today: string): OpResult {
   if (op.id && base.appliedOps?.includes(op.id)) return { ok: true, state: base };
   const next = op.update(base);
   if (typeof next === 'string') return { ok: false, error: next };
-  const recorded = op.id ? { ...next, appliedOps: [op.id, ...(next.appliedOps ?? [])].slice(0, APPLIED_OPS_LIMIT) } : next;
+  const shielded = refreshShields(next, today);
+  const recorded = op.id ? { ...shielded, appliedOps: [op.id, ...(shielded.appliedOps ?? [])].slice(0, APPLIED_OPS_LIMIT) } : shielded;
   return { ok: true, state: settle(recorded, today) };
 }
 

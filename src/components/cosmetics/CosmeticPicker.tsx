@@ -36,9 +36,9 @@ export function CosmeticPicker({ open, onClose, onOpenRewards }: { open: boolean
   const trial = activeTrial(today);
   const trialBadge = trial ? t('trial.badge', { date: formatDay(trial.to, locale, false) }) : undefined;
   // Wearable for free only because of the running trial: badged instead of locked.
-  const themeBadge = (item: ThemeId) => (!themeOwned(cosmetics, item) && themeAvailable(cosmetics, item, today) ? trialBadge : undefined);
+  const themeBadge = (item: ThemeId) => (!themeOwned(cosmetics, item) && trial?.theme === item ? trialBadge : undefined);
   const avatarBadge = (item: AvatarId) =>
-    !avatarOwned(cosmetics, me, item) && avatarAvailable(cosmetics, me, item, today) ? trialBadge : undefined;
+    !avatarOwned(cosmetics, me, item) && trial?.avatars[me] === item ? trialBadge : undefined;
 
   return (
     <Modal open={open} onClose={onClose} title={t('cosmetics.title')}>

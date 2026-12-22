@@ -106,7 +106,7 @@ export function CalendarView() {
                 key={date}
                 onClick={() => setSelected(date)}
                 className={`px-focus relative flex min-h-14 flex-col justify-between p-1 text-left sm:min-h-16 sm:p-1.5 ${
-                  isToday ? 'bg-ember-400 shadow-[inset_-3px_-3px_0_0_#c85f1f,inset_3px_3px_0_0_#f7b76a,0_0_0_3px_#2b1a12]' : 'px-slot'
+                  isToday ? 'bg-ember-400 shadow-[inset_-3px_-3px_0_0_rgb(var(--c-ember-600)),inset_3px_3px_0_0_rgb(var(--c-ember-300)),0_0_0_3px_#2b1a12]' : 'px-slot'
                 } ${date > today && !isSelected ? 'opacity-70' : ''} ${
                   isSelected ? 'z-10 outline outline-[3px] outline-offset-2 outline-flame-300' : 'hover:brightness-105'
                 }`}
@@ -151,7 +151,7 @@ export function CalendarView() {
             {t('calendar.legendQuests')}
           </li>
           <li className="flex items-center gap-1">
-            <Icon as={Crown} size={12} className="text-ember-600" />
+            <Icon as={Crown} size={12} className="gold-ink" />
             {t('calendar.legendBest')}
           </li>
           <li className="flex items-center gap-1">

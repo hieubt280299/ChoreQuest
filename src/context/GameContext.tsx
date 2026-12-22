@@ -51,11 +51,11 @@ import { heartSentOn, sendHeartOnState } from '../utils/hearts';
 import { notifyPartnerOfBoss, notifyPartnerOfHeart } from '../utils/push';
 import { bossHitFor, currentBossFight, latestBossWeek, type BossFight } from '../utils/bossRaid';
 import { flipCardOnState, openGrid } from '../utils/bossCards';
-import { shieldableStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, streakIndexOf } from '../utils/streakShield';
+import { shieldableStreaks, shieldedStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, streakIndexOf } from '../utils/streakShield';
 import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
-import { beatDemoBoss, breakDemoChronicle, demoBossDay, endDemoBreak, escapeDemoBoss, finishDemoChronicle, giveDemoShield, tryDemoBoss } from '../utils/demoChronicle';
+import { beatDemoBoss, breakDemoChronicle, demoBossDay, endDemoBreak, escapeDemoBoss, finishDemoChronicle, giveDemoShield, setDemoUnlock, tryDemoBoss } from '../utils/demoChronicle';
 import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState } from '../utils/chronicleBreak';
 import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
@@ -76,7 +76,7 @@ const LEGACY_DEMO_STORAGE_KEY = 'chorequest.game.v1';
 function readDemoState(): GameState | null {
   for (const key of [DEMO_STORAGE_KEY, LEGACY_DEMO_STORAGE_KEY]) {
     try {
-      const parsed = parseGameState(JSON.parse(localStorage.getItem(key) ?? 'null'));
+      const parsed = parseGameState(JSON.parse(localStorage.getItem(key) ?? 'null'), undefined, true, true);
       if (parsed) return parsed;
     } catch {
       // Unreadable storage: fall through to a fresh game.
@@ -206,6 +206,8 @@ interface GameContextValue {
   shieldsOwned: (characterId: CharacterId) => number;
   shieldUsedToday: (characterId: CharacterId) => boolean;
   shieldableStreaks: (characterId: CharacterId) => { taskId: string; days: number }[];
+  /** The streaks today's shield is keeping: this character's 3+ day streaks not done yet today, once it's up. */
+  shieldedStreaks: (characterId: CharacterId) => { taskId: string; days: number }[];
   /** Use one of this character's Streak Shields today (after the player confirmed). */
   activateStreakShield: (characterId: CharacterId) => ActionResult;
   /** Demo only: fill this week with sample quests until the boss falls, to try the reward cards. */
@@ -216,6 +218,8 @@ interface GameContextValue {
   tryDemoBoss: (boss: BossId, level: BossLevel) => ActionResult;
   /** Demo only: a Streak Shield for the player you're playing as, and a 3-day streak if none needs a shield yet. */
   getDemoShield: () => ActionResult;
+  /** Demo only: every theme and avatar can be worn, or back to what was unlocked. `theme`: the one worn now. */
+  setDemoUnlock: (on: boolean, theme: ThemeId) => ActionResult;
   /** Demo only: show this week's fight as on another day of the week (null: today). */
   previewBossDay: (day: string | null) => void;
   unlockSkill: (characterId: CharacterId, skillId: string) => ActionResult;
@@ -952,9 +956,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
       shieldsOwned: (characterId) => shieldsOwned(state, characterId),
       shieldUsedToday: (characterId) => shieldUsedOn(state, characterId, today),
       shieldableStreaks: (characterId) => shieldableStreaks(state, characterId, today),
+      shieldedStreaks: (characterId) => shieldedStreaks(state, characterId, today),
       activateStreakShield: (characterId) => {
         if (!canActAs(characterId)) return fail('household.error.ownCharacter');
         const date = localDateKey();
+        // Midnight passed while the dialog was open: its list was for yesterday, so ask again before spending a shield.
+        if (date !== today) {
+          setToday(date);
+          return fail('shield.error.newDay');
+        }
         return done(commit({ id: newOpId(), update: (current) => shieldStreaksOnState(current, characterId, date) }).result);
       },
       bossDay,
@@ -976,6 +986,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       getDemoShield: () =>
         demo
           ? done(commit({ id: newOpId(), update: (current) => giveDemoShield(current, localDateKey(), myCharacter) }).result)
+          : fail('household.error.notAllowed'),
+      setDemoUnlock: (on, theme) =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => setDemoUnlock(current, on, theme, localDateKey()) }).result)
           : fail('household.error.notAllowed'),
       saveHeroPairs: (ms, moves) => {
         if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');

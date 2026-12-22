@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { DEFAULT_THEME, isThemeId } from '../constants/cosmetics';
 import { useGame } from '../context/GameContext';
 import { useHousehold } from '../context/HouseholdContext';
-import { loadTheme } from '../themes';
+import { loadTheme, STATUS_BAR } from '../themes';
 import type { ThemeId } from '../types';
 import { activeTrial, themeAvailable } from '../utils/trials';
 import { readStorage, writeStorage } from '../utils/storage';
@@ -72,19 +72,26 @@ export function useTrialTheme(ready: boolean) {
   }, [ready, scope, trial?.id]);
 }
 
+/** The status bar outside the game (sign-in, loading): the page's own brown, as in index.html. */
+const PLAIN_STATUS_BAR = '#3d2518';
+const paintStatusBar = (color: string) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+
 /**
- * Applies a theme to the page (`<html data-theme>`) once its lazily loaded CSS is in, back to the default
- * when unmounted.
+ * Applies a theme to the page (`<html data-theme>`, and the phone's status bar) once its lazily loaded CSS is in, back to
+ * the default when unmounted.
  */
 export function useApplyTheme(theme: ThemeId) {
   useEffect(() => {
     let alive = true;
     void loadTheme(theme).then(() => {
-      if (alive) document.documentElement.dataset.theme = theme;
+      if (!alive) return;
+      document.documentElement.dataset.theme = theme;
+      paintStatusBar(STATUS_BAR[theme]);
     });
     return () => {
       alive = false;
       document.documentElement.dataset.theme = DEFAULT_THEME;
+      paintStatusBar(PLAIN_STATUS_BAR);
     };
   }, [theme]);
 }

@@ -3,13 +3,16 @@ import { useActiveAvatar } from '../../context/GameContext';
 import { useTheme } from '../../hooks/useTheme';
 import { useThemeModule } from '../../themes';
 import * as hearth from '../../themes/hearth';
-import { SCENE_H as H, SCENE_W as W } from '../../themes/scene';
+import { SCENE_FULL_W, SCENE_LEFT, SCENE_H as H, SCENE_W as W } from '../../themes/scene';
 import type { ThemeId } from '../../types';
 import { avatarFrames } from '../ui/CharacterAvatar';
 import { AnimatedSprite } from '../ui/pixel/PixelSprite';
 
 // The heroes' scene: each theme draws its own setting (src/themes/<id>), lazily loaded; the two heroes
 // always stand at the same spots on the 120x54 stage, so name plates line up in every theme.
+
+/** The 120-wide stage grows up to this width (302px tall); beyond it the side scenery shows instead. */
+const STAGE_MAX_PX = 672;
 
 function useHour() {
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -38,10 +41,12 @@ export function CabinScene({
   const husbandAvatar = useActiveAvatar('husband');
   const wifeAvatar = useActiveAvatar('wife');
   return (
-    <div className={`relative overflow-hidden ${className}`}>
+    <div className={`cabin-scene relative flex justify-center overflow-hidden ${className}`}>
+      {/* The stage fills the width up to 672px; a wider frame keeps that height and shows the scenery on both sides. */}
       <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="pixelated block h-auto w-full"
+        viewBox={`${SCENE_LEFT} 0 ${SCENE_FULL_W} ${H}`}
+        className="pixelated block h-auto shrink-0"
+        style={{ width: `min(${(SCENE_FULL_W / W) * 100}%, ${(SCENE_FULL_W / W) * STAGE_MAX_PX}px)` }}
         shapeRendering="crispEdges"
         role="img"
         aria-label={scene.sceneLabel}
@@ -59,14 +64,14 @@ export function CabinScene({
         {scene.SceneFront && <scene.SceneFront hour={hour} />}
       </svg>
       {labels && (
-        <>
-          <div className="pointer-events-none absolute left-[20.8%] top-[60%] -translate-x-1/2 -translate-y-full">
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 w-full -translate-x-1/2" style={{ maxWidth: STAGE_MAX_PX }}>
+          <div className="absolute left-[20.8%] top-[60%] -translate-x-1/2 -translate-y-full">
             {labels.husband}
           </div>
-          <div className="pointer-events-none absolute left-[79%] top-[60%] -translate-x-1/2 -translate-y-full">
+          <div className="absolute left-[79%] top-[60%] -translate-x-1/2 -translate-y-full">
             {labels.wife}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

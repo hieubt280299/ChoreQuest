@@ -56,7 +56,7 @@ export function QuestToast({ onChange }: { onChange: (log: TaskLog) => void }) {
           transition={{ duration: 0.2, ease: pixelEase(3) }}
           className="px-panel fixed isolate inset-x-4 bottom-24 z-[55] mx-auto flex max-w-md items-center gap-3 p-2.5 md:bottom-6"
         >
-          <Glint tone="gold" />
+          <Glint tone="gold" slow />
           <span className="fx-pop shrink-0">
             <PixelSprite frames={COIN} fps={8} scale={3} />
           </span>
@@ -73,7 +73,7 @@ export function QuestToast({ onChange }: { onChange: (log: TaskLog) => void }) {
               ))}
               {/* What it did to this week's boss (v1.11), with the boss's face so it's clear whose HP it is. */}
               {reward.bossHit && (
-                <span className={`inline-flex items-center gap-1 text-sm font-extrabold text-brick-600 ${reward.bossHit.missed ? '' : 'fx-pop fx-pop-late'}`}>
+                <span className={`inline-flex items-center gap-1 text-sm font-extrabold boss-ink ${reward.bossHit.missed ? '' : 'fx-pop fx-pop-late'}`}>
                   <BossFace boss={reward.bossHit.boss} />
                   {reward.bossHit.missed ? t('raid.miss') : t('raid.hit', { damage: reward.bossHit.damage })}
                 </span>

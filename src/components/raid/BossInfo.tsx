@@ -25,7 +25,7 @@ export function BossInfo({ boss, level }: { boss: BossId; level?: number }) {
             {level ? ` · ${t('raid.level', { level })}` : ''}
           </span>
           <span className="flex items-start gap-1.5">
-            <Icon as={Sword} size={12} className="mt-1 text-ember-500" />
+            <Icon as={Sword} size={12} className="boss-ink mt-1" />
             <span>{t('raid.info.weakness', { weakness })}</span>
           </span>
           <span className="block">{t(`raid.info.${boss}.strength` as TranslationKey, { weakness })}</span>

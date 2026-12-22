@@ -55,7 +55,7 @@ check('the Christmas theme is a reward like the others: the winner may take it, 
 
 check('the Christmas Eve theme comes with a Christmas wheel: candy-cane rim, snowy night slices', () => {
   assert.equal(m.wheelSkinFor('christmas'), 'christmas');
-  for (const theme of ['hearth', 'mushroom', 'cottage', 'forest']) assert.equal(m.wheelSkinFor(theme), 'classic');
+  assert.equal(m.wheelSkinFor('hearth'), 'classic');
   const pixel = (data, x, y) => Array.from(data.slice((y * m.FACE_SIZE + x) * 4, (y * m.FACE_SIZE + x) * 4 + 3)).map((v) => v.toString(16).padStart(2, '0')).join('');
   const rim = (data) => new Set(Array.from({ length: 360 }, (_, deg) => {
     const rad = (deg * Math.PI) / 180;
@@ -73,7 +73,7 @@ check('the Christmas Eve theme comes with a Christmas wheel: candy-cane rim, sno
 });
 
 check('the wheel face is an image (never a canvas a phone can blank): a valid PNG of exactly the painted pixels', () => {
-  for (const skin of ['classic', 'christmas']) {
+  for (const skin of Object.keys(m.WHEEL_SKINS)) {
     const url = m.wheelFaceUrl(skin);
     assert.ok(url.startsWith('data:image/png;base64,'));
     assert.equal(m.wheelFaceUrl(skin), url, 'built once per skin');

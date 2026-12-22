@@ -52,7 +52,7 @@ export function BossBanner({ onOpen }: { onOpen: () => void }) {
   const glintId = `boss:${live?.raid.week ?? rewardGrid?.week}:${glint}`;
 
   return (
-    <button type="button" onClick={onOpen} className="raid-panel px-focus relative isolate flex w-full items-center gap-3 p-3 text-left">
+    <button type="button" onClick={onOpen} className="raid-panel raid-banner px-focus relative isolate flex w-full items-center gap-3 p-3 text-left">
       {glint && <FirstGlint key={glintId} id={glintId} tone={glint} />}
       <span className="flex h-16 w-20 shrink-0 items-end justify-center overflow-hidden">
         <BossArt boss={shown ?? next.boss} scale={1} shadow={!shown} beaten={!!shown && (beaten || !live)} />

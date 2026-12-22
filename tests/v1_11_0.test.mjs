@@ -510,6 +510,142 @@ check('a kept streak doesn\'t grow that day and goes on from the next; no Streak
   assert.equal(settledWithout.freezes.length, 1, 'a Freeze without the shield');
 });
 
+// Every real action goes through `applyOp`; these are the changes an undo, a Fix and a completion make to the logs.
+const shieldAct = (state, update, today = TODAY) => {
+  const result = m.applyOp(state, { id: `op${Math.random()}`, update }, today);
+  assert.ok(result.ok, result.error);
+  return result.state;
+};
+const raiseShield = (state, id = 'wife', today = TODAY) => shieldAct(state, (current) => m.shieldStreaksOnState(current, id, today), today);
+const addLog = (state, entry) => shieldAct(state, (current) => ({ ...current, logs: [entry, ...current.logs] }));
+const undo = (state, entry) => shieldAct(state, (current) => ({ ...current, logs: current.logs.filter((item) => item.id !== entry.id) }));
+const fix = (state, entry, by, extra = {}) =>
+  shieldAct(state, (current) => ({ ...current, logs: current.logs.map((item) => (item.id === entry.id ? { ...item, completedBy: by, ...extra } : item)) }));
+const daysOn = (state, taskId, date, id = 'wife') => m.currentStreak(m.streakIndexOf(state), taskId, id, date).days;
+const TOMORROW = m.addDays(TODAY, 1);
+/** The wife has a 3-day streak on dishes and on mop, and owns a shield. */
+const twoStreaks = () => {
+  const state = streakGame({ streakShields: { husband: 0, wife: 1 }, freezesSettledOn: m.addDays(TODAY, -1) });
+  const mop = [-3, -2, -1].map((offset) => log(m.addDays(TODAY, offset), 'wife', { taskId: 'mop' }));
+  return { ...state, logs: [...state.logs, ...mop], tasks: [...state.tasks, { ...state.tasks[0], id: 'mop' }] };
+};
+
+check('Streak Shield: a quest done before the shield, then undone, is kept; done again, it counts as usual', () => {
+  const done = log(TODAY, 'wife', { taskId: 'mop' });
+  const before = addLog(twoStreaks(), done);
+  assert.deepEqual(m.shieldableStreaks(before, 'wife', TODAY).map((streak) => streak.taskId), ['dishes'], 'the dialog lists what is left to do');
+  const up = raiseShield(before);
+  assert.deepEqual(m.shieldedStreaks(up, 'wife', TODAY).map((streak) => streak.taskId), ['dishes']);
+  assert.equal(daysOn(up, 'mop', TOMORROW), 4, 'done: it grew');
+  const undone = undo(up, done);
+  assert.deepEqual(m.shieldedStreaks(undone, 'wife', TODAY).map((streak) => streak.taskId), ['dishes', 'mop'], 'azure again, and counted');
+  assert.equal(daysOn(undone, 'mop', TOMORROW), 3, 'left undone: kept, not grown');
+  assert.equal(m.streakIfCompletedOn(m.streakIndexOf(undone), 'mop', 'wife', TODAY), 4, 'done again: the same streak gold as the first time');
+  const again = addLog(undone, log(TODAY, 'wife', { taskId: 'mop' }));
+  assert.equal(daysOn(again, 'mop', TOMORROW), 4);
+  assert.equal(again.streakShields.wife, 0, 'one shield spent, whatever happens after');
+  // Every quest undone: still nothing breaks, and no Freeze goes.
+  const next = m.settle(undone, TOMORROW);
+  assert.equal(next.freezes.length, 0);
+  assert.equal(daysOn(next, 'dishes', TOMORROW), 3);
+});
+
+check('Streak Shield: a quest done after the shield and undone goes back to kept', () => {
+  const done = log(TODAY, 'wife', { taskId: 'dishes' });
+  const up = addLog(raiseShield(twoStreaks()), done);
+  assert.equal(daysOn(up, 'dishes', TOMORROW), 4);
+  assert.deepEqual(m.shieldedStreaks(up, 'wife', TODAY).map((streak) => streak.taskId), ['mop']);
+  assert.equal(daysOn(undo(up, done), 'dishes', TOMORROW), 3);
+  const all = addLog(up, log(TODAY, 'wife', { taskId: 'mop' }));
+  assert.deepEqual(m.shieldedStreaks(all, 'wife', TODAY), [], 'everything done: nothing left to keep');
+});
+
+check('Streak Shield: a quest moved to the partner (or done by them) is kept, and Tag Team takes no day off it', () => {
+  const mine = log(TODAY, 'both', { taskId: 'mop' });
+  const up = raiseShield(addLog(twoStreaks(), mine));
+  assert.equal(daysOn(fix(up, mine, 'husband'), 'mop', TOMORROW), 3, 'moved to the partner');
+  const covered = fix(up, mine, 'husband', { coveredFor: 'wife' });
+  assert.equal(daysOn(covered, 'mop', TOMORROW), 3, 'Tag Team: the shield already keeps it whole');
+  // The best streak of the Chronicle agrees: 3 days, kept on the shielded day, then a 4th.
+  const later = { ...covered, logs: [log(TOMORROW, 'wife', { taskId: 'mop' }), ...covered.logs] };
+  assert.equal(m.longestStreak(m.streakIndexOf(later), 'wife'), 4);
+  // Without a shield a cover still costs a day.
+  const plain = fix(addLog(twoStreaks(), mine), mine, 'husband', { coveredFor: 'wife' });
+  assert.equal(daysOn(plain, 'mop', TOMORROW), 2);
+});
+
+check('Streak Shield: a streak brought back by a late quest after the shield went up is kept too', () => {
+  const base = twoStreaks();
+  const lateMop = base.logs.find((item) => item.taskId === 'mop' && item.date === m.addDays(TODAY, -1));
+  const missed = { ...base, logs: [...base.logs.filter((item) => item !== lateMop), log(m.addDays(TODAY, -4), 'wife', { taskId: 'mop' })] };
+  const up = raiseShield(missed);
+  assert.deepEqual(up.shieldsUsed[0].taskIds, ['dishes'], 'mop was missed yesterday');
+  const late = addLog(up, { ...lateMop, late: true });
+  assert.deepEqual(m.shieldedStreaks(late, 'wife', TODAY).map((streak) => streak.taskId), ['dishes', 'mop']);
+  assert.equal(daysOn(late, 'mop', TOMORROW), 4, 'kept');
+  // The late quest undone: that streak is gone again, and nothing shows as safe for it.
+  const gone = undo(late, lateMop);
+  assert.deepEqual(m.shieldedStreaks(gone, 'wife', TODAY).map((streak) => streak.taskId), ['dishes']);
+  assert.equal(daysOn(gone, 'mop', TOMORROW), 0);
+});
+
+check('Streak Shield: runs under 3 days aren\'t kept; switched-off quests are, and cost no Freeze', () => {
+  const base = twoStreaks();
+  const short = { ...base, logs: base.logs.filter((item) => !(item.taskId === 'mop' && item.date === m.addDays(TODAY, -3))) };
+  const done = log(TODAY, 'wife', { taskId: 'mop' });
+  const undone = undo(raiseShield(addLog(short, done)), done);
+  assert.equal(daysOn(undone, 'mop', TOMORROW), 0, '2 days before today: not a streak yet');
+  const off = { ...base, tasks: base.tasks.map((task) => (task.id === 'mop' ? { ...task, enabled: false } : task)) };
+  const up = raiseShield(off);
+  assert.deepEqual(m.shieldedStreaks(up, 'wife', TODAY).map((streak) => streak.taskId), ['dishes'], 'not shown while it is off');
+  const next = m.settle(up, TOMORROW);
+  assert.equal(next.freezes.length, 0, 'no Freeze on a shielded day');
+  assert.equal(daysOn(next, 'mop', TOMORROW), 3);
+});
+
+check('Streak Shield: whatever order the day goes in, no 3+ day streak is lost, and only today\'s shield changes', () => {
+  const random = m.seededRandom(20261222);
+  const pick = (items) => items[Math.floor(random() * items.length)];
+  for (let round = 0; round < 200; round += 1) {
+    let state = twoStreaks();
+    const old = { characterId: 'wife', date: m.addDays(TODAY, -9), taskIds: ['beds'] };
+    state = { ...state, shieldsUsed: [old] };
+    let used = false;
+    for (let step = 0; step < 10; step += 1) {
+      const todays = state.logs.filter((item) => item.date === TODAY);
+      const open = ['dishes', 'mop'].filter((id) => !todays.some((item) => item.taskId === id));
+      const action = pick(['do', 'undo', 'fix', 'shield']);
+      if (action === 'do' && open.length > 0) state = addLog(state, log(TODAY, pick(['wife', 'husband', 'both']), { taskId: pick(open) }));
+      if (action === 'undo' && todays.length > 0) state = undo(state, pick(todays));
+      if (action === 'fix' && todays.length > 0) {
+        const by = pick(['wife', 'husband', 'both']);
+        state = fix(state, pick(todays), by, { coveredFor: by === 'husband' ? 'wife' : undefined });
+      }
+      if (action === 'shield' && !used && m.shieldableStreaks(state, 'wife', TODAY).length > 0) {
+        state = raiseShield(state);
+        used = true;
+      }
+    }
+    if (!used) continue;
+    const next = m.settle(state, TOMORROW);
+    for (const id of ['dishes', 'mop']) {
+      const did = state.logs.some((item) => item.date === TODAY && item.taskId === id && item.completedBy !== 'husband');
+      assert.equal(daysOn(next, id, TOMORROW), did ? 4 : 3, `round ${round} ${id}`);
+    }
+    assert.equal(next.freezes.length, 0);
+    assert.equal(next.streakShields.wife, 0);
+    assert.deepEqual(next.shieldsUsed[0], old, 'past days stay as they were');
+  }
+});
+
+check('Streak Shield: the banner and Home count what is left to keep; a dialog left open past midnight spends nothing', () => {
+  for (const file of ['src/components/tasks/StreakShieldAction.tsx', 'src/components/dashboard/TodayCard.tsx']) {
+    assert.match(source(file), /safe === 0 \? t\('shield\.doneAll'\) : safe === 1 \? t\('shield\.doneOne'\) : t\('shield\.done', \{ count: safe \}\)/, file);
+  }
+  assert.match(source('src/context/GameContext.tsx'), /if \(date !== today\) \{\s*setToday\(date\);\s*return fail\('shield\.error\.newDay'\);/);
+  for (const key of ['shield.doneAll', 'shield.error.newDay']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+});
+
 check('Streak Shield: refused during a break; saved and loaded with the household', () => {
   const state = withBreak(game([], [], { streakShields: { husband: 1, wife: 0 } }));
   assert.equal(m.shieldStreaksOnState(m.advanceDays(state, '2027-01-02'), 'husband', '2027-01-02'), 'break.error.closed');
@@ -975,7 +1111,7 @@ check('demo "Get a Streak Shield": a shield for the player, and a 3-day streak i
   const tasks = source('src/components/tasks/TasksView.tsx');
   assert.match(tasks, /\{!showingYesterday && <StreakShieldAction \/>\}/);
   const action = source('src/components/tasks/StreakShieldAction.tsx');
-  assert.match(action, /const offer = canActAs\(activeCharacter\) && shields > 0 && !shieldUsedToday\(activeCharacter\) && keepable\.length > 0;/);
+  assert.match(action, /const offer = canActAs\(activeCharacter\) && shields > 0 && !usedToday && keepable\.length > 0;/);
   assert.match(action, /<Modal open=\{open\} onClose=\{\(\) => setOpen\(false\)\} title=\{t\('shield\.confirmTitle'\)\}>/, 'it always asks first');
   const card = source('src/components/dashboard/CharacterCard.tsx');
   assert.match(card, /\{shields > 0 && \(\s*<InventoryItem label=\{shieldLabel\} amount=\{shields\} tone="azure">/);
@@ -988,6 +1124,34 @@ check('demo "Get a Streak Shield": a shield for the player, and a 3-day streak i
     assert.match(m.translations.en[key], /Quests tab/);
   }
   for (const key of ['settings.demoShield', 'settings.demoShieldHint', 'settings.demoShieldDone']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
+});
+
+check('demo "Unlock all themes and avatars": everything can be worn, and locking undoes it exactly', () => {
+  const today = '2026-12-28'; // after the Christmas trial
+  const base = { ...game(), cosmetics: { ...game().cosmetics, themes: ['forest'], avatars: { husband: ['monk'], wife: [] }, activeAvatar: { husband: 'monk', wife: 'mage' } } };
+  const on = m.setDemoUnlock(base, true, 'forest', today);
+  for (const theme of m.THEMES) assert.ok(m.themeAvailable(on.cosmetics, theme, today), theme);
+  for (const id of ['husband', 'wife']) for (const avatar of m.AVATARS[id]) assert.ok(m.avatarAvailable(on.cosmetics, id, avatar, today), avatar);
+  assert.deepEqual([on.cosmetics.themes, on.cosmetics.avatars], [base.cosmetics.themes, base.cosmetics.avatars], 'nothing is really unlocked');
+  assert.equal(m.setDemoUnlock(on, true, 'cottage', today), on, 'already on: what was worn before is kept');
+  // Wearing a locked avatar survives the daily upkeep and a reload of the demo.
+  const wearing = { ...on, cosmetics: { ...on.cosmetics, activeAvatar: { husband: 'sailor', wife: 'captain' } } };
+  const stored = JSON.parse(JSON.stringify(m.advanceDays(wearing, today)));
+  const reloaded = m.parseGameState(stored, today, true, true);
+  assert.deepEqual(reloaded.cosmetics.activeAvatar, { husband: 'sailor', wife: 'captain' });
+  assert.deepEqual(reloaded.cosmetics.demoUnlock, on.cosmetics.demoUnlock);
+  const off = m.setDemoUnlock(reloaded, false, 'mushroom', today);
+  assert.deepEqual(off.cosmetics, base.cosmetics, 'back to exactly what it was');
+  // An avatar that's still unlocked stays on; one earned meanwhile is kept.
+  const earned = { ...on, cosmetics: { ...on.cosmetics, avatars: { husband: ['monk'], wife: ['baker'] }, activeAvatar: { husband: 'knight', wife: 'baker' } } };
+  assert.deepEqual(m.setDemoUnlock(earned, false, 'forest', today).cosmetics.activeAvatar, { husband: 'knight', wife: 'baker' });
+  // Never in a household: a save that carries it loads without it, with nothing extra to wear.
+  const household = m.parseGameState(stored, today);
+  assert.equal(household.cosmetics.demoUnlock, undefined);
+  assert.deepEqual(household.cosmetics.activeAvatar, { husband: 'knight', wife: 'mage' });
+  assert.match(source('src/context/GameContext.tsx'), /setDemoUnlock: \(on, theme\) =>\s*demo\s*\?/);
+  assert.match(source('src/components/demo/DemoView.tsx'), /<DemoWardrobe \/>/);
+  for (const key of ['settings.demoUnlock', 'settings.demoUnlockHint', 'settings.demoLock', 'settings.demoLockHint']) assert.ok(m.translations.en[key] && m.translations.vi[key], key);
 });
 
 check('the Demo mode tab: every demo tool in one place, only in demo mode', () => {
@@ -1055,7 +1219,7 @@ check('shielded quests: an azure ward under the text, a shield badge and an azur
   assert.doesNotMatch(card, /safeToday|shield-tag/, 'no tag: the badge and the chip already say it');
   assert.match(card, /prev\.shieldedBy\.join\(\) === next\.shieldedBy\.join\(\)/, 'the memoized row updates when a shield goes up');
   const view = source('src/components/tasks/TasksView.tsx');
-  assert.match(view, /shieldedToday\.get\(id\)\?\.has\(task\.id\) && !streaks\[index\]\.doneToday/, 'until its player does the quest');
+  assert.match(view, /shieldedToday\.get\(id\)\?\.has\(task\.id\) && streaks\[index\]\.days >= STREAK_MIN_DAYS && !streaks\[index\]\.doneToday/, 'until its player does the quest');
   const badge = source('src/components/tasks/StreakBadge.tsx');
   assert.match(badge, /if \(shielded\) \{[\s\S]*?<Icon as=\{Shield\}[\s\S]*?t\('shield\.chip'/);
   assert.match(source('src/components/tasks/StreakShieldAction.tsx'), /className="shield-banner shield-sheen/);
@@ -1089,6 +1253,12 @@ check('one-off effects: one colour per meaning, played once under the text, off 
   assert.match(view, /if \(splitDone\) return !done \|\| stamped\.has\(task\.id\);/);
   const card = source('src/components/tasks/TaskCard.tsx');
   assert.match(card, /leaving \? 'pointer-events-none' : ''/);
+  // Slow enough to see: the glint (1 s) and the check are seen before the row fades; an undo meanwhile brings it back at once.
+  const stay = Number(card.match(/QUEST_LEAVE_MS = (\d+);/)[1]);
+  assert.ok(stay >= 1000 && stay <= 1500, `${stay} ms`);
+  assert.match(card, /<Glint tone="moss" slow \/>/);
+  assert.match(css, /\.fx-slow,\s*\.fx-slow::after \{\s*animation-duration: 1000ms;/);
+  assert.match(view, /const justDone = !!log && stamped\.has\(task\.id\);/);
   assert.match(card, /prev\.stamped === next\.stamped &&\s*prev\.leaving === next\.leaving/);
   assert.match(card, /const golden = lucky && !done && !warded;/);
 });
@@ -1147,6 +1317,121 @@ check('Wheel bad-luck protection: each own miss moves 0.1% from a miss to the ja
     const notes = JSON.stringify(m.PATCH_NOTES[0].notes).toLowerCase();
     assert.doesNotMatch(notes, /jackpot chance|bad.luck|0\.5%|0,5%|cơ hội trúng/, `${language}: not in What's New`);
   }
+});
+
+// --- Themes: one meaning per colour, readable everywhere -----------------------------------
+
+const THEME_FILES = {
+  hearth: 'src/index.css',
+  mushroom: 'src/themes/mushroom/theme.css',
+  cottage: 'src/themes/cottage/theme.css',
+  forest: 'src/themes/forest/theme.css',
+  christmas: 'src/themes/christmas/theme.css',
+};
+const paletteOf = (theme) => Object.fromEntries([...source(THEME_FILES[theme]).matchAll(/--c-([\w-]+): (\d+) (\d+) (\d+)/g)].map(([, name, ...rgb]) => [name, rgb.map(Number)]));
+const hexRgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+const luminance = (rgb) => rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+const cssColor = (selector, property = 'color') => {
+  const block = source('src/index.css').split(`\n${selector} {`)[1].split('}')[0];
+  return hexRgb(block.match(new RegExp(`(?:^|\\n)\\s*${property}: (#[0-9a-f]{6})`))[1]);
+};
+
+check('gold, streak, ice and boss colours are the same in every theme, and readable on its light cards', () => {
+  for (const theme of Object.keys(THEME_FILES)) {
+    const palette = paletteOf(theme);
+    for (const ink of ['.gold-ink', '.ice-ink', '.streak-ink', '.boss-ink']) {
+      for (const card of ['parchment-50', 'parchment-100', 'parchment-200']) {
+        const ratio = contrast(cssColor(ink), palette[card]);
+        assert.ok(ratio >= 4.5, `${theme} ${ink} on ${card}: ${ratio.toFixed(2)}`);
+      }
+    }
+    // The themes only change palettes and frames, never these colours.
+    if (theme !== 'hearth') assert.doesNotMatch(source(THEME_FILES[theme]), /gold-ink|ice-ink|streak-ink|boss-ink|gold-fill|streak-fill|boss-fill/);
+  }
+  for (const fill of ['.gold-fill', '.streak-fill', '.boss-fill']) {
+    assert.ok(contrast(cssColor(fill, 'background-color'), cssColor(fill)) >= 4.5, fill);
+  }
+  assert.match(source('src/components/dashboard/CharacterCard.tsx'), /ice-ink[^>]*>\s*<Icon as=\{Snowflake\}/);
+  assert.match(source('src/components/tasks/TaskCard.tsx'), /boss-fill/);
+  for (const file of ['dashboard/CharacterCard', 'tasks/LevelUpModal', 'cosmetics/RewardPickerModal', 'chronicle/ChronicleAwards']) {
+    assert.doesNotMatch(source(`src/components/${file}.tsx`), /text-ember-/, `${file}: rewards don't follow the theme's accent`);
+  }
+});
+
+check('celebration titles have a full dark outline; small labels read on every theme', () => {
+  for (const file of ['tasks/LevelUpModal', 'tasks/MasteryCelebration', 'dashboard/WheelOfFortune']) {
+    assert.match(source(`src/components/${file}.tsx`), /px-title px-title-win|px-title-win/, file);
+    assert.doesNotMatch(source(`src/components/${file}.tsx`), /px-title[^"`]*text-flame-300/, file);
+  }
+  assert.ok(contrast(cssColor('.px-title-win'), hexRgb('#2b1a12')) >= 7);
+  // Christmas darkens small labels on its orange card; Mushroom's secondary text is a neutral cocoa, not brick orange.
+  const christmas = paletteOf('christmas');
+  assert.ok(contrast(christmas['wood-700'], christmas['ember-300']) >= 4.5);
+  assert.match(source(THEME_FILES.christmas), /\.px-panel-ember :is\(\.text-wood-600, \.text-moss-700\)/);
+  const mushroom = paletteOf('mushroom');
+  const cocoa = hexRgb(source(THEME_FILES.mushroom).match(/\.text-wood-800\) \{\s*color: (#[0-9a-f]{6})/)[1]);
+  assert.ok(Math.max(...cocoa) - Math.min(...cocoa) < 48, 'neutral');
+  for (const card of ['parchment-100', 'parchment-200', 'parchment-300', 'ember-300', 'moss-200']) assert.ok(contrast(cocoa, mushroom[card]) >= 4.5, card);
+});
+
+check('every theme has its own Wheel: red jackpot, dark miss, readable labels', () => {
+  const skins = Object.keys(THEME_FILES).map((theme) => [theme, m.wheelSkinFor(theme)]);
+  assert.equal(new Set(skins.map(([, skin]) => skin)).size, 5);
+  for (const [theme, skin] of skins) {
+    const palette = paletteOf(theme);
+    const { slices } = m.WHEEL_SKINS[skin];
+    for (const [prize, { fill, text }] of Object.entries(slices)) {
+      const ratio = contrast(hexRgb(fill), palette[text.replace('text-', '')]);
+      assert.ok(ratio >= 4.5, `${theme} ${prize}: ${ratio.toFixed(2)}`);
+    }
+    const [red, green, blue] = hexRgb(slices.jackpot.fill);
+    assert.ok(red > green * 1.8 && red > blue * 1.5, `${theme}: the jackpot is red`);
+    const darkest = Object.entries(slices).sort(([, a], [, b]) => luminance(hexRgb(a.fill)) - luminance(hexRgb(b.fill)))[0][0];
+    assert.equal(darkest, 'none', `${theme}: a miss is the darkest slice`);
+  }
+});
+
+check('every scene follows the time of day, moves gently, and stops with reduced motion', () => {
+  assert.deepEqual([0, 4, 5, 7, 8, 16, 17, 19, 20, 23].map(m.phaseFor), ['night', 'night', 'dawn', 'dawn', 'day', 'day', 'dusk', 'dusk', 'night', 'night']);
+  for (const theme of ['mushroom', 'cottage', 'forest']) assert.match(source(`src/themes/${theme}/index.tsx`), /phaseFor\(hour\)/, theme);
+  for (const [theme, motion] of [['mushroom', 'cloud-drift'], ['cottage', 'petal'], ['cottage', 'butterfly'], ['forest', 'firefly'], ['christmas', 'snowfall']]) {
+    const css = source(THEME_FILES[theme]);
+    assert.match(source(`src/themes/${theme}/index.tsx`), new RegExp(`className="${motion}`), `${theme} ${motion}`);
+    assert.match(css.split('@media (prefers-reduced-motion: reduce)')[1], new RegExp(`\\.${motion}\\b[^}]*animation: none`), `${motion} stops`);
+  }
+  // The fireflies' own paths are set with :nth-child, so the stop rule has to be as specific.
+  assert.match(source(THEME_FILES.forest), /\.firefly:nth-child\(n\) \{\s*animation: none/);
+});
+
+check('the cabin scene fills its frame', () => {
+  for (const file of ['dashboard/DashboardView', 'auth/AuthScreen']) {
+    const panel = source(`src/components/${file}.tsx`).match(/px-panel px-panel-wood p-1">\s*<CabinScene[^>]*/);
+    assert.ok(panel, file);
+    assert.doesNotMatch(panel[0], /max-w-/, file);
+  }
+  // Wider than the stage: it keeps its height and shows the side scenery, which every theme draws.
+  assert.match(source('src/components/dashboard/CabinScene.tsx'), /viewBox=\{`\$\{SCENE_LEFT\} 0 \$\{SCENE_FULL_W\} \$\{H\}`\}/);
+  for (const theme of Object.keys(THEME_FILES)) {
+    const scene = source(`src/themes/${theme}/index.tsx`);
+    assert.match(scene, /SCENE_FULL_W as FULL_W/, theme);
+    assert.doesNotMatch(scene, /w=\{W\}|width=\{W\}/, `${theme}: backgrounds span the sides too`);
+  }
+});
+
+check("the phone's status bar matches the top bar in every theme", () => {
+  const bars = source('src/themes/index.ts').split('STATUS_BAR')[1].split('};')[0];
+  for (const theme of Object.keys(THEME_FILES)) {
+    const bar = hexRgb(bars.match(new RegExp(`${theme}: '(#[0-9a-f]{6})'`))[1]);
+    const palette = paletteOf(theme);
+    const board = { mushroom: hexRgb('#883000'), cottage: palette['wood-800'] }[theme] ?? palette['wood-700'];
+    assert.deepEqual(bar, board, theme);
+  }
+  assert.match(source('src/hooks/useTheme.ts'), /paintStatusBar\(STATUS_BAR\[theme\]\)/);
+  assert.match(source('src/themes/cottage/theme.css'), /\.raid-banner,/, "Cottage's boss banner is rounded too");
 });
 
 check("version, What's New and CHANGELOG are 1.11.0", () => {
