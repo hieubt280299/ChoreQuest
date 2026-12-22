@@ -258,7 +258,9 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
   const week = raid.week;
   const lastDay = fightLastDay(state, week);
   const endDay = today < lastDay ? today : lastDay;
-  const logs = hitsInOrder(state.logs, week, endDay);
+  // A recorded win ended the fight there and then: if its quest was undone since, later quests still don't hit the boss.
+  const wonBy = raid.result?.outcome === 'won' ? (raid.result.at ?? Infinity) : Infinity;
+  const logs = hitsInOrder(state.logs, week, endDay).filter((log) => log.timestamp <= wonBy);
 
   let hp = maxHp;
   const half = maxHp / 2;
@@ -510,11 +512,25 @@ export function settleRaids(state: GameState, today: string): GameState {
   return autoFlipExpired(next, today);
 }
 
+/** A win is final: a fight already won reads as beaten, at 0 HP, also when a quest that won it was undone or changed since. */
+function finalFight(fight: BossFight, result: RaidResult | undefined): BossFight {
+  if (result?.outcome !== 'won' || fight.defeated) return fight;
+  return {
+    ...fight,
+    hp: 0,
+    ...(fight.twins ? { twins: { ...fight.twins, a: 0, b: 0 } } : {}),
+    defeated: true,
+    over: true,
+    wonAt: result.at,
+    lastHit: result.lastHit,
+  };
+}
+
 /** The boss of the week `today` is in, with its fight so far; null in a quiet week or a week with no boss. */
 export function currentBossFight(state: GameState, today: string): { raid: RaidWeek; fight: BossFight } | null {
   const raid = raidThisWeek(state, today);
   if (!raid?.boss) return null;
-  return { raid, fight: bossFight(state, raid, today) };
+  return { raid, fight: finalFight(bossFight(state, raid, today), raid.result) };
 }
 
 /** What a quest did to its week's boss, and which boss (for the reward toast), if that week has one. */

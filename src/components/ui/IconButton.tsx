@@ -20,6 +20,7 @@ export function IconButton({
   label,
   variant = 'secondary',
   align = 'center',
+  prefer,
   className = '',
   type = 'button',
   onPointerEnter,
@@ -34,6 +35,8 @@ export function IconButton({
   variant?: keyof typeof variants;
   /** Where the tooltip lines up with the button; use left/right near screen edges. */
   align?: 'center' | 'left' | 'right';
+  /** Opens below when there's room, so it doesn't cover what's beside the button. */
+  prefer?: 'above' | 'below';
 }) {
   const [tip, setTip] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -73,6 +76,7 @@ export function IconButton({
           anchor={button}
           bubbleRef={bubble}
           align={align}
+          prefer={prefer}
           className="pointer-events-none whitespace-nowrap px-2 py-1 text-sm font-bold normal-case tracking-normal text-ink"
         >
           {label}

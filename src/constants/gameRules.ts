@@ -380,7 +380,6 @@ export const SKILL_POOL: SkillDefinition[] = [
   },
 ];
 
-/** Hall of Fame pays at every this-many MVP days in a chronicle. */
 /** Hall of Fame pays on every this-many-th MVP day of a chronicle. */
 export const HALL_OF_FAME_EVERY = 3;
 

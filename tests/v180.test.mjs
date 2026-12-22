@@ -303,8 +303,8 @@ check('server and hosting: hourly reminder jobs, authenticated endpoints, API ke
 // --- UI ---------------------------------------------------------------------------------
 check('tier pips explain every level; hearts sit on the partner\'s card', () => {
   const view = source('src/components/skills/SkillsView.tsx');
-  assert.match(view, /<TierPips level=\{level\} skill=\{skill\} fresh=\{fresh\} \/>/);
-  assert.match(source('src/components/skills/SkillPickerModal.tsx'), /<TierPips level=\{owned\?\.level \?\? 0\} skill=\{skill\} \/>/);
+  assert.match(view, /<TierPips level=\{level\} skill=\{skill\} fresh=\{fresh\} onPreview=\{next\.setPips\} \/>/);
+  assert.match(source('src/components/skills/SkillPickerModal.tsx'), /<TierPips level=\{level\} skill=\{skill\} onPreview=\{next\.setPips\} \/>/);
   assert.match(source('src/components/skills/SkillDescription.tsx'), /export function skillLevelTable/);
   assert.match(source('src/components/dashboard/CharacterCard.tsx'), /<HeartButton to=\{id\} onFlying=\{setHeartFlying\} \/>/);
   const i18n = source('src/utils/i18n.ts');

@@ -12,7 +12,7 @@ export interface SkillChoice {
   level: number;
 }
 
-/** Skill points can't be taken back, so spending one shows what it buys and asks first. */
+/** Skill points can't be taken back, so spending one shows what it buys (an upgrade: from this level's values to the next's) and asks first. */
 export function SkillConfirm({
   choice,
   characterLevel,
@@ -40,7 +40,7 @@ export function SkillConfirm({
               <span className="block text-base font-bold text-wood-600">{t('skills.levelShort', { level: choice.level + 1 })}</span>
             </p>
           </div>
-          <SkillDescription skill={choice.skill} level={choice.level + 1} exact interactive={false} characterLevel={characterLevel} className="mb-3 text-lg leading-snug" />
+          <SkillDescription skill={choice.skill} level={choice.level} showNext interactive={false} characterLevel={characterLevel} className="mb-3 text-lg leading-snug" />
           <p className="mb-4 text-base text-wood-600">{t('skills.confirmHint')}</p>
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="secondary" onClick={onCancel}>

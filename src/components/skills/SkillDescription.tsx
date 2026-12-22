@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { skillCoversQuest } from '../../constants/gameRules';
+import { MAX_SKILL_LEVEL, skillCoversQuest } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { SkillDefinition } from '../../types';
@@ -87,9 +87,9 @@ function SkillTarget({ skill, interactive }: { skill: SkillDefinition; interacti
 }
 
 /**
- * A skill's description with only the values that matter, and the category/group it applies to highlighted:
- * level 1's value before it's learned, then the current value and the next ("**24%** → 32%"), or the final value:
- * "Gain **24%** → 32% more XP and **12%** → 16% more gold from _Cleaning_ quests."
+ * A skill's description with only the values that matter, and the category/group it applies to highlighted: level 1's
+ * value before it's learned, then the current value: "Gain **24%** more XP and **30%** more gold from _Cleaning_ quests."
+ * With `showNext`, the next level's too: "Gain **24%** → 32% more XP…".
  */
 export function SkillDescription({
   skill,
@@ -97,7 +97,7 @@ export function SkillDescription({
   className = '',
   interactive = true,
   characterLevel,
-  exact = false,
+  showNext,
 }: {
   skill: SkillDefinition;
   /** Current skill level (0 = not learned). */
@@ -107,20 +107,25 @@ export function SkillDescription({
   interactive?: boolean;
   /** The character's level, for bonuses that grow with it (Fast Learner's live total). */
   characterLevel?: number;
-  /** Show only this level's values, with no next step: what a point buys, or a skill that can't be upgraded here. */
-  exact?: boolean;
+  /**
+   * Where the skill can be upgraded: whether the next level's values show now (v1.11: only while its upgrade button or
+   * tier pips are hovered or tapped). Their room is kept while hidden, so nothing moves under the pointer. Left out: this
+   * level's values only.
+   */
+  showNext?: boolean;
 }) {
   const { t } = useLanguage();
   const parts = t(skill.descriptionKey as TranslationKey).split(
     /(\{\{(?:values|xp|gold|cap|target|levelBonus|mvp|normalTickets|goldenTickets)\}\})/,
   );
 
-  return (
-    <p className={className}>
+  const canShowNext = showNext !== undefined && level > 0 && level < MAX_SKILL_LEVEL;
+  const line = (withNext: boolean, cell = '') => (
+    <p className={`${cell} ${className}`} aria-hidden={cell.includes('invisible') || undefined}>
       {parts.map((part, partIndex) => {
         if (part === '{{target}}') return <SkillTarget key={partIndex} skill={skill} interactive={interactive} />;
         if (part === '{{levelBonus}}') {
-          return <FastLearnerTooltip key={partIndex} skill={skill} level={level} characterLevel={characterLevel} interactive={interactive} />;
+          return <FastLearnerTooltip key={partIndex} skill={skill} level={level} characterLevel={characterLevel} interactive={interactive} showNext={withNext} />;
         }
         if (part === '{{mvp}}') return <MvpTooltip key={partIndex} interactive={interactive} />;
         if (part === '{{normalTickets}}') return <TicketTooltip key={partIndex} kind="normal" interactive={interactive} />;
@@ -130,7 +135,7 @@ export function SkillDescription({
         const values = skillLevelValues(skill, field);
         const current = values[level - 1];
         // No "1 → 1" when the next level gives the same.
-        const next = exact || values[level] === current ? undefined : values[level];
+        const next = (level > 0 && !withNext) || values[level] === current ? undefined : values[level];
         return (
           <Fragment key={partIndex}>
             {current && <strong className="font-extrabold text-brick-600">{current}</strong>}
@@ -140,5 +145,13 @@ export function SkillDescription({
         );
       })}
     </p>
+  );
+
+  if (!canShowNext) return line(false);
+  return (
+    <div className="grid grid-cols-1">
+      {line(true, '[grid-area:1/1] invisible')}
+      {line(showNext, '[grid-area:1/1]')}
+    </div>
   );
 }

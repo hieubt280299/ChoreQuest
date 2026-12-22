@@ -37,6 +37,7 @@ export function FloatingBubble({
   anchor,
   bubbleRef,
   align = 'left',
+  prefer = 'above',
   className = '',
   children,
   ...props
@@ -44,6 +45,8 @@ export function FloatingBubble({
   anchor: RefObject<HTMLElement>;
   bubbleRef: RefObject<HTMLSpanElement>;
   align?: BubbleAlign;
+  /** The side it opens on when there's room on both. */
+  prefer?: 'above' | 'below';
   children: ReactNode;
 }) {
   useLayoutEffect(() => {
@@ -60,7 +63,7 @@ export function FloatingBubble({
       const box = { top: first.top, left: first.left, right: first.right, bottom: last.bottom };
       const size = bubble.getBoundingClientRect();
       const area = visibleArea();
-      const spot = placeBubble(box, size, area, align);
+      const spot = placeBubble(box, size, area, align, prefer);
       // The pointer aims at the line next to the bubble: the first above it, the last below it.
       const line = spot.side === 'above' ? first : last;
       const tail = placeTail({ top: box.top, bottom: box.bottom, left: line.left, right: line.right }, spot, size);
@@ -84,7 +87,7 @@ export function FloatingBubble({
       window.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
     };
-  }, [anchor, bubbleRef, align]);
+  }, [anchor, bubbleRef, align, prefer]);
 
   return createPortal(
     <span ref={bubbleRef} className={`px-panel px-tooltip fixed left-0 top-0 z-[100] block w-max ${className}`} {...props}>

@@ -10,24 +10,29 @@ const percentNumber = (fraction: number) => Math.round(fraction * 1000) / 10;
 /**
  * "+1.5% per character level" in a skill description (Fast Learner), at the skill's current level (level 1 when
  * not learned). With a character level known, a tooltip shows the live total XP bonus, e.g. character lv. 5 with
- * the skill at lv. 1: 16% + 5 × 0.5% = "Current XP bonus: 18.5%".
+ * the skill at lv. 1: 7% + 5 × 0.5% = "Current XP bonus: 9.5%". `showNext` adds the next level's ("+0.5% → 1% per…").
  */
 export function FastLearnerTooltip({
   skill,
   level,
   characterLevel,
   interactive,
+  showNext = false,
 }: {
   skill: SkillDefinition;
   /** Skill level (0 = not learned). */
   level: number;
   characterLevel?: number;
   interactive: boolean;
+  showNext?: boolean;
 }) {
   const { t } = useLanguage();
   const skillLevel = Math.max(1, level);
   const perLevel = skill.effect.xpPerCharacterLevel?.[skillLevel - 1] ?? 0;
-  const label = t('skills.perCharacterLevel', { value: percentNumber(perLevel) });
+  const nextPerLevel = showNext && level > 0 ? skill.effect.xpPerCharacterLevel?.[level] : undefined;
+  const label = t('skills.perCharacterLevel', {
+    value: nextPerLevel === undefined ? percentNumber(perLevel) : `${percentNumber(perLevel)}% → ${percentNumber(nextPerLevel)}`,
+  });
   if (!interactive || characterLevel === undefined) return <span className={interactive ? highlight : 'font-extrabold'}>{label}</span>;
 
   const total = percentNumber((skill.effect.xp?.[skillLevel - 1] ?? 0) + perLevel * characterLevel);

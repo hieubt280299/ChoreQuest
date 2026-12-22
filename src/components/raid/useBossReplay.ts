@@ -96,7 +96,9 @@ export function useBossReplay({
         steps.splice(first < 0 ? steps.length : first, 0, { kind: 'night', at: lastNight.at, set: lastNight });
       }
     }
-    if (steps.length === 0 || prefersReducedMotion() || getQuality() === 'low') {
+    // Won, then a winning quest was undone: the hits left don't beat the boss, so replaying them would stand it up again.
+    const undone = fight.defeated && !bossFight(state, raid, day).defeated;
+    if (steps.length === 0 || undone || prefersReducedMotion() || getQuality() === 'low') {
       markSeen();
       return;
     }

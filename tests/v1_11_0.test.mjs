@@ -275,6 +275,28 @@ check('the win is recorded by the quest that drops the boss (via settle), with t
   assert.deepEqual(solo.raids[0].result.lastHit, ['husband']);
 });
 
+check('a win stays a win on screen when a winning quest is undone: 0 HP, no night, no more hits', () => {
+  for (const boss of ['golem', 'dragon', 'twins', 'ogre', 'goblin']) {
+    const first = log(day(1), 'wife', { baseXp: 60 });
+    const kill = log(day(1), 'both', { baseXp: 9000, group: 'heavy' });
+    const won = m.advanceDays(game([kill, first], [raid(boss, 400)]), day(1));
+    assert.equal(won.raids[0].result.outcome, 'won', boss);
+    // The winning quest undone, then another one done.
+    const later = log(day(2), 'wife', { baseXp: 60 });
+    const undone = m.advanceDays({ ...won, logs: [later, first] }, day(2));
+    const { fight } = m.currentBossFight(undone, day(2));
+    assert.deepEqual([fight.defeated, fight.over, fight.hp], [true, true, 0], boss);
+    if (boss === 'twins') assert.deepEqual([fight.twins.a, fight.twins.b], [0, 0]);
+    assert.ok(fight.hits[first.id] && !fight.hits[later.id], `${boss}: the battle log keeps the hits up to the win`);
+    assert.equal(m.bossHitFor(undone, later, day(2)), null, `${boss}: the toast shows no hit on a beaten boss`);
+    // A win nobody touched is the same as before.
+    assert.deepEqual(m.currentBossFight(won, day(1)).fight, m.bossFight(won, won.raids[0], day(1)), boss);
+  }
+  // A boss still standing is never made to look beaten.
+  assert.equal(m.currentBossFight(game([log(day(0), 'wife')], [raid('golem')]), day(0)).fight.defeated, false);
+  assert.match(source('src/components/raid/useBossReplay.ts'), /const undone = fight\.defeated && !bossFight\(state, raid, day\)\.defeated;/);
+});
+
 check('the extra card flip goes to whoever dealt the most damage, not the last hit; both on a tie', () => {
   // Golem, 1,000 HP: the wife deals 540 on Monday (1 frost layer), the husband finishes the last 460 on Tuesday.
   const logs = [log(day(1), 'husband', { baseXp: 999 }), log(day(0), 'wife', { baseXp: 600 })];
@@ -1222,6 +1244,22 @@ check('the Boss screen replays new hits, shows the battle log and the reward car
   const watcher = source('src/components/raid/BossVictoryWatcher.tsx');
   assert.match(watcher, /victory\.current\(\)/);
   assert.match(source('src/App.tsx'), /setBossCelebrate\(true\);\s*setView\('boss'\);/);
+});
+
+check('the next level shows only while the upgrade button or the pips are hovered or tapped, and never hides under a bubble', () => {
+  const view = source('src/components/skills/SkillsView.tsx');
+  const picker = source('src/components/skills/SkillPickerModal.tsx');
+  for (const file of [view, picker]) {
+    assert.match(file, /showNext=\{next\.showNext\}/);
+    assert.match(file, /onPreview=\{next\.setPips\}/);
+    assert.match(file, /<UpgradePreview onShow=\{next\.setButton\}>/);
+  }
+  // On a phone, tapping Upgrade opens the dialog, which shows both values.
+  assert.match(source('src/components/skills/SkillConfirm.tsx'), /level=\{choice\.level\} showNext /);
+  // The bubble goes above by default; below when asked and there's room, else above again.
+  const area = { width: 400, height: 800, top: 60, bottom: 740 };
+  const at = (top, prefer) => m.placeBubble({ top, bottom: top + 20, left: 50, right: 150 }, { width: 200, height: 80 }, area, 'left', prefer).side;
+  assert.deepEqual([at(400), at(400, 'below'), at(700, 'below'), at(70)], ['above', 'below', 'above', 'below']);
 });
 
 check('the twins are Sulan and Bulan', () => {

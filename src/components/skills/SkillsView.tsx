@@ -17,6 +17,7 @@ import { LevelBadge } from '../ui/LevelBadge';
 import { PageHeader } from '../ui/PageHeader';
 import { SkillIcon } from '../ui/SkillIcon';
 import { Tooltip } from '../ui/Tooltip';
+import { UpgradePreview, useNextLevelPreview } from './NextLevelPreview';
 import { SkillConfirm, type SkillChoice } from './SkillConfirm';
 import { SkillDescription, skillLevelTable, skillLevelValues } from './SkillDescription';
 import { spouseOf } from '../../constants/characters';
@@ -25,9 +26,20 @@ import { useLater } from '../../hooks/useLater';
 
 /**
  * Four chunky tier pips. Given the skill, hovering or tapping them shows its values at all 4 levels, the current
- * one highlighted ("XP gain: 10% / 20% / 30% / 40%"). `fresh` pops the newest pip in.
+ * one highlighted ("XP gain: 10% / 20% / 30% / 40%"). `fresh` pops the newest pip in. `onPreview`:
+ * the description above also shows its next level meanwhile, so the bubble opens below to leave it in view.
  */
-export function TierPips({ level, skill, fresh = false }: { level: number; skill?: SkillDefinition; fresh?: boolean }) {
+export function TierPips({
+  level,
+  skill,
+  fresh = false,
+  onPreview,
+}: {
+  level: number;
+  skill?: SkillDefinition;
+  fresh?: boolean;
+  onPreview?: (show: boolean) => void;
+}) {
   const { t } = useLanguage();
   const pips = (
     <span className="flex gap-1.5" aria-hidden>
@@ -45,6 +57,8 @@ export function TierPips({ level, skill, fresh = false }: { level: number; skill
       label={pips}
       ariaLabel={t('skills.table.label', { level })}
       triggerClassName="px-hit inline-flex items-center py-1"
+      prefer={onPreview ? 'below' : 'above'}
+      onOpenChange={onPreview}
       content={
         <span className="block space-y-0.5">
           <span className="block font-extrabold">{t('skills.table.title')}</span>
@@ -134,6 +148,7 @@ function SkillCard({
   characterLevel: number;
 }) {
   const { t } = useLanguage();
+  const next = useNextLevelPreview();
   return (
     <Card
       className={`px-focus isolate !py-3 !pl-3 !pr-3 ${arriving ? 'opacity-0' : ''}`}
@@ -153,16 +168,18 @@ function SkillCard({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xl font-extrabold leading-tight">{t(skill.nameKey as TranslationKey)}</p>
-          <SkillDescription skill={skill} level={level} characterLevel={characterLevel} className="text-base leading-snug text-wood-600" />
+          <SkillDescription skill={skill} level={level} showNext={next.showNext} characterLevel={characterLevel} className="text-base leading-snug text-wood-600" />
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <TierPips level={level} skill={skill} fresh={fresh} />
+            <TierPips level={level} skill={skill} fresh={fresh} onPreview={next.setPips} />
             {extra}
           </div>
         </div>
         {level === MAX_SKILL_LEVEL ? (
           <span className="text-base font-extrabold uppercase text-moss-700">{t('skills.maxed')}</span>
         ) : !editable ? null : level > 0 ? (
-          <IconButton icon={ChevronUp} variant="primary" align="right" label={t('skills.upgrade')} disabled={!canUpgrade} onClick={onUpgrade} />
+          <UpgradePreview onShow={next.setButton}>
+            <IconButton icon={ChevronUp} variant="primary" align="right" prefer="below" label={t('skills.upgrade')} disabled={!canUpgrade} onClick={onUpgrade} />
+          </UpgradePreview>
         ) : (
           <IconButton icon={Plus} align="right" label={t('skills.unlock')} disabled={!canUnlock} onClick={onUnlock} />
         )}
@@ -340,7 +357,6 @@ function PartnerLoadout({ characterId }: { characterId: CharacterId }) {
                   <SkillDescription
                     skill={skill!}
                     level={owned.level}
-                    exact
                     characterLevel={getLevelFromXp(character.xp)}
                     className="text-sm leading-snug text-wood-600"
                   />

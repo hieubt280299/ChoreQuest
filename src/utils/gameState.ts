@@ -151,7 +151,6 @@ function parseShieldsUsed(raw: unknown): StreakShieldUse[] {
   });
 }
 
-/** Streak Shields owned (v1.11): whole, non-negative counts. */
 /** A whole, non-negative count per player (Streak Shields owned, Wheel misses). */
 function parsePlayerCounts(raw: unknown): Record<CharacterId, number> {
   const data = (raw ?? {}) as Partial<Record<CharacterId, unknown>>;
