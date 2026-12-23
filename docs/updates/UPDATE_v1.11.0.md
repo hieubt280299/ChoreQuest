@@ -434,6 +434,7 @@ Values only, no refund. v2.0.0 turns 4 skills into hero innates, removes Tag Tea
 * **Not in this version:** redesigning Mushroom Kingdom's scene.
 * **Enraged twin and guards redrawn** (2026-12-22): the last twin standing burns (pixel flames around its outline, white-hot eyes, molten cracks, its light on the floor) instead of a red box behind it; the Goblin's guards are small goblins in kitchen clutter (a pot or a bucket for a helmet, a pan lid or a crate lid for a shield), in two ranks so four can be told apart.
 * **Vietnamese texts** (added 2026-12-22): every text was reviewed and about 150 rewritten as full sentences that say who does what to whom, starting with the skill descriptions. Fortune's Favor is now "Vòng quay hào phóng" (was "Kiếm vé may mắn"), since it pays spin gold and no tickets. "Theme" is "giao diện", and the Chronicle countdown reads "ngày / giờ / phút".
+* **Battle music** (added 2026-12-23): an original boss theme on the Boss tab while the boss stands; the usual music everywhere else, and once the boss is beaten, has escaped or isn't there.
 
 ### 7. ✅ Release Checklist
 

@@ -1,6 +1,6 @@
 import { Clock, Sword, Trophy } from 'pixelarticons/react';
 import { useEffect, useRef, useState } from 'react';
-import { useSfx } from '../../context/AudioContext';
+import { useAudio, useSfx } from '../../context/AudioContext';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCharacterName } from '../../hooks/useCharacterName';
@@ -55,6 +55,14 @@ export function BossView({ celebrate, onCelebrated }: { celebrate: boolean; onCe
   const shownFight = frame?.fight ?? live?.fight ?? null;
   // During the replay the boss still stands until its last hit lands.
   const shownBeaten = beaten && (!frame || !!frame.fight.defeated);
+
+  // The battle music: while a boss stands here (a win still replaying included), until it goes down or you leave the tab.
+  const { setBossMusic } = useAudio();
+  const standing = !!live && (frame ? !shownBeaten : !live.fight.over);
+  useEffect(() => {
+    setBossMusic(standing);
+    return () => setBossMusic(false);
+  }, [standing, setBossMusic]);
 
   // Opened by a win (from any screen, at any scroll position): start at the top, where the boss goes down.
   useEffect(() => {

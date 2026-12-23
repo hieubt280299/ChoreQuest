@@ -8,11 +8,22 @@ export const PATCH_HEADINGS: PatchSection[] = ['features', 'balance', 'fixes', '
 /** Sub-sections of "Balance adjustments", after its general notes (if any). */
 export const BALANCE_PARTS: PatchSection[] = ['levels', 'skills', 'quests'];
 
+/** A headline feature, shown as a card at the top of "Major features": an icon, a "New" tag, its name and one or two short sentences. */
+export interface PatchHighlight {
+  icon: 'boss' | 'shield' | 'skills' | 'themes';
+  title: Record<LanguageCode, string>;
+  text?: Record<LanguageCode, string>;
+  /** New skills instead of a text: just their names, each with its full description in a tooltip. */
+  skills?: string[];
+}
+
 /** One release's "What's New" notes, in plain language for players (empty sections aren't shown). */
 export interface VersionConfig {
   version: string;
   /** Release date, `YYYY-MM-DD`. */
   date: string;
+  /** The new features players should see first (v1.11). Smaller ones go in `notes.features`, as a list under them. */
+  highlights?: PatchHighlight[];
   notes: Partial<Record<PatchSection, Record<LanguageCode, string[]>>>;
 }
 
@@ -24,25 +35,32 @@ export const PATCH_NOTES: VersionConfig[] = [
   {
     version: '1.11.0',
     date: '2026-12-26',
-    notes: {
-      features: {
-        en: [
-          'Weekly Boss Raid: a new boss arrives every Monday on the new Boss tab, and every quest you finish hits it.',
-          'Hit its weakness for x2 damage, and beat it by Sunday night.',
-          'Beat the boss to flip reward cards together for tickets, gold, XP and Streak Shields. Whoever deals more damage flips an extra card.',
-          'Streak Shield: use one on a busy day to keep all your streaks.',
-          'New skills: Weekday Warrior and Weekend Hero.',
-          'Every theme now has its own Wheel, and its scene changes from day to night.',
-        ],
-        vi: [
-          'Đánh trùm hằng tuần: mỗi thứ Hai có một con trùm mới ở thẻ Trùm, và mỗi nhiệm vụ bạn làm đều đánh trúng nó.',
-          'Đánh vào điểm yếu của trùm để gây x2 sát thương, và hạ nó trước khi hết Chủ nhật.',
-          'Hạ trùm để hai bạn cùng lật thẻ thưởng: vé, vàng, EXP và Khiên chuỗi. Ai gây nhiều sát thương hơn được lật thêm 1 thẻ.',
-          'Khiên chuỗi: dùng vào ngày bận rộn để giữ mọi chuỗi của bạn.',
-          'Kỹ năng mới: Chiến binh ngày thường và Anh hùng cuối tuần.',
-          'Mỗi giao diện giờ có Vòng quay riêng, và khung cảnh thay đổi theo ngày đêm.',
-        ],
+    highlights: [
+      {
+        icon: 'boss',
+        title: { en: 'Weekly Boss Raid', vi: 'Đánh trùm hằng tuần' },
+        text: {
+          en: 'A new boss arrives every Monday. Finish quests to beat it by Sunday night and win reward cards.',
+          vi: 'Mỗi thứ Hai có một con trùm mới xuất hiện. Hai bạn làm nhiệm vụ để hạ nó trước khi hết Chủ nhật và nhận thẻ thưởng.',
+        },
       },
+      {
+        icon: 'shield',
+        title: { en: 'Streak Shield', vi: 'Khiên chuỗi' },
+        text: { en: 'Use one on a busy day to keep all your streaks.', vi: 'Bạn dùng khiên vào ngày bận rộn để giữ mọi chuỗi của mình.' },
+      },
+      {
+        icon: 'skills',
+        title: { en: 'New skills', vi: 'Kỹ năng mới' },
+        skills: ['weekday-warrior', 'weekend-hero'],
+      },
+      {
+        icon: 'themes',
+        title: { en: 'Livelier themes', vi: 'Giao diện sống động hơn' },
+        text: { en: 'Every theme has its own Wheel, and its scene changes from day to night.', vi: 'Mỗi giao diện có Vòng quay riêng, và khung cảnh thay đổi theo ngày đêm.' },
+      },
+    ],
+    notes: {
       skills: {
         en: [
           "Nerf: Fortune's Favor no longer gives 2 Normal Tickets per level-up. Spin gold bonus unchanged.",

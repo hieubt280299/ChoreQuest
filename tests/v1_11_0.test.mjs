@@ -1262,6 +1262,52 @@ check('the next level shows only while the upgrade button or the pips are hovere
   assert.deepEqual([at(400), at(400, 'below'), at(700, 'below'), at(70)], ['above', 'below', 'above', 'below']);
 });
 
+check('the boss theme: an original 32-bar battle song in A minor, its harmony always in the chord', () => {
+  const song = m.BOSS_FIGHT;
+  assert.equal(m.SONGS.bossFight, song);
+  assert.deepEqual([song.bpm, song.stepsPerBeat, song.melody.length, song.chords.length], [165, 4, 32, 32]);
+  const steps = m.compileSong(song);
+  assert.equal(steps.length, 32 * 16);
+  assert.deepEqual(m.chordTones('Am'), [9, 0, 4]);
+  assert.deepEqual(m.chordTones('Bb'), [10, 2, 5]);
+  steps.forEach((events, step) => {
+    const tones = m.chordTones(song.chords[Math.floor(step / 16)]);
+    const lead = events.find((event) => event.voice === 'lead');
+    for (const { voice, midi } of events) {
+      if (voice === 'harmony' || voice === 'arp') assert.ok(tones.includes(midi % 12), `${voice} at step ${step}`);
+      if (voice === 'harmony') assert.ok(lead.midi - midi >= 3 && lead.midi - midi <= 9, 'under the lead');
+    }
+    if (step % 16 === 0) assert.ok(tones.includes(lead.midi % 12), `bar ${step / 16 + 1} opens on its chord`);
+  });
+  const count = (voice) => steps.flat().filter((event) => event.voice === voice).length;
+  assert.ok(count('kick') === 32 * 4 && count('arp') === 32 * 16 && count('bass') === 32 * 11);
+  // The other songs sound as before: no arpeggio.
+  assert.equal(m.compileSong(m.SONG).flat().filter((event) => event.voice === 'arp').length, 0);
+});
+
+check('the boss theme plays only on the Boss tab while the boss stands; the usual music goes on where it was', () => {
+  const view = source('src/components/raid/BossView.tsx');
+  assert.match(view, /const standing = !!live && \(frame \? !shownBeaten : !live\.fight\.over\);/);
+  assert.match(view, /setBossMusic\(standing\);\s*return \(\) => setBossMusic\(false\);/);
+  assert.match(source('src/context/AudioContext.tsx'), /bossMusic \? \['bossFight'\] : \(songPreview \?\? activeTrial\(today\)\?\.music \?\? \['brickroad'\]\)/);
+  const engine = new m.ChiptuneEngine();
+  engine.step = 8 * 5 + 3;
+  engine.setPlaylist(['bossFight']);
+  assert.deepEqual([engine.songId, engine.step], ['bossFight', 0]);
+  engine.step = 200;
+  engine.setPlaylist(['brickroad']);
+  assert.deepEqual([engine.songId, engine.step], ['brickroad', 40], 'from the bar it was at');
+  engine.setPlaylist(['bossFight']);
+  assert.equal(engine.step, 0, 'the battle always starts with its riff');
+  // A trial's song goes on too, not a new random one.
+  engine.setPlaylist(['jingleBells', 'merryChristmas']);
+  const song = engine.songId;
+  engine.step = engine.songData.stepsPerBar * 3;
+  engine.setPlaylist(['bossFight']);
+  engine.setPlaylist(['jingleBells', 'merryChristmas']);
+  assert.deepEqual([engine.songId, engine.step], [song, engine.songData.stepsPerBar * 3]);
+});
+
 check('the twins are Sulan and Bulan', () => {
   for (const language of ['en', 'vi']) {
     assert.equal(m.translations[language]['raid.twinA'], 'Sulan');
@@ -1572,7 +1618,7 @@ check('Wheel bad-luck protection: each own miss moves 0.1% from a miss to the ja
   for (const language of ['en', 'vi']) {
     const texts = Object.entries(m.translations[language]).filter(([key]) => key.startsWith('wheel.')).map(([, text]) => text).join(' ');
     assert.doesNotMatch(texts, /%|0[.,]5|bad luck|xui|cơ hội/i, `${language}: no odds in the Wheel's texts`);
-    const notes = JSON.stringify(m.PATCH_NOTES[0].notes).toLowerCase();
+    const notes = JSON.stringify(m.PATCH_NOTES[0]).toLowerCase();
     assert.doesNotMatch(notes, /jackpot chance|bad.luck|0\.5%|0,5%|cơ hội trúng/, `${language}: not in What's New`);
   }
 });
@@ -1702,7 +1748,17 @@ check("version, What's New and CHANGELOG are 1.11.0", () => {
   assert.equal(release.version, '1.11.0');
   assert.equal(release.date, '2026-12-26');
   for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
-  assert.deepEqual(Object.keys(release.notes), ['features', 'skills', 'quests', 'fixes'], 'balance split into Skills and Quests');
+  assert.deepEqual(Object.keys(release.notes), ['skills', 'quests', 'fixes'], 'balance split into Skills and Quests');
+  // The new features are cards, each said in a sentence or two, in both languages.
+  assert.deepEqual(release.highlights.map((item) => item.icon), ['boss', 'shield', 'skills', 'themes']);
+  const newSkills = release.highlights.find((item) => item.icon === 'skills');
+  assert.deepEqual([newSkills.title, newSkills.skills, newSkills.text], [{ en: 'New skills', vi: 'Kỹ năng mới' }, ['weekday-warrior', 'weekend-hero'], undefined]);
+  for (const id of newSkills.skills) assert.ok(m.SKILL_POOL.some((skill) => skill.id === id), id);
+  for (const { title, text } of release.highlights.filter((item) => !item.skills)) {
+    for (const language of ['en', 'vi']) assert.ok(title[language].length <= 35 && text[language].length <= 125 && /\.$/.test(text[language]), title[language]);
+  }
+  assert.match(source('src/components/settings/PatchNotesModal.tsx'), /<Highlights items=\{highlights\} \/>/);
+  assert.doesNotMatch(source('src/components/settings/PatchNotesModal.tsx'), /font-arcade/, 'the pixel font has no Vietnamese letters');
   // Buffs and nerfs; a change that's stronger one way and weaker another is "Adjusted" / "Điều chỉnh".
   for (const line of release.notes.skills.en) assert.match(line, /^(Buff|Nerf|Adjusted): /);
   for (const line of release.notes.skills.vi) assert.match(line, /^((Tăng|Giảm) sức mạnh|Điều chỉnh): /);

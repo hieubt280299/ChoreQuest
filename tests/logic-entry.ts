@@ -35,7 +35,7 @@ export * from '../src/utils/chronicleBreak';
 export * from '../src/utils/heroPairs';
 export { HUSBAND_AVATAR_ROWS, WIFE_AVATAR_ROWS } from '../src/assets/avatarSprites';
 export { PIXEL_PALETTE } from '../src/assets/sprites';
-export { SONG, SONGS, JINGLE_BELLS, MERRY_CHRISTMAS, pickSong } from '../src/constants/chiptuneSong';
+export { SONG, SONGS, JINGLE_BELLS, MERRY_CHRISTMAS, BOSS_FIGHT, pickSong } from '../src/constants/chiptuneSong';
 export * from '../src/utils/wheelFace';
 export * from '../src/utils/storage';
 export * from '../src/utils/skills';

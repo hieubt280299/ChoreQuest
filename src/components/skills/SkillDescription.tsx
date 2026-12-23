@@ -44,6 +44,36 @@ export function skillLevelTable(skill: SkillDefinition): { label: TranslationKey
   return rows;
 }
 
+/** A skill's values at all 4 levels, the current one highlighted (0 = not learned): "XP gain: 10% / 20% / 30% / 40%". */
+export function SkillLevels({ skill, level }: { skill: SkillDefinition; level: number }) {
+  const { t } = useLanguage();
+  return (
+    <span className="block space-y-0.5">
+      <span className="block font-extrabold">{t('skills.table.title')}</span>
+      {skillLevelTable(skill).map((row) => {
+        const values = skillLevelValues(skill, row.field);
+        // The same at every level (Fortune's Favor's 2 tickets): shown once, not "2 / 2 / 2 / 2".
+        const same = values.every((value) => value === values[0]);
+        return (
+          <span key={row.label} className="block">
+            <span className="text-wood-700">{t(row.label)}: </span>
+            {same
+              ? level > 0
+                ? <strong className="font-extrabold text-brick-600">{values[0]}</strong>
+                : values[0]
+              : values.map((value, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && ' / '}
+                    {index + 1 === level ? <strong className="font-extrabold text-brick-600">{value}</strong> : value}
+                  </Fragment>
+                ))}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** The description placeholders that show a skill's value at its level (and the next). */
 const PLACEHOLDER_FIELDS: Record<string, ValueField | undefined> = {
   '{{xp}}': 'xp',

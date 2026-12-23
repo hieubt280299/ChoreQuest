@@ -1,5 +1,5 @@
 import { ChevronUp, Plus } from 'pixelarticons/react';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { HALL_OF_FAME_EVERY, MAX_SKILL_LEVEL, MAX_SKILLS_PER_CHARACTER, SKILL_POOL } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -19,7 +19,7 @@ import { SkillIcon } from '../ui/SkillIcon';
 import { Tooltip } from '../ui/Tooltip';
 import { UpgradePreview, useNextLevelPreview } from './NextLevelPreview';
 import { SkillConfirm, type SkillChoice } from './SkillConfirm';
-import { SkillDescription, skillLevelTable, skillLevelValues } from './SkillDescription';
+import { SkillDescription, SkillLevels } from './SkillDescription';
 import { spouseOf } from '../../constants/characters';
 import { useCardFlight } from '../../hooks/useCardFlight';
 import { useLater } from '../../hooks/useLater';
@@ -59,31 +59,7 @@ export function TierPips({
       triggerClassName="px-hit inline-flex items-center py-1"
       prefer={onPreview ? 'below' : 'above'}
       onOpenChange={onPreview}
-      content={
-        <span className="block space-y-0.5">
-          <span className="block font-extrabold">{t('skills.table.title')}</span>
-          {skillLevelTable(skill).map((row) => {
-            const values = skillLevelValues(skill, row.field);
-            // The same at every level (Fortune's Favor's 2 tickets): shown once, not "2 / 2 / 2 / 2".
-            const same = values.every((value) => value === values[0]);
-            return (
-              <span key={row.label} className="block">
-                <span className="text-wood-700">{t(row.label)}: </span>
-                {same
-                  ? level > 0
-                    ? <strong className="font-extrabold text-brick-600">{values[0]}</strong>
-                    : values[0]
-                  : values.map((value, index) => (
-                      <Fragment key={index}>
-                        {index > 0 && ' / '}
-                        {index + 1 === level ? <strong className="font-extrabold text-brick-600">{value}</strong> : value}
-                      </Fragment>
-                    ))}
-              </span>
-            );
-          })}
-        </span>
-      }
+      content={<SkillLevels skill={skill} level={level} />}
     />
   );
 }

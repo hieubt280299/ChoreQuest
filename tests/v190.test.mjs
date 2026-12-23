@@ -134,7 +134,7 @@ check("Fortune's Favor: no Normal Tickets per Chronicle (v1.9), nor per level-up
 });
 
 check('a value that is the same at every level is shown once (no "2 / 2 / 2 / 2", no "2 → 2")', () => {
-  assert.match(source('src/components/skills/SkillsView.tsx'), /const same = values\.every\(\(value\) => value === values\[0\]\);/);
+  assert.match(source('src/components/skills/SkillDescription.tsx'), /const same = values\.every\(\(value\) => value === values\[0\]\);/);
   assert.match(source('src/components/skills/SkillDescription.tsx'), /const next = \(level > 0 && !withNext\) \|\| values\[level\] === current \? undefined : values\[level\];/);
 });
 

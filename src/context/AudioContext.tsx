@@ -56,6 +56,8 @@ interface AudioContextValue extends AudioSettings {
   /** Demo only: seasonal songs played now, whatever the date (null: the trial's or the usual loop). */
   songPreview: SongId[] | null;
   setSongPreview: (songs: SongId[] | null) => void;
+  /** The boss theme instead of the usual music (v1.11): on while the Boss tab shows a boss still standing. */
+  setBossMusic: (on: boolean) => void;
 }
 
 const AudioSettingsContext = createContext<AudioContextValue | null>(null);
@@ -103,7 +105,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   }, []);
   // The demo can preview a seasonal song (Settings → Sound); it isn't saved.
   const [songPreview, setSongPreview] = useState<SongId[] | null>(null);
-  useEffect(() => engine.setPlaylist(songPreview ?? activeTrial(today)?.music ?? ['brickroad']), [today, songPreview]);
+  const [bossMusic, setBossMusic] = useState(false);
+  useEffect(
+    () => engine.setPlaylist(bossMusic ? ['bossFight'] : (songPreview ?? activeTrial(today)?.music ?? ['brickroad'])),
+    [today, songPreview, bossMusic],
+  );
 
   // Background loop runs only once audio is unlocked, sound is on and music is enabled.
   useEffect(() => {
@@ -162,6 +168,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       setSfxVolume: (volume) => setSettings((prev) => ({ ...prev, sfxVolume: clamp01(volume, prev.sfxVolume) })),
       songPreview,
       setSongPreview,
+      setBossMusic,
       ...sfx,
     }),
     [settings, setMuted, songPreview],
