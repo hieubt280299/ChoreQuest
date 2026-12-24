@@ -1,5 +1,5 @@
 // Seeded randomness: every device must pick the same Lucky Quest, boss totem or card shuffle, so random picks are worked
-// out from stable text (a date, a week, a log id) instead of Math.random.
+// out from stable text (a date, a week, a quest id) instead of Math.random.
 
 /** FNV-1a: a small, stable 32-bit string hash. */
 export function hashString(text: string): number {

@@ -189,11 +189,14 @@ export function freshHeart(household: HouseholdData, from: CharacterId, now: num
   return latest && now - latest.timestamp <= HEART_FRESH_MS ? latest : null;
 }
 
-/** The household's newest boss, if it was beaten recently enough to announce. */
+/**
+ * The household's newest boss, if it was beaten recently enough to announce. The win carries the phone's own time: a clock
+ * that runs fast (a win "in the future") still counts, as each boss week is announced only once anyway.
+ */
 export function freshBossWin(household: HouseholdData, now: number) {
   const latest = (household.game.raids ?? []).find((raid) => !!raid.boss);
   const at = latest?.result?.outcome === 'won' ? latest.result.at : undefined;
-  return latest?.boss && typeof at === 'number' && now - at <= BOSS_FRESH_MS && now >= at - 60_000 ? { week: latest.week, boss: latest.boss } : null;
+  return latest?.boss && typeof at === 'number' && now - at <= BOSS_FRESH_MS ? { week: latest.week, boss: latest.boss } : null;
 }
 
 /**

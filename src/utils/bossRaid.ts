@@ -387,7 +387,8 @@ function runFight(state: GameState, raid: RaidWeek, today: string, depth: number
       } else if (boss === 'ogre') {
         // Only a Both quest breaks a totem: the oldest, before its hit lands.
         if (log.completedBy === 'both') breakOldestTotem();
-        missed = totems.includes('wind') && seededUnit(`${log.id}|wind`) < WIND_MISS_CHANCE;
+        // Picked by day and quest (done once a day), so undoing it and doing it again hits or misses the same.
+        missed = totems.includes('wind') && seededUnit(`${day}|${log.taskId}|wind`) < WIND_MISS_CHANCE;
         const removed = missed ? 0 : Math.min(hp, base * (totems.includes('shield') ? 1 - TOTEM_SHIELD_CUT : 1));
         hp -= removed;
         credit(removed);
@@ -472,6 +473,13 @@ function resultOf(state: GameState, raid: RaidWeek, today: string): RaidResult |
   return { outcome: fight.lastDay === addDays(raid.week, 6) ? 'escaped' : 'left' };
 }
 
+/** Whether the newest boss was beaten in `after` but not yet in `before` (to tell the partner once). */
+export function newlyWon(before: Pick<GameState, 'raids'>, after: Pick<GameState, 'raids'>): boolean {
+  const won = latestBossWeek(after.raids);
+  if (won?.result?.outcome !== 'won') return false;
+  return before.raids?.find((raid) => raid.week === won.week)?.result?.outcome !== 'won';
+}
+
 /** Records the newest boss's result once it has one. A recorded result is final (a win stays a win after an undo). */
 function withLatestResult(state: GameState, raids: RaidWeek[], today: string): RaidWeek[] {
   const index = raids.findIndex((raid) => raid.boss);
@@ -526,11 +534,15 @@ function finalFight(fight: BossFight, result: RaidResult | undefined): BossFight
   };
 }
 
-/** The boss of the week `today` is in, with its fight so far; null in a quiet week or a week with no boss. */
+/**
+ * The boss of the week `today` is in, with its fight so far; null in a quiet week, a week with no boss, or once the boss
+ * has left (a break began during the week, and the new Chronicle starts before the week is over).
+ */
 export function currentBossFight(state: GameState, today: string): { raid: RaidWeek; fight: BossFight } | null {
   const raid = raidThisWeek(state, today);
   if (!raid?.boss) return null;
-  return { raid, fight: finalFight(bossFight(state, raid, today), raid.result) };
+  const fight = finalFight(bossFight(state, raid, today), raid.result);
+  return fight.over && !fight.defeated ? null : { raid, fight };
 }
 
 /** What a quest did to its week's boss, and which boss (for the reward toast), if that week has one. */
@@ -541,12 +553,16 @@ export function bossHitFor(state: GameState, log: Pick<TaskLog, 'id' | 'date'>, 
   return hit ? { ...hit, boss: raid.boss } : null;
 }
 
-/** The next boss after this week (for a quiet week or before the first boss): who, at which level, from which Monday. */
+/**
+ * The next boss after this week (for a quiet week or before the first boss): who, at which level, from which Monday.
+ * Mondays inside a planned break are skipped, like `settleRaids` does.
+ */
 export function upcomingBoss(state: GameState, today: string): { boss: BossId; level: BossLevel; week: string } {
   const latest = latestBossWeek(state.raids);
-  const week = state.raids?.length ? addDays(weekStart(today), 7) : (() => {
-    const first = firstBossWeek(state);
-    return first > weekStart(today) ? first : addDays(weekStart(today), 7);
-  })();
+  const breakDay = breakDayChecker(state);
+  const nextMonday = addDays(weekStart(today), 7);
+  const first = state.raids?.length ? nextMonday : firstBossWeek(state);
+  let week = first > nextMonday ? first : nextMonday;
+  while (breakDay(week)) week = addDays(week, 7);
   return { boss: nextBossAfter(latest?.boss ?? null, week), level: levelAfter(latest), week };
 }

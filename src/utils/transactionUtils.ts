@@ -20,7 +20,8 @@ export interface GameOp {
   update: (current: GameState) => GameState | TranslationKey;
 }
 
-export type OpResult = { ok: true; state: GameState } | { ok: false; error: TranslationKey };
+/** `bossWon`: this save is the one that recorded a win over the boss (compared with the state it was applied to). */
+export type OpResult = { ok: true; state: GameState; bossWon?: boolean } | { ok: false; error: TranslationKey };
 
 /** How many op ids are remembered: far more than can be in flight from two players at once. */
 export const APPLIED_OPS_LIMIT = 40;

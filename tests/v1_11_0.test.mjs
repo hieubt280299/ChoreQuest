@@ -214,7 +214,7 @@ check('Hungry Ogre: a new totem each midnight (max 3); only Both quests break th
   const solos = Array.from({ length: 12 }, () => log(day(0), 'wife', { baseXp: 1 }));
   assert.equal(m.bossFight(game(solos), raid('ogre'), day(0)).totems.length, 1, 'solo quests leave the totem standing');
   assert.equal(m.SOLO_TOTEM_BREAK, undefined, 'no solo rule');
-  // Wind: a miss is picked from the log id, the same on every device.
+  // Wind: a miss is picked from the day and the quest, the same on every device.
   const wind = ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08']
     .map((week) => ({ week, totems: m.bossFight(game(), { ...raid('ogre'), week }, week).totems }))
     .find((item) => item.totems[0] === 'wind');
@@ -222,9 +222,16 @@ check('Hungry Ogre: a new totem each midnight (max 3); only Both quests break th
   for (let index = 0; index < 8; index += 1) {
     const hit = log(wind.week, 'husband', { baseXp: 100 });
     const fight = m.bossFight(game([hit]), { ...raid('ogre'), week: wind.week }, wind.week);
-    assert.equal(!!fight.hits[hit.id].missed, m.seededUnit(`${hit.id}|wind`) < 0.5);
+    assert.equal(!!fight.hits[hit.id].missed, m.seededUnit(`${wind.week}|${hit.taskId}|wind`) < 0.5);
     assert.equal(fight.hits[hit.id].damage, fight.hits[hit.id].missed ? 0 : 100);
+    // Undone and done again (a new log, a later time, or by the other player): it hits or misses the same.
+    const again = log(wind.week, 'wife', { baseXp: 100, taskId: hit.taskId });
+    const redo = m.bossFight(game([again]), { ...raid('ogre'), week: wind.week }, wind.week);
+    assert.deepEqual(redo.hits[again.id], fight.hits[hit.id], 'an undo never re-rolls a miss');
   }
+  // About half the quests miss, on any day.
+  const misses = Array.from({ length: 2000 }, (_, index) => m.seededUnit(`${m.addDays(wind.week, index % 7)}|quest${index}|wind`) < m.WIND_MISS_CHANCE).filter(Boolean).length;
+  assert.ok(misses > 900 && misses < 1100, `${misses} of 2000 miss`);
 });
 
 check('Hungry Ogre: the Shield totem halves damage, the Healing totem heals 5% of max HP each night', () => {
@@ -347,6 +354,32 @@ check('a learned skill flies to the Learned list, lights up and takes the focus;
 // --- Breaks (v1.10) --------------------------------------------------------------------------------------------------
 // Chronicle 1 ends on Thursday 2026-12-31; the next starts on Thursday 2027-01-07 (a break from Friday to Wednesday).
 const withBreak = (state) => ({ ...state, chooseNextStart: true, nextChronicleStart: { after: 1, date: '2027-01-07' } });
+
+check('the next boss is announced for the Monday it really comes, also with a break planned', () => {
+  // A break from 1 to 6 January: the Monday in it has no boss.
+  const planned = m.settle(withBreak(game()), '2026-12-24');
+  assert.equal(m.upcomingBoss(planned, '2026-12-24').week, WEEK, 'the first boss, before the break');
+  const beaten = m.settle(withBreak(game([log(day(0), 'both', { baseXp: 9000 })])), day(1));
+  assert.equal(beaten.raids[0].result.outcome, 'won');
+  const next = m.upcomingBoss(beaten, day(1));
+  assert.equal(next.week, '2027-01-11', 'not 4 January, a break day');
+  const arrived = m.settle(beaten, '2027-01-11').raids[0];
+  assert.deepEqual([arrived.week, arrived.boss, arrived.level], [next.week, next.boss, next.level]);
+  // Without a break: next Monday.
+  const usual = m.settle(game([log(day(0), 'both', { baseXp: 9000 })]), day(1));
+  assert.equal(m.upcomingBoss(usual, day(1)).week, '2027-01-04');
+});
+
+check('a boss that left for a short break is gone when the new Chronicle starts that same week', () => {
+  // The Chronicle ends on Thursday 31 December, the next one starts on Saturday 2 January.
+  const short = { ...game([log(day(0), 'wife')]), chooseNextStart: true, nextChronicleStart: { after: 1, date: '2027-01-02' } };
+  const before = m.settle(short, '2026-12-31');
+  assert.equal(m.currentBossFight(before, '2026-12-31').fight.over, false, 'it stands on the last day');
+  const back = m.settle(before, '2027-01-02');
+  assert.equal(back.raids[0].result.outcome, 'left');
+  assert.equal(m.currentBossFight(back, '2027-01-02'), null, 'no boss to fight: the next one is announced');
+  assert.equal(m.upcomingBoss(back, '2027-01-02').week, '2027-01-04');
+});
 
 check('no boss raids during a break: a fight ends before it, and a week that starts in one has no boss', () => {
   const state = withBreak(game());
@@ -944,12 +977,43 @@ check('the arena shows what can be counted: the next boss unknown, the twins nam
   assert.match(arena, /sprite=\{index < frost \? FROST_FLAKE : tintOf\(FROST_FLAKE_OFF, /);
 });
 
+check('push: the save that records the win tells the partner, whatever the action', () => {
+  const add = (item) => ({ id: item.id, update: (state) => ({ ...state, logs: [item, ...state.logs] }) });
+  const start = m.settle(game([], [raid('golem', 200)]), day(0));
+  // Both players finish a quest at the same moment: each screen still shows a standing boss...
+  const mine = add(log(day(0), 'husband', { baseXp: 130 }));
+  const yours = add(log(day(0), 'wife', { baseXp: 130 }));
+  const seen = [mine, yours].map((op) => m.applyOp(start, op, day(0)).state);
+  assert.deepEqual(seen.map((after) => m.newlyWon(start, after)), [false, false], 'neither screen shows the win');
+  // ...and the second save, on top of the first, records the win once.
+  const first = m.applyOp(start, mine, day(0)).state;
+  const second = m.applyOp(first, yours, day(0)).state;
+  assert.deepEqual([m.newlyWon(start, first), m.newlyWon(first, second), m.newlyWon(second, second)], [false, true, false]);
+  // Changing who did a quest can win too (a Both quest hits 1.5 times as hard).
+  const solo = log(day(0), 'wife', { baseXp: 160 });
+  const before = m.settle(game([solo], [raid('golem', 200)]), day(0));
+  const changed = m.applyOp(before, { id: 'change', update: (state) => ({ ...state, logs: [{ ...solo, completedBy: 'both' }] }) }, day(0)).state;
+  assert.equal(before.raids[0].result, undefined);
+  assert.equal(m.newlyWon(before, changed), true);
+  // One place tells the partner: `save`, with what `commitOp` compared with the server's state.
+  const service = source('src/services/firestoreServices.ts');
+  assert.match(service, /return \{ \.\.\.result, bossWon: newlyWon\(server, result\.state\) \};/);
+  assert.match(service, /return \{ \.\.\.result, bossWon: newlyWon\(base, result\.state\) \};/);
+  const context = source('src/context/GameContext.tsx');
+  assert.match(context, /else if \(result\.bossWon\) void notifyPartnerOfBoss\(\);/);
+  assert.equal(context.match(/notifyPartnerOfBoss\(\)/g).length, 1);
+});
+
 check('push: a fresh win is announced to the partner once per boss week', () => {
   const now = Date.parse('2026-12-30T20:00:00');
   const household = (raids) => ({ memberIds: ['a', 'b'], members: {}, chronicle: {}, game: { characters: {}, raids } });
   assert.deepEqual(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem', result: { outcome: 'won', at: now - 1000 } }]), now), { week: WEEK, boss: 'golem' });
   assert.equal(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem', result: { outcome: 'won', at: now - 2 * 86_400_000 } }]), now), null, 'too old');
   assert.equal(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem' }]), now), null, 'not beaten');
+  // The win carries the winner's phone time: a clock that runs fast still tells the partner.
+  for (const fast of [30_000, 5 * 60_000, 2 * 3_600_000]) {
+    assert.equal(m.reminders.freshBossWin(household([{ week: WEEK, boss: 'golem', result: { outcome: 'won', at: now + fast } }]), now)?.week, WEEK, `${fast} ms fast`);
+  }
   assert.equal(m.reminders.freshBossWin(household([{ week: '2027-01-04', rest: true }, { week: WEEK, boss: 'golem', result: { outcome: 'won', at: now } }]), now)?.boss, 'golem');
   assert.deepEqual(m.reminders.bossMessage('vi', 'dragon'), { title: 'Rồng bụi đã gục! ⚔️', body: 'Bạn vào lật thẻ thưởng nhé.', tag: 'boss', url: '/' });
   assert.equal(m.reminders.bossMessage('en', 'twins').title, 'Mold Slime Twins is down! ⚔️');
@@ -1243,6 +1307,9 @@ check('the Boss screen replays new hits, shows the battle log and the reward car
   // After a win, each player is taken to the Boss screen once (remembered on the device by boss week).
   const watcher = source('src/components/raid/BossVictoryWatcher.tsx');
   assert.match(watcher, /victory\.current\(\)/);
+  // Not while the Wheel turns: no screen opens then, and the victory would count as seen.
+  assert.match(watcher, /if \(otherDialog \|\| wheelBusy \|\| !week/);
+  assert.match(watcher, /\[otherDialog, wheelBusy, week, key, activeCharacter, canActAs\]/);
   assert.match(source('src/App.tsx'), /setBossCelebrate\(true\);\s*setView\('boss'\);/);
 });
 

@@ -1,5 +1,6 @@
 import { FirestoreError, runTransaction, updateDoc, type DocumentData, type DocumentReference, type UpdateData } from 'firebase/firestore';
 import type { GameState } from '../types';
+import { newlyWon } from '../utils/bossRaid';
 import { fromHouseholdDoc } from '../utils/gameState';
 import type { TranslationKey } from '../utils/i18n';
 import { applyOp, householdPatch, type GameOp, type OpResult } from '../utils/transactionUtils';
@@ -24,7 +25,8 @@ const OFFLINE_CODES = new Set(['unavailable', 'deadline-exceeded']);
  * - **Offline** (transactions need the server): the op is applied to the last known state and written as a
  *   field-level update that Firestore queues until the connection is back.
  *
- * Resolves with the state the op produced, or the reason it was rejected.
+ * Resolves with the state the op produced (and whether it's the save that recorded a win over the boss), or the reason
+ * it was rejected.
  */
 export async function commitOp(
   ref: DocumentReference<DocumentData>,
@@ -42,12 +44,12 @@ export async function commitOp(
     if (Object.keys(patch).length > 0) {
       updateDoc(ref, patch).catch((err) => console.error('ChoreQuest: failed to save household', err));
     }
-    return result;
+    return { ...result, bossWon: newlyWon(base, result.state) };
   };
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return queueOffline();
   try {
-    const state = await runTransaction(ref.firestore, async (tx) => {
+    return await runTransaction(ref.firestore, async (tx): Promise<OpResult> => {
       const snapshot = await tx.get(ref);
       const server = snapshot.exists() ? fromHouseholdDoc(snapshot.data(), today, false) : null;
       if (!server) throw new OpRejected('sync.error.saveFailed');
@@ -55,9 +57,8 @@ export async function commitOp(
       if (!result.ok) throw new OpRejected(result.error);
       const patch = householdPatch(server, result.state) as UpdateData<DocumentData>;
       if (Object.keys(patch).length > 0) tx.update(ref, patch);
-      return result.state;
+      return { ...result, bossWon: newlyWon(server, result.state) };
     });
-    return { ok: true, state };
   } catch (err) {
     if (err instanceof OpRejected) return { ok: false, error: err.reason };
     if (err instanceof FirestoreError && OFFLINE_CODES.has(err.code)) return queueOffline();

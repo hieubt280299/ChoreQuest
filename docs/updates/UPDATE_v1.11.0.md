@@ -55,7 +55,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 | `ogre` | Hungry Ogre / Yêu tinh đói bụng | Cooking | 0.72 |
 | `goblin` | Clutter Goblin / Yêu tinh bừa bộn | Shopping and General | 0.64 |
 
-**Strengths.** "Midnight" here means the start of each boss day, Monday included. Random picks are seeded from the boss week and the date (or the log id), so both phones agree.
+**Strengths.** "Midnight" here means the start of each boss day, Monday included. Random picks are seeded from the boss week and the date (or the date and the quest), so both phones agree.
 
 * **Snow Golem: Frost armor.**
     * Each midnight it gains a frost layer, up to 5. Each layer cuts damage by 10%.
@@ -75,7 +75,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 * **Hungry Ogre: Totems.**
     * Each midnight it raises one totem it doesn't already have, up to 3:
         * **Healing:** +5% of max HP at the end of each day it stands.
-        * **Wind:** each hit has a 50% chance to miss, picked from the log id.
+        * **Wind:** each hit has a 50% chance to miss, picked from the date and the quest, so undoing a quest and doing it again never changes a miss.
         * **Shield:** −50% damage.
     * Only a Both quest breaks a totem: the oldest, before its hit lands. (Until 2026-12-16 every 6th quest done alone did too; removed so the counter is teamwork.)
     * *Counter:* a Both quest early each day.
@@ -92,6 +92,8 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 * **A boss arrives only on a Monday that's a Chronicle day.** A week that starts in a break has no boss. It's neither a win nor an escape, and the level and the order wait for the next boss.
 * **A break that begins during a boss week ends the fight** on the Chronicle's last day. A boss not beaten by then just leaves (`outcome: 'left'`): no win and no escape, so the level stays and the order goes on.
     * This also covers a break planned after the boss arrived.
+    * If the new Chronicle starts in that same week, the boss doesn't come back: the Boss screen and Home show when the next one arrives.
+* **The next boss's date** skips Mondays inside a planned break.
 * **Max HP** × (Chronicle days in the week ÷ 7), from the break already planned when the boss arrives.
 * **A usual week** is counted per Chronicle day (damage ÷ Chronicle days × 7), so break days don't make the next boss smaller. Weeks with no Chronicle day are skipped: the usual week comes from the last 4 boss weeks that have one.
 * **Reward cards** can't be flipped on break days (section 2, Flow).
@@ -102,7 +104,7 @@ A boss arrives each Monday at 00:00 and must be beaten by Sunday 23:59:59 (local
 * **Last hit:** whoever finished the quest that dropped the boss to 0 (both players for a Both quest). Twins: the quest that drops the last twin. Kept for the victory replay; the 3rd flip went to the last hitter until 2026-12-22.
 * **Most damage** (decided 2026-12-22): whoever dealt more damage up to the winning hit gets a 3rd flip on the reward cards, not the last hitter. Compared as the party plates show it, in whole numbers; both players on a tie (e.g. a fight won by Both quests alone). Recorded with the win (`result.mostDamage`), so it's final like the win. The victory banner says "Most damage: {who}" ("Both" on a tie), and the boss info adds "Whoever deals more damage flips 1 more card (both of you on a tie)."
 * **Escape:** settled at the first `settle` after Sunday: `{ outcome: 'escaped' }`, the quiet week, then the level drop. A fight ended early by a break settles as `{ outcome: 'left' }` instead (see Breaks).
-* **Push:** the phone that records the win (the last hitter's, or the one whose `settle` records it) calls a new `/api/boss` (modelled on `api/heart.ts`). The server announces only a fresh win stored in `game.raids`, once per boss week, to the other account. The partner gets "{boss} is down! Flip your reward cards." / "{boss} đã gục! Lật thẻ thưởng nào."
+* **Push:** the phone whose save records the win (a quest, a changed or undone one, or the days settled; worked out from the saved state, so it also works when both players finish quests at once) calls a new `/api/boss` (modelled on `api/heart.ts`). The server announces only a fresh win stored in `game.raids`, once per boss week, to the other account. The partner gets "{boss} is down! Flip your reward cards." / "{boss} đã gục! Bạn vào lật thẻ thưởng nhé."
 
 #### Shown
 
@@ -184,7 +186,7 @@ The household's 8 full weeks of play (2026-10-05 to 2026-11-29, export of 2026-1
 
 #### Flow
 
-1. **Victory:** the first time each player opens the app after the win (the last hitter right away; remembered on the device by boss week), the app goes to the Boss screen (`BossVictoryWatcher`, after other dialogs and a short pause for the quest's toast): the winning hits replay, then a new chiptune fanfare (`playBossVictory` in `utils/chiptune.ts`) plays as the boss collapses under a "VICTORY!" banner. Still with reduced motion or low graphics.
+1. **Victory:** the first time each player opens the app after the win (the last hitter right away; remembered on the device by boss week), the app goes to the Boss screen (`BossVictoryWatcher`, after other dialogs, once the Wheel has stopped, and after a short pause for the quest's toast): the winning hits replay, then a new chiptune fanfare (`playBossVictory` in `utils/chiptune.ts`) plays as the boss collapses under a "VICTORY!" banner. Still with reduced motion or low graphics.
     * **The cards live on the Boss screen** (decided 2026-12-15), right under the arena, until the next boss arrives, even after every card is turned over.
 2. **The grid:** 12 face-down cards, 3 × 4 on phones and 4 × 3 on wider screens (`RewardGrid`, `RewardCard`), on the Boss screen. It's **shared**: one grid for the couple.
     * **Look** (revised 2026-12-15): a high-contrast warm palette on a dark panel (#2B2118 to #1A1410, gold border), so the cards pop; text in ivory (#FFFBEB), headings and the countdown chip in gold and warm orange.

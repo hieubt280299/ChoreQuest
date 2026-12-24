@@ -50,7 +50,7 @@ import {
 import { claimDailyTicketOnState } from '../utils/bonusXp';
 import { heartSentOn, sendHeartOnState } from '../utils/hearts';
 import { notifyPartnerOfBoss, notifyPartnerOfHeart } from '../utils/push';
-import { bossHitFor, currentBossFight, latestBossWeek, type BossFight } from '../utils/bossRaid';
+import { bossHitFor, currentBossFight, type BossFight } from '../utils/bossRaid';
 import { flipCardOnState, openGrid } from '../utils/bossCards';
 import { shieldableStreaks, shieldedStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, streakIndexOf } from '../utils/streakShield';
 import { normalizeCharacterName } from '../utils/characterName';
@@ -244,14 +244,6 @@ interface GameContextValue {
 
 const GameContext = createContext<GameContextValue | null>(null);
 
-/** Whether the newest boss was beaten in `after` but not yet in `before` (to tell the partner once). */
-function newlyWon(before: GameState, after: GameState): boolean {
-  const won = latestBossWeek(after.raids);
-  if (won?.result?.outcome !== 'won') return false;
-  const earlier = before.raids?.find((raid) => raid.week === won.week);
-  return earlier?.result?.outcome !== 'won';
-}
-
 /** Each recipient's spouse's current streak on `taskId` as of `date` (Tag Team). */
 function partnerStreaks(index: StreakIndex, taskId: string, completer: Completer, date: string) {
   const recipients = recipientsOf(completer);
@@ -311,7 +303,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setState(next);
   }, []);
 
-  /** Saves an op to the household document (see `commitOp`); on failure the screen goes back to the server state. */
+  /**
+   * Saves an op to the household document (see `commitOp`); on failure the screen goes back to the server state. The save
+   * that records a win over the boss (whatever the action: a quest, a changed or undone one, the days settled) tells the
+   * partner. It's the saved state that counts: with both players finishing quests at once, neither screen may show the win.
+   */
   const save = useCallback(
     (op: GameOp, date: string): Promise<OpResult> => {
       if (!householdRef) return Promise.resolve({ ok: false, error: 'sync.error.saveFailed' });
@@ -326,7 +322,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             // Only player actions (ops with an id) explain themselves; background upkeep fails quietly.
             if (op.id) setSyncError(result.error);
             if (serverRef.current) replaceState(replayOps(serverRef.current, pendingRef.current, localDateKey()));
-          }
+          } else if (result.bossWon) void notifyPartnerOfBoss();
           return result;
         }));
       queueRef.current = saved;
@@ -355,10 +351,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     // Store days settled while nobody had the app open (interest, chronicle rollover); server data only, never
     // stale cache. It's a transaction like any action, so when both devices try, the second finds nothing to do.
     if (!household.fromCache && stored && advanceDays(stored, date) !== stored) {
-      // A boss beaten by a quest a phone still on v1.10 saved is recorded here; this phone then tells the partner.
-      void save(SETTLE_DAYS, date).then((final) => {
-        if (final.ok && newlyWon(stored, final.state)) void notifyPartnerOfBoss();
-      });
+      // It also records a boss beaten by a quest a phone still on v1.10 saved.
+      void save(SETTLE_DAYS, date);
     }
   }, [status, household, replaceState, save]);
 
@@ -499,8 +493,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const loggedBy = demo ? undefined : user?.uid;
       // What the latest run of the op produced, for the "Quest complete!" card.
       const outcome: { task?: Task; log?: TaskLog; levelUps?: ReturnType<typeof grantRewards>['levelUps'] } = {};
-      const stateBefore = stateRef.current;
-      const { result, saved } = commit({
+      const { result } = commit({
         id: newOpId(),
         update: (current) => {
           if (onBreak(current, date)) return 'break.error.closed';
@@ -564,12 +557,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
           levelUps: levelUps ?? [],
           ...(hit ? { bossHit: hit } : {}),
         });
-        // This quest beat the boss: once it's saved, the partner hears about it (households only).
-        if (!demo && newlyWon(stateBefore, result.state)) {
-          void saved.then((final) => {
-            if (final.ok) void notifyPartnerOfBoss();
-          });
-        }
       }
       return OK;
     },
