@@ -5,7 +5,7 @@ Ideas for future versions, to revise and pick from. Nothing here is promised. On
 **Size:** S = a few days · M = about a week · L = bigger, or needs a server.
 **Status:** Idea · Planned · Done · Parked.
 
-_Last revised: 2026-12-09 (v1.10.0 Christmas Break released: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md); v1.11.0 Boss Raid built: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md); v2.0.0 Heroes now removes Tag Team and resets every skill point; v2.1.0 Item shop suggested)._
+_Last revised: 2026-12-24 (v1.10.0 Christmas Break released: [UPDATE_v1.10.0.md](docs/updates/UPDATE_v1.10.0.md); v1.11.0 Boss Raid built: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md); v2.0.0 Heroes now removes Tag Team and resets every skill point, and starts with a review of the avatar art; v2.1.0 Item shop suggested)._
 
 ---
 
@@ -42,11 +42,12 @@ Spec: [UPDATE_v1.11.0.md](docs/updates/UPDATE_v1.11.0.md).
 
 ### v2.0.0 "Heroes": about 2027-01-22 (major; earliest allowed 2027-01-05)
 
-1. **Hero innates** (L)
-2. **Talent tree** (M)
-3. **Skill pool trim** (M): the 4 category skills become hero innates, **Tag Team is removed**, and 8 skill slots become 6
-4. **Skill reset** (S): every learned skill is unlearned once and all points come back, for both players. It's a big update anyway, and everyone rebuilds for the new pool
-5. **Version lock** (S)
+1. **Avatar art review** (S for the review): before any hero work, look at every avatar and decide whether they need an overhaul or an uplift, like the bosses got in v1.11.0 (details under [Looks](#-looks))
+2. **Hero innates** (L)
+3. **Talent tree** (M)
+4. **Skill pool trim** (M): the 4 category skills become hero innates, **Tag Team is removed**, and 8 skill slots become 6
+5. **Skill reset** (S): every learned skill is unlearned once and all points come back, for both players. It's a big update anyway, and everyone rebuilds for the new pool
+6. **Version lock** (S)
 
 **Why it's a major:** saves write each character as a whole (`game.characters.husband` / `.wife`). A phone still on 1.x would wipe talents and hero data on its next save, and would work out rewards without innates or talents, so the two phones would disagree on gold. The version lock makes Firestore reject saves from 1.x phones.
 
@@ -84,6 +85,7 @@ Kept apart from v2.0.0 because spending gold changes what gold means for the pay
 | **Christmas theme** | M | Done (v1.10.0) | "Christmas Eve" (_Đêm Giáng Sinh_): a snowy cabin, a pine tree with warm lights and falling snow, in red, green and gold. Added to the locked themes the Chronicle winner picks from. The gold race chart gets its own `--chart-husband` / `--chart-wife` colors, checked for color-blind players like the other themes. |
 | **Christmas avatars** | M | Done (v1.10.0) | One new pixel avatar each, both dressed like Santa Claus in red and white, added to the locked avatars both players can unlock at the end of a Chronicle: Toymaker (_Thợ làm đồ chơi_) for him, Snow Fairy (_Tiên tuyết_) for her. From v2.0.0 they're heroes with innates like the rest. |
 | **Christmas trial** | S | Done (v1.10.0) | From 16/12 to 25/12 both players get the Christmas Eve theme and their Christmas avatar free, put on by default. Afterwards anything not owned goes back to the default. |
+| **Avatar art review** | S (a redraw is sized after it) | Idea (planned for v2.0.0) | Review the design of all 36 avatars (18 each, the default Knight and Mage included), now that they become heroes: keep them, polish them, or redraw them like the bosses in v1.11.0. They're about 16–18 pixels wide, against 36–74 for the redrawn bosses they stand next to on the Boss tab. Check them everywhere they show: the Boss arena, the Home scene, the Wardrobe, the profile switcher, the Calendar's MVP portraits and the Chronicle results. Decide before drawing the Tết avatars, so they come in the final style. |
 | **Tết theme** | M | Idea | "Spring Festival" (_Xuân về_): the cabin with peach and apricot blossoms (_hoa đào, hoa mai_), red lanterns, a kumquat tree, bánh chưng on the table and firecracker ribbons, in red and gold. Added to the locked themes the Chronicle winner picks from. |
 | **Tết avatars** | M | Idea | One new pixel avatar each, in red and gold: Lion Dancer (_Người múa lân_) for him, with the lion head under one arm; Áo Dài Lady (_Cô gái áo dài_) for her, in a red áo dài with an apricot-blossom branch. Added to the locked avatars. From v2.0.0 they're heroes with innates like the rest. |
 | **Tết trial** | S | Idea | Like the Christmas trial (the `COSMETIC_TRIALS` list from v1.10.0): both players get the Tết theme and avatars free, put on by default, from about 23 tháng Chạp (Ông Công Ông Táo, around 2027-01-30) to Mùng 7 (2027-02-12), around Tết on 2027-02-06. Ship the theme and avatars by about 2027-01-29 so the trial can start. Confirm the exact lunar dates before building. |
