@@ -19,18 +19,20 @@
   --c-parchment-300: 178 198 156;
   --c-parchment-400: 138 162 116;
   --c-parchment-500: 95 122 78;
-  --c-brick-700: 62 38 22;
-  --c-brick-600: 94 58 34;
-  --c-brick-500: 126 82 48;
-  --c-brick-400: 162 115 74;
+  /* Wild berry: errors, badges and warnings read as red. */
+  --c-brick-700: 104 26 30;
+  --c-brick-600: 142 36 40;
+  --c-brick-500: 178 56 54;
+  --c-brick-400: 212 104 92;
   --c-ember-700: 13 104 101;
   --c-ember-600: 17 135 129;
   --c-ember-500: 44 196 180;
   --c-ember-400: 111 224 208;
   --c-ember-300: 168 240 228;
-  --c-flame-400: 184 230 80;
-  --c-flame-300: 220 255 138;
-  --c-flame-200: 236 255 190;
+  /* Firefly gold. */
+  --c-flame-400: 240 200 80;
+  --c-flame-300: 255 224 120;
+  --c-flame-200: 255 238 170;
   --c-moss-700: 47 90 42;
   --c-moss-600: 63 122 54;
   --c-moss-500: 86 160 70;
@@ -73,6 +75,11 @@
     repeating-linear-gradient(180deg, transparent 0 22px, rgb(var(--c-wood-950) / 0.45) 22px 24px);
   background-size: 96px 96px, auto;
 }
+/* Active and celebration cards glow like fireflies; the rune teal stays for buttons and pips. */
+[data-theme='forest'] .px-panel-ember {
+  --sh: #c9b768;
+  background-color: #eee3a6;
+}
 [data-theme='forest'] .px-title {
   text-shadow:
     2px 2px 0 rgb(var(--c-ink)),
@@ -82,6 +89,58 @@
   text-shadow:
     2px 2px 0 rgb(var(--c-wood-950)),
     0 0 8px rgba(220, 255, 138, 0.6);
+}
+
+/* Fireflies wander, each on its own path. Off with reduced motion (and with low graphics, which stops every animation). */
+.firefly {
+  animation: firefly-a 11s ease-in-out infinite alternate;
+}
+.firefly:nth-child(3n + 1) {
+  animation-name: firefly-b;
+  animation-duration: 14s;
+}
+.firefly:nth-child(3n + 2) {
+  animation-name: firefly-c;
+  animation-duration: 9s;
+}
+@keyframes firefly-a {
+  30% {
+    transform: translate(5px, -4px);
+  }
+  65% {
+    transform: translate(9px, 2px);
+  }
+  to {
+    transform: translate(3px, 5px);
+  }
+}
+@keyframes firefly-b {
+  35% {
+    transform: translate(-6px, -3px);
+  }
+  70% {
+    transform: translate(-3px, -8px);
+  }
+  to {
+    transform: translate(-10px, -5px);
+  }
+}
+@keyframes firefly-c {
+  40% {
+    transform: translate(4px, 5px);
+  }
+  75% {
+    transform: translate(-3px, 3px);
+  }
+  to {
+    transform: translate(-6px, -3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* As specific as the paths above, or those would keep moving. */
+  .firefly:nth-child(n) {
+    animation: none;
+  }
 }
 
 /* Theme preview tiles scroll with their content instead of pinning the background to the viewport. */

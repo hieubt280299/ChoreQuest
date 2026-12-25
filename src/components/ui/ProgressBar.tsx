@@ -4,6 +4,8 @@ const fills = {
   xp: { '--fill': '#f7c548', '--fill-gap': '#c85f1f' },
   moss: { '--fill': '#86b049', '--fill-gap': '#4f7030' },
   ember: { '--fill': '#f39a3d', '--fill-gap': '#a44a14' },
+  /** A boss's HP (v1.11). */
+  hp: { '--fill': '#d8382f', '--fill-gap': '#8a1f1a' },
 } as const;
 
 export function ProgressBar({

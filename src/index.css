@@ -616,8 +616,12 @@ body,
   }
 }
 
+/* Four blinks (under 5 seconds), then still; only the loading cursor keeps going. */
 .px-blink {
-  animation: px-blink 1s steps(1) infinite;
+  animation: px-blink 1s steps(1) 4;
+}
+.px-blink-on {
+  animation-iteration-count: infinite;
 }
 @keyframes px-blink {
   0%,
@@ -756,6 +760,776 @@ body,
   .px-confetti {
     animation: none;
     display: none;
+  }
+}
+
+/* Boss Raid effects (v1.11): totems float and glow, wind swirls, healing rises, shields shimmer, an
+   enraged twin burns. SVG shapes move around their own box. Still with reduced motion or low graphics. */
+.raid-fx {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.raid-float {
+  animation: px-raid-float 1.6s steps(4) infinite;
+}
+.raid-glow {
+  animation: px-raid-glow 1.4s ease-in-out infinite;
+}
+.raid-spin {
+  animation: px-raid-spin 1.2s steps(8) infinite;
+}
+.raid-rise {
+  animation: px-raid-rise 1.6s steps(8) infinite;
+}
+/* One of 4 frames of fire, shown a quarter of the time; the first stands alone when nothing may move. */
+.raid-flame {
+  opacity: 0;
+  animation: px-raid-flame 0.56s steps(1) infinite;
+}
+.raid-flame:first-child {
+  opacity: 1;
+}
+/* Slime running down from the drain. */
+.raid-drip {
+  animation: px-raid-drip 1.6s steps(9) infinite;
+}
+@keyframes px-raid-drip {
+  to {
+    transform: translateY(18px);
+  }
+}
+/* A blow landing: a burst, and sparks thrown to --dx, --dy (once). */
+.raid-burst {
+  animation: px-raid-burst 0.34s steps(4) both;
+}
+@keyframes px-raid-burst {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.raid-spark {
+  animation: px-raid-spark 0.55s cubic-bezier(0.1, 0.7, 0.4, 1) both;
+}
+@keyframes px-raid-spark {
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 0;
+  }
+}
+/* The night scene (5 s, once): the dark comes down and lifts, the moon crosses it; what the night brought drops in or grows
+   out of the floor, and the boss glows (green: healed, blue: frosted). */
+.raid-night {
+  background: linear-gradient(rgb(6 10 34 / 0.94), rgb(16 24 66 / 0.72));
+  animation: px-raid-night 5s linear both;
+}
+@keyframes px-raid-night {
+  0% {
+    opacity: 0;
+  }
+  14%,
+  25% {
+    opacity: 1;
+  }
+  42%,
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.raid-moon {
+  width: 100%;
+  filter: drop-shadow(0 0 12px rgb(190 215 255 / 0.8));
+  animation: px-raid-moon 5s linear both;
+}
+@keyframes px-raid-moon {
+  0% {
+    transform: translate(4%, 70%);
+  }
+  40% {
+    transform: translate(34%, 0);
+  }
+  100% {
+    transform: translate(88%, 80%);
+  }
+}
+.raid-nightglow {
+  animation: px-raid-nightglow 1.3s ease-out both;
+}
+@keyframes px-raid-nightglow {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.raid-drop {
+  animation: px-raid-drop 0.5s cubic-bezier(0.5, 0, 0.8, 0.6) both;
+}
+@keyframes px-raid-drop {
+  0% {
+    transform: translateY(-44px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(0);
+  }
+  85% {
+    transform: translateY(-3px);
+  }
+  100% {
+    transform: none;
+  }
+}
+.raid-sprout {
+  transform-origin: center bottom;
+  animation: px-raid-sprout 0.6s steps(8) both;
+}
+@keyframes px-raid-sprout {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes px-raid-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes px-raid-glow {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+@keyframes px-raid-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes px-raid-rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+@keyframes px-raid-flame {
+  0% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Boss reward cards (v1.11): an ornate metal frame (bronze-gold, crimson for high rewards), a sunburst back with a winged
+   crest, a parchment front, on a dark panel so the cards pop. */
+.raid-panel {
+  background: linear-gradient(180deg, #2b2118 0%, #1a1410 100%);
+  box-shadow:
+    inset 0 0 0 2px #d97706,
+    inset 0 0 0 4px #3a2208,
+    0 0 0 3px #1a1008,
+    0 6px 0 3px #0d0805;
+  color: #fffbeb;
+}
+.rc-frame-gold {
+  background: linear-gradient(145deg, #fff1b8 0%, #e8b64a 20%, #a8691c 48%, #f0c25a 72%, #7a4a12 100%);
+  box-shadow:
+    inset 0 0 0 1px #fff5cc,
+    inset 0 0 0 3px #b07a22,
+    0 0 0 2px #1a1008;
+}
+.rc-frame-crimson {
+  background: linear-gradient(145deg, #ffb59e 0%, #dc2626 22%, #7f1414 50%, #c2410c 76%, #5c0d0d 100%);
+  box-shadow:
+    inset 0 0 0 1px #ffd6a0,
+    inset 0 0 0 3px #f59e0b,
+    0 0 0 2px #1a1008;
+}
+.rc-back {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 236 160 / 0.95) 0 12%, rgb(255 200 60 / 0.45) 30%, transparent 64%),
+    repeating-conic-gradient(from 0deg at 50% 50%, #c98a1a 0deg 9deg, #8a5410 9deg 18deg);
+  box-shadow:
+    inset 0 0 0 1px #3a2208,
+    inset 0 2px 6px rgb(0 0 0 / 0.55);
+}
+.rc-front {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a5a14,
+    inset 0 2px 4px rgb(120 80 20 / 0.25);
+}
+/* A card nobody took: greyer parchment, every text still at 4.5:1 or more. */
+.rc-front-dim {
+  background: linear-gradient(180deg, #f1ece2 0%, #ece6d8 100%);
+}
+.rc-card:not([aria-disabled='true']):hover .rc-glow,
+.rc-card:focus-visible .rc-glow {
+  box-shadow: 0 0 10px 3px rgb(255 244 200 / 0.9);
+}
+.rc-aura {
+  animation: px-rc-aura 1.8s ease-in-out infinite;
+}
+@keyframes px-rc-aura {
+  0%,
+  100% {
+    box-shadow: 0 0 6px 1px rgb(245 158 11 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 12px 3px rgb(220 38 38 / 0.75);
+  }
+}
+/* The Boss screen's arena (v1.11): falling snow, a hero lunging, the boss shaking and flashing white when hit, the damage
+   number popping up, the boss collapsing when it's beaten. */
+.raid-snow {
+  animation: px-raid-snow 4s linear infinite;
+}
+@keyframes px-raid-snow {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(68px);
+  }
+}
+.raid-lunge {
+  animation: px-raid-lunge 0.45s steps(3) both;
+}
+@keyframes px-raid-lunge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  45% {
+    transform: translateX(12px);
+  }
+}
+.raid-hit {
+  animation: px-raid-hit 0.4s steps(4) both;
+}
+@keyframes px-raid-hit {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(3px);
+  }
+  50% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(1px);
+  }
+}
+.raid-flash {
+  opacity: 0;
+  animation: px-raid-flash 0.35s steps(3) both;
+}
+@keyframes px-raid-flash {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.raid-dmg {
+  animation: px-raid-dmg 0.95s ease-out both;
+}
+@keyframes px-raid-dmg {
+  0% {
+    transform: translate(-50%, 8px) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, 0) scale(1.25);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -22px) scale(1);
+    opacity: 0;
+  }
+}
+/* A boss idling: one pixel up and down, two steps a second (CSS, so its drawing never re-renders). */
+.raid-bob {
+  animation: px-raid-bob 1s steps(1) infinite;
+}
+.raid-bob-late {
+  animation-delay: -0.5s;
+}
+@keyframes px-raid-bob {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+/* The victory: the last hit knocks the boss back onto the ground, it lands with a bounce, and its white flag pops up.
+   Once every reward card is turned over it crawls away. */
+.raid-knockback {
+  animation: px-raid-knockback 0.6s steps(6) both;
+}
+@keyframes px-raid-knockback {
+  0% {
+    transform: translate(0, 0);
+  }
+  40% {
+    transform: translate(5px, -6px);
+  }
+  75% {
+    transform: translate(3px, 0) scaleY(0.92);
+  }
+  100% {
+    transform: translate(3px, 1px) scaleY(0.85);
+  }
+}
+.raid-settle {
+  animation: px-raid-settle 0.3s steps(3) both;
+}
+@keyframes px-raid-settle {
+  0% {
+    transform: translateY(-3px);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-1px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.raid-flag-pop {
+  transform-origin: 50% 100%;
+  animation: px-raid-flag-pop 0.4s steps(4) both;
+}
+@keyframes px-raid-flag-pop {
+  0% {
+    transform: translateY(10px) scaleY(0.2);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(-2px) scaleY(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.raid-crawl {
+  animation: px-raid-crawl 1.6s steps(16) both;
+}
+@keyframes px-raid-crawl {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(56px);
+    opacity: 0;
+  }
+}
+/* The victory banner comes in once the boss is down. */
+.raid-banner-in {
+  animation: px-raid-banner-in 0.45s ease-out 0.6s both;
+}
+@keyframes px-raid-banner-in {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .raid-float,
+  .raid-glow,
+  .raid-spin,
+  .raid-rise,
+  .raid-flame,
+  .raid-drip,
+  .raid-burst,
+  .raid-spark,
+  .raid-night,
+  .raid-moon,
+  .raid-nightglow,
+  .raid-drop,
+  .raid-sprout,
+  .raid-snow,
+  .raid-lunge,
+  .raid-hit,
+  .raid-flash,
+  .raid-dmg,
+  .raid-bob,
+  .raid-knockback,
+  .raid-settle,
+  .raid-flag-pop,
+  .raid-crawl,
+  .raid-banner-in,
+  .rc-aura {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Streak Shield (v1.11): its own azure, the same in every theme, so a shielded streak stands out from the warm cabin
+   palette. Quest rows keep their text on top (the ward sits under it, a light tint over light cards: contrast stays
+   well above 4.5:1), and every cue has a shape too (a shield badge and chip, with the words in the chip's tooltip), not colour alone. Motion is
+   one-off (a sheen and a pop when it shows), never looping, and off with reduced motion or low graphics.
+   --------------------------------------------------------------------------- */
+.shield-ward {
+  /* The card's own corners: some themes round them. */
+  border-radius: inherit;
+  background-color: rgb(191 219 254 / 0.5);
+  box-shadow:
+    inset 0 0 0 3px #2563eb,
+    inset 0 0 0 5px rgb(255 255 255 / 0.75),
+    inset 0 0 18px 2px rgb(59 130 246 / 0.4);
+}
+.shield-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.85) 46%, rgb(219 234 254 / 0.9) 54%, transparent 70%);
+  transform: translateX(-130%);
+  animation: fx-sheen 1000ms steps(12) 150ms 1 both;
+}
+@keyframes fx-sheen {
+  to {
+    transform: translateX(130%);
+  }
+}
+/* A gold-rimmed azure shield badge. */
+.shield-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #2563eb;
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 2px #ffd166,
+    0 0 0 2px rgb(var(--c-ink));
+}
+/* A shield icon on a light card, in the Shield's azure. */
+.shield-ink {
+  color: #1d4ed8;
+}
+/* Colours that mean the same thing in every theme (a theme's own accents recolour buttons and bars, never these): gold for
+   Golden Tickets and rewards, icy blue for Streak Freezes, orange for streaks, crimson for the boss. The inks are for light
+   cards, the fills carry their own text colour. */
+.gold-ink {
+  color: #7d4a00;
+}
+.ice-ink {
+  color: #0a647f;
+}
+.streak-ink {
+  color: #9c3c0c;
+}
+.boss-ink {
+  color: #a3121f;
+}
+.gold-fill {
+  background-color: #ffd166;
+  color: #2b1a12;
+}
+.streak-fill {
+  background-color: #f39a3d;
+  color: #2b1a12;
+}
+.boss-fill {
+  background-color: #a3121f;
+  color: #fffbeb;
+}
+/* Celebration titles (Level up!, Mastery, Wheel wins): gold with a full dark pixel outline, readable on any card. It wins
+   over the themes' own title styles. */
+.px-title-win {
+  color: #ffdf80 !important;
+  /* A touch lighter than other titles, so the outline doesn't close the gap in "!". */
+  font-weight: 600;
+  letter-spacing: 0.07em !important;
+  text-shadow:
+    -2px 0 0 #2b1a12,
+    2px 0 0 #2b1a12,
+    0 -2px 0 #2b1a12,
+    0 2px 0 #2b1a12,
+    -2px -2px 0 #2b1a12,
+    2px -2px 0 #2b1a12,
+    -2px 2px 0 #2b1a12,
+    2px 2px 0 #2b1a12,
+    5px 5px 0 #b04a34 !important;
+}
+/* A shielded streak chip: white on azure (6.7:1). */
+.shield-chip {
+  background-color: #1d4ed8;
+  color: #fff;
+  box-shadow: 0 0 0 2px #2b1a12;
+}
+/* "Shield up" above the quests: white on deep azure (10:1). */
+.shield-banner {
+  background-color: #1e3a8a;
+  color: #fff;
+  box-shadow:
+    0 0 0 3px rgb(var(--c-ink)),
+    inset 0 0 0 2px #60a5fa,
+    inset 0 0 16px rgb(96 165 250 / 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shield-sheen::after {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   One-off effects (v1.11, components/ui/Glint.tsx): what just happened gets one short burst of light, in the colour of its
+   meaning (gold reward or luck, moss done, arcane skill, crimson boss, azure protected). All of them play once and never
+   loop, only move transform and opacity (smooth on phones), sit under the text, and leave nothing behind. With reduced
+   motion or low graphics they don't show at all: the icon and words already say it.
+   --------------------------------------------------------------------------- */
+.fx-glint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  background-color: rgb(var(--fx) / 0.4);
+  animation: fx-tint 800ms ease-out 1;
+}
+.fx-glint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 28%, rgb(var(--fx) / 0.9) 44%, rgb(var(--fx-core) / 0.9) 52%, transparent 70%);
+  transform: translateX(-130%);
+  animation: fx-sheen 700ms steps(14) 1 both;
+}
+/* A finished quest: the Streak Shield's pace, so it's seen before the row leaves (QUEST_LEAVE_MS). */
+.fx-slow,
+.fx-slow::after {
+  animation-duration: 1000ms;
+}
+@keyframes fx-tint {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.fx-gold {
+  --fx: 255 209 102;
+  --fx-core: 255 251 235;
+}
+.fx-moss {
+  --fx: 163 217 119;
+  --fx-core: 247 254 231;
+}
+.fx-arcane {
+  --fx: 216 180 254;
+  --fx-core: 250 245 255;
+}
+.fx-azure {
+  --fx: 147 197 253;
+  --fx-core: 239 246 255;
+}
+/* The boss's panels are dark with light text, so their glints stay deep. */
+.fx-crimson {
+  --fx: 163 18 31;
+  --fx-core: 190 40 40;
+}
+.raid-panel > .fx-gold {
+  --fx: 133 77 14;
+  --fx-core: 146 84 14;
+}
+
+/* A quick overshoot for what just changed: a check, a count, a badge. */
+.fx-pop {
+  animation: fx-pop 420ms steps(6) 1 both;
+}
+.fx-pop-late {
+  animation-delay: 180ms;
+}
+.fx-pop-slow {
+  animation-duration: 650ms;
+}
+@keyframes fx-pop {
+  0% {
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Rays behind a celebration's hero: they burst out once, then stay still. */
+.fx-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -10;
+  width: 15rem;
+  height: 15rem;
+  margin: -7.5rem 0 0 -7.5rem;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgb(255 236 170 / 0.85) 0 12deg, transparent 12deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 25%, transparent 68%);
+  animation: fx-burst 700ms steps(10) 1 both;
+}
+@keyframes fx-burst {
+  0% {
+    transform: scale(0.2) rotate(-45deg);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* "Spin" on the Wheel's hub: three soft beats, then still (it used to blink on and off for good). */
+.fx-beckon {
+  animation: fx-beckon 1.1s ease-in-out 400ms 3;
+}
+@keyframes fx-beckon {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+/* Today's Lucky Quest: a light gold ward under the row's text, like the Shield's azure one. */
+.lucky-ward {
+  border-radius: inherit;
+  background-color: rgb(255 224 138 / 0.45);
+  box-shadow:
+    inset 0 0 0 3px #d97706,
+    inset 0 0 0 5px rgb(255 255 255 / 0.75),
+    inset 0 0 18px 2px rgb(245 158 11 / 0.35);
+}
+
+/* A skill just learned or upgraded stays violet for a moment after its glint. */
+.skill-ward {
+  border-radius: inherit;
+  background-color: rgb(216 180 254 / 0.35);
+  box-shadow:
+    inset 0 0 0 3px #7c3aed,
+    inset 0 0 0 5px rgb(255 255 255 / 0.75),
+    inset 0 0 18px 2px rgb(139 92 246 / 0.35);
+}
+/* A copy of a card flying to its new place (hooks/useCardFlight.ts), above the page and a closing dialog. */
+.card-flight.card-flight {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 70;
+  margin: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.card-flight::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 3px #7c3aed,
+    0 0 28px 8px rgb(167 139 250 / 0.75);
+}
+
+/* A small picture flying to its place (utils/flyTo.ts), above the page and a closing dialog. */
+.fly-item {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 70;
+  display: inline-flex;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(2px 2px 0 #2b1a12);
+}
+
+/* Pages fade in when you switch tabs. */
+.view-in {
+  animation: view-in 180ms ease-out 1;
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-glint,
+  .fx-glint::after,
+  .fx-pop,
+  .fx-burst,
+  .fx-beckon,
+  .view-in {
+    animation: none;
   }
 }
 

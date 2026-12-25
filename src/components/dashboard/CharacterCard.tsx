@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Check, Crown, Pencil, Trophy } from 'pixelarticons/react';
+import { Check, Crown, Pencil, Shield, Trophy } from 'pixelarticons/react';
 import { useState, type ReactNode } from 'react';
 import { MAX_LEVEL, SKILL_POOL } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
@@ -12,6 +12,7 @@ import type { TranslationKey } from '../../utils/i18n';
 import { CharacterName } from '../ui/CharacterName';
 import { Button } from '../ui/Button';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
+import { Glint, RiseGlint, useRise, type GlintTone } from '../ui/Glint';
 import { GoldCounter } from '../ui/GoldCounter';
 import { Icon } from '../ui/Icon';
 import { LevelBadge } from '../ui/LevelBadge';
@@ -25,20 +26,27 @@ import { ReceivedHearts } from './ReceivedHearts';
 import { RenameCharacterModal } from './RenameCharacterModal';
 import { SkillChip } from './SkillChip';
 
-/** One part of the inventory strip (gold or a ticket count), with its meaning in a tooltip. */
-function InventoryItem({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * One inventory slot (gold, a ticket count, Streak Freezes or Shields): a small sunken slot of its own, so the slots
+ * wrap onto a second row on a narrow card instead of running off it. Its meaning is in a tooltip. When its amount goes up,
+ * it glints and pops once.
+ */
+function InventoryItem({ label, amount, tone = 'gold', children }: { label: string; amount: number; tone?: GlintTone; children: ReactNode }) {
+  const rises = useRise(amount);
   return (
     <Tooltip
+      wrapperClassName="px-slot inline-flex h-10"
       label={
         <>
-          <span aria-hidden className="inline-flex items-center gap-1.5">
+          <Glint tone={tone} play={rises} />
+          <span key={rises} aria-hidden className={`inline-flex items-center gap-1.5 ${rises > 0 ? 'fx-pop' : ''}`}>
             {children}
           </span>
           <span className="sr-only">{label}</span>
         </>
       }
       content={label}
-      triggerClassName="px-hit inline-flex h-full items-center gap-1.5 px-3 text-base font-extrabold leading-none"
+      triggerClassName="px-hit isolate inline-flex h-full rounded-[inherit] items-center gap-1.5 px-2.5 text-base font-extrabold leading-none"
     />
   );
 }
@@ -49,12 +57,13 @@ function InventoryItem({ label, children }: { label: string; children: ReactNode
  */
 export function CharacterCard({ character, active }: { character: Character; active?: boolean }) {
   const { t } = useLanguage();
-  const { state, today, activeCharacter, canRename, canActAs, claimDailyTicket, freezesLeft } = useGame();
+  const { state, today, activeCharacter, canRename, canActAs, claimDailyTicket, freezesLeft, shieldsOwned } = useGame();
   const { role, hasCustomName } = useCharacterName();
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   // XP owed after a fixed entry shows as negative XP in the text and an empty bar.
   const progress = characterXpProgress(character);
+  const levelUps = useRise(progress.level);
   const id = character.id;
   const claimed = character.ticketClaimedOn === today;
   const ticketLabel = character.tickets === 1 ? t('wheel.ticketTooltipOne') : t('wheel.ticketTooltip', { count: character.tickets });
@@ -63,7 +72,11 @@ export function CharacterCard({ character, active }: { character: Character; act
   const freezes = freezesLeft(id);
   // Got a heart from the partner today: shown on this card to both players.
   const heart = state.hearts.find((item) => item.to === id && item.date === today);
+  // A heart this player just sent shows on the portrait once it has flown there.
+  const [heartFlying, setHeartFlying] = useState(false);
   const freezeLabel = freezes === 1 ? t('freeze.tooltipOne') : t('freeze.tooltip', { count: freezes });
+  const shields = shieldsOwned(id);
+  const shieldLabel = shields === 1 ? t('shield.tooltipOne') : t('shield.tooltip', { count: shields });
   // Won the last chronicle: a crown for the whole of this one. Wins are counted for good.
   const reigning = reigningChampions(state).includes(id);
   const wins = character.chronicleWins ?? 0;
@@ -73,9 +86,9 @@ export function CharacterCard({ character, active }: { character: Character; act
     <motion.div className="h-full" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ease: pixelEase(4) }}>
       <div className={`px-panel flex h-full flex-col gap-3 p-4 transition-transform ${active ? 'px-panel-ember -translate-y-1' : ''}`}>
         <div className="flex items-start gap-3">
-          <span className="relative shrink-0">
+          <span data-portrait={id} className="relative shrink-0">
             <CharacterAvatar id={id} scale={3} />
-            {heart && <ReceivedHearts from={heart.from} />}
+            {heart && !heartFlying && <ReceivedHearts from={heart.from} />}
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
@@ -94,7 +107,7 @@ export function CharacterCard({ character, active }: { character: Character; act
                   </button>
                 )}
               </h3>
-              <LevelBadge level={progress.level} className="shrink-0" />
+              <LevelBadge key={levelUps} level={progress.level} className={`shrink-0 ${levelUps > 0 ? 'fx-pop' : ''}`} />
             </div>
             {(hasCustomName(id) || progress.level >= MAX_LEVEL || reigning || wins > 0) && (
               <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -115,7 +128,7 @@ export function CharacterCard({ character, active }: { character: Character; act
                   <Tooltip
                     label={
                       <>
-                        <Icon as={Trophy} size={12} className="text-ember-700" />
+                        <Icon as={Trophy} size={12} className="gold-ink" />
                         <span className="font-arcade text-[9px]">{wins}</span>
                         <span className="sr-only">{t('champion.wins', { count: wins })}</span>
                       </>
@@ -141,36 +154,48 @@ export function CharacterCard({ character, active }: { character: Character; act
               ? t('character.xp', { current: Math.round(progress.currentInLevel), needed: progress.needed })
               : t('character.maxLevel')}
           </p>
-          <ProgressBar percent={progress.percent} label="XP" />
+          <div className="relative">
+            <ProgressBar percent={progress.percent} label="XP" />
+            <RiseGlint value={character.xp} tone="gold" over />
+          </div>
         </div>
 
-        {/* Inventory in one sunken strip: gold, Golden Tickets (when there are any), Normal Tickets. Counts only; each
-            part's tooltip spells it out. */}
-        <div className="px-slot flex h-10 w-fit max-w-full items-stretch divide-x-2 divide-ink/15">
-          <InventoryItem label={`${t('character.gold')}: ${formatGold(character.gold)}`}>
+        {/* Inventory slots: gold, Golden Tickets (when there are any), Normal Tickets, Streak Freezes and Streak Shields
+            (when there are any). Counts only; each slot's tooltip spells it out. They wrap on a narrow card. */}
+        <div className="flex flex-wrap gap-x-2.5 gap-y-3">
+          <InventoryItem label={`${t('character.gold')}: ${formatGold(character.gold)}`} amount={character.gold}>
             <GoldCounter amount={character.gold} spin />
           </InventoryItem>
           {character.goldenTickets > 0 && (
-            <InventoryItem label={goldenLabel}>
-              <span className="inline-flex items-center gap-1.5 text-ember-700">
+            <InventoryItem label={goldenLabel} amount={character.goldenTickets}>
+              <span className="inline-flex items-center gap-1.5 gold-ink">
                 <Icon as={Ticket} size={24} />
                 <span className="font-arcade text-[10px]">{character.goldenTickets}</span>
               </span>
             </InventoryItem>
           )}
-          <InventoryItem label={ticketLabel}>
+          <InventoryItem label={ticketLabel} amount={character.tickets} tone="arcane">
             <span className="inline-flex items-center gap-1.5 text-plum-600">
               <Icon as={Ticket} size={24} />
               <span className="font-arcade text-[10px]">{character.tickets}</span>
             </span>
           </InventoryItem>
           {/* Streak Freezes left this chronicle. */}
-          <InventoryItem label={freezeLabel}>
-            <span className="inline-flex items-center gap-1.5 text-wood-700">
+          <InventoryItem label={freezeLabel} amount={freezes} tone="azure">
+            <span className="ice-ink inline-flex items-center gap-1.5">
               <Icon as={Snowflake} size={24} />
               <span className="font-arcade text-[10px]">{freezes}</span>
             </span>
           </InventoryItem>
+          {/* Streak Shields won on boss reward cards, kept until used (v1.11). */}
+          {shields > 0 && (
+            <InventoryItem label={shieldLabel} amount={shields} tone="azure">
+              <span className="inline-flex items-center gap-1.5 shield-ink">
+                <Icon as={Shield} size={24} />
+                <span className="font-arcade text-[10px]">{shields}</span>
+              </span>
+            </InventoryItem>
+          )}
         </div>
 
         {/* Skills as a plain line ("Master Chef 1 · Fast Learner 1"); tap a name for its description. */}
@@ -222,7 +247,7 @@ export function CharacterCard({ character, active }: { character: Character; act
             </p>
           )}
           {/* On the partner's card (the one that isn't the active player's): a heart to send them. */}
-          {id !== activeCharacter && <HeartButton to={id} />}
+          {id !== activeCharacter && <HeartButton to={id} onFlying={setHeartFlying} />}
         </div>
       </div>
       {renaming && <RenameCharacterModal characterId={id} open onClose={() => setRenaming(false)} />}

@@ -12,6 +12,15 @@ const LOADERS: Record<Exclude<ThemeId, 'hearth'>, () => Promise<ThemeModule>> = 
   christmas: () => import('./christmas'),
 };
 
+/** The phone's status bar in each theme: the colour of the top bar right under it (its `.px-panel-wood`). */
+export const STATUS_BAR: Record<ThemeId, string> = {
+  hearth: '#5a3621',
+  mushroom: '#883000',
+  cottage: '#544633',
+  forest: '#1f3d2e',
+  christmas: '#1e4a35',
+};
+
 const cache = new Map<ThemeId, ThemeModule>([['hearth', hearth]]);
 const pending = new Map<ThemeId, Promise<ThemeModule>>();
 

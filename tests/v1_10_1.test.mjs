@@ -39,7 +39,7 @@ const interestOn = (state, id, date) => state.events.find((event) => event.type 
 // --- Level up, upgrade Gold Interest, next day ----------------------------------------
 check('a quest that levels up, then an upgraded Gold Interest: the next day pays at the new rate and cap', () => {
   let s = household({
-    xp: xpForLevel(10) - 5, gold: 1300, ticketLevel: 9, interestOn: D1,
+    xp: xpForLevel(10) - 5, gold: 1600, ticketLevel: 9, interestOn: D1,
     skills: [{ skillId: 'gold-interest', level: 3 }, { skillId: 'zen-housekeeper', level: 2 }, { skillId: 'gold-doubler', level: 3 }, { skillId: 'quick-hands', level: 1 }],
   });
   s = roundTrip(m.applyOp(s, questOp(D1, 'husband', 10, 20), D1).state);
@@ -49,8 +49,8 @@ check('a quest that levels up, then an upgraded Gold Interest: the next day pays
   assert.equal(s.characters.husband.interestOn, D1, 'an upgrade keeps the marker');
   const before = s.characters.husband.gold;
   s = roundTrip(m.applyOp(s, SETTLE, D2).state);
-  assert.equal(interestOn(s, 'husband', D2)?.gold, 36, "4% of 1,370 is 55: level 4's cap of 36, not level 3's 28");
-  assert.equal(s.characters.husband.gold, before + 36);
+  assert.equal(interestOn(s, 'husband', D2)?.gold, 32, "2% of about 1,670 is 33: level 4's cap of 32, not level 3's 24");
+  assert.equal(s.characters.husband.gold, before + 32);
 });
 
 check('no on-time quest the day before, no interest (the rule, upgrade or not)', () => {
@@ -70,7 +70,7 @@ check('Gold Interest learned late at night starts the next day, even if its save
   s = roundTrip(m.applyOp(s, learn, D1).state);
   assert.equal(s.characters.husband.interestOn, D1);
   s = roundTrip(m.applyOp(s, SETTLE, D2).state);
-  assert.equal(interestOn(s, 'husband', D2)?.gold, 6, "1% of the day's 610 gold");
+  assert.equal(interestOn(s, 'husband', D2)?.gold, 3, "0.5% (level 1, v1.11) of the day's 610 gold");
 });
 
 check('learning and upgrading refuse what the rules refuse', () => {
@@ -123,18 +123,13 @@ check('the Gold Interest description says only on-time quests count, in both lan
 });
 
 // --- Release ------------------------------------------------------------------------------
-check("version and What's New are 1.10.1", () => {
-  assert.equal(m.APP_VERSION, '1.10.1');
-  assert.equal(JSON.parse(source('package.json')).version, '1.10.1');
-  const lock = JSON.parse(source('package-lock.json'));
-  assert.equal(lock.version, '1.10.1');
-  assert.equal(lock.packages[''].version, '1.10.1');
-  const release = m.PATCH_NOTES[0];
-  assert.equal(release.version, '1.10.1');
-  assert.match(release.date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(release.date > '2026-12-09', 'a patch ships at least a day after 1.10.0');
+check("What's New and the changelog have 1.10.1", () => {
+  // The app's version itself is checked by the newest version's suite (since v1.11.0).
+  const release = m.PATCH_NOTES.find((entry) => entry.version === '1.10.1');
+  assert.ok(release);
+  assert.equal(release.date, '2026-12-12', 'merged into main on 2026-12-12');
   for (const section of Object.values(release.notes)) assert.equal(section.en.length, section.vi.length);
-  assert.match(source('CHANGELOG.md'), /## \[1\.10\.1\] - \d{4}-\d{2}-\d{2}\r?\n\r?\nSpec: \[UPDATE_v1\.10\.1\.md\]/);
+  assert.match(source('CHANGELOG.md'), /## \[1\.10\.1\] - 2026-12-12\r?\n\r?\nSpec: \[UPDATE_v1\.10\.1\.md\]/);
   assert.ok(existsSync(new URL('../docs/updates/UPDATE_v1.10.1.md', import.meta.url)));
 });
 

@@ -9,6 +9,7 @@ import type { LevelUpReward } from '../../types';
 import { CharacterName } from '../ui/CharacterName';
 import { Button } from '../ui/Button';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
+import { Glint } from '../ui/Glint';
 import { GoldCounter } from '../ui/GoldCounter';
 import { Icon } from '../ui/Icon';
 import { LevelBadge } from '../ui/LevelBadge';
@@ -59,20 +60,22 @@ export function LevelUpModal({
         aria-label={`${t('tasks.levelUp')} ${name(levelUp.characterId)}`}
         tabIndex={-1}
         {...celebrationMotion}
-        className="px-panel px-panel-ember w-full max-w-sm p-6 text-center outline-none"
+        className="px-panel px-panel-ember isolate w-full max-w-sm p-6 text-center outline-none"
         onClick={(event) => event.stopPropagation()}
       >
+        <Glint tone="gold" />
         <div className="flex items-center justify-center gap-2 text-brick-700">
           <Icon as={Star} size={24} className="px-blink" />
-          <h2 className="px-title text-4xl uppercase text-flame-300" style={{ textShadow: '3px 3px 0 #b04a34, 5px 5px 0 #2b1a12' }}>
+          <h2 className="px-title px-title-win text-4xl uppercase">
             {t('tasks.levelUp')}
           </h2>
           <Icon as={Star} size={24} className="px-blink" />
         </div>
         <div
-          className="mx-auto my-3 flex h-24 w-24 items-end justify-center"
+          className="relative mx-auto my-3 flex h-24 w-24 items-end justify-center"
           style={{ backgroundImage: 'radial-gradient(circle, rgba(255,224,138,0.85) 0%, rgba(255,224,138,0) 70%)' }}
         >
+          <span aria-hidden className="fx-burst" />
           <span className="bob">
             <CharacterAvatar id={levelUp.characterId} scale={4} framed={false} />
           </span>
@@ -98,17 +101,12 @@ export function LevelUpModal({
         </div>
 
         <ul className="mb-5 space-y-2">
-          <RewardRow icon={<Icon as={Star} size={24} className="text-ember-600" />} label={t('levelUp.gold')} delay={0.6}>
+          <RewardRow icon={<Icon as={Star} size={24} className="gold-ink" />} label={t('levelUp.gold')} delay={0.6}>
             <GoldCounter amount={levelUp.bonusGold} spin />
           </RewardRow>
           {levelUp.goldenTickets > 0 && (
-            <RewardRow icon={<Icon as={Ticket} size={24} className="text-ember-600" />} label={t('levelUp.goldenTickets')} delay={0.75}>
+            <RewardRow icon={<Icon as={Ticket} size={24} className="gold-ink" />} label={t('levelUp.goldenTickets')} delay={0.75}>
               <span className="font-arcade text-[10px]">+{levelUp.goldenTickets}</span>
-            </RewardRow>
-          )}
-          {levelUp.tickets > 0 && (
-            <RewardRow icon={<Icon as={Ticket} size={24} className="text-plum-600" />} label={t('levelUp.tickets')} delay={0.8}>
-              <span className="font-arcade text-[10px]">+{levelUp.tickets}</span>
             </RewardRow>
           )}
           {levelUp.skillPoints > 0 && (

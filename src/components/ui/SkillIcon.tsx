@@ -1,5 +1,7 @@
 import {
   Cake,
+  CalendarRange,
+  CalendarWeeks,
   Clock,
   Coins,
   Heart,
@@ -34,6 +36,9 @@ const icons = {
   link: Link,
   trophy: Trophy,
   seesaw: SortVertical,
+  // Weekday Warrior (Monday to Friday) and Weekend Hero (Saturday and Sunday), v1.11.
+  weekday: CalendarWeeks,
+  weekend: CalendarRange,
 };
 
 export function SkillIcon({ icon, size = 24 }: { icon: SkillDefinition['icon']; size?: 12 | 24 | 36 }) {

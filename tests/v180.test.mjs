@@ -94,18 +94,20 @@ check('older saves are refunded when the days are settled; new games never are',
 });
 
 // --- Tag Team -------------------------------------------------------------------
-check('Tag Team: done alone on the spouse\'s 3+ day streak quest, +% gold plus that streak\'s bonus, no XP bonus', () => {
+check('Tag Team: done alone on the spouse\'s 3+ day streak quest, +% XP and gold plus that streak\'s bonus gold', () => {
   const s = withChar(m.createInitialState(today), 'husband', { skills: [{ skillId: 'synergistic-streak', level: 4 }] });
   const base = { xp: 40, gold: 50, category: 'cleaning', group: 'heavy' };
   const tag = 1 + skill('synergistic-streak').effect.gold[3];
+  const tagXp = 1 + skill('synergistic-streak').effect.xp[3]; // v1.11: XP too
   const solo = m.computeRewardBreakdown(base, 'husband', s.characters, m.SKILL_POOL, { husband: 1 }, { husband: 6 }).husband;
-  close(solo.xp, 40);
+  close(solo.xp, 40 * tagXp);
   assert.equal(solo.coverGold, m.streakBonusGold(6), "the wife's 6-day streak bonus");
   assert.equal(solo.coveredFor, 'wife');
   close(solo.gold, 50 * tag + m.streakBonusGold(6));
   close(solo.baseGold + solo.skillGold + solo.streakGold, solo.gold);
   const together = m.computeRewardBreakdown(base, 'both', s.characters, m.SKILL_POOL, {}, { husband: 6 }).husband;
   close(together.gold, 25 * tag);
+  close(together.xp, 20 * tagXp);
   assert.equal(together.coveredFor, undefined, 'together, the spouse keeps their own streak');
   const late = m.lateRewardBreakdown({ husband: solo, wife: null }).husband;
   assert.equal(late.gold, Math.floor((50 * tag) / 2), 'late: no streak gold');
@@ -169,20 +171,22 @@ check('freezes: anything done that day counts (together too), late quests don\'t
   assert.deepEqual(onlyLate.freezes, [], 'its only streak was kept by the late entry');
 });
 
-check('3 freezes per chronicle, none carried over; no marker means counting starts now', () => {
+check('freezes per chronicle (2 since v1.11, 3 before), none carried over; no marker means counting starts now', () => {
   const streak = [log(day(-12), 'wife'), log(day(-11), 'wife'), log(day(-10), 'wife')];
   const next = m.advanceDays(running(streak, day(-10)), today);
-  assert.deepEqual(next.freezes.map((freeze) => freeze.date), [day(-9), day(-8), day(-7)]);
-  assert.equal(m.currentStreak(m.buildStreakIndex(next.logs, undefined, next.freezes), 'trash', 'wife', today).days, 0, 'broke on day 4');
+  const dates = [day(-9), day(-8), day(-7)].slice(0, m.STREAK_FREEZES_PER_CHRONICLE);
+  assert.deepEqual(next.freezes.map((freeze) => freeze.date), dates);
+  assert.equal(m.currentStreak(m.buildStreakIndex(next.logs, undefined, next.freezes), 'trash', 'wife', today).days, 0, 'broke once they ran out');
   const unmarked = running(streak, undefined);
   delete unmarked.freezesSettledOn;
   const started = m.advanceDays(unmarked, today);
   assert.deepEqual(started.freezes, []);
   assert.equal(started.freezesSettledOn, day(-1));
-  // A new chronicle brings 3 new ones.
+  // A new chronicle brings new ones: only freezes from its own days count.
   const ended = { ...next, chronicle: { id: 1, startDate: day(-20), endDate: day(-8), endsAtMs: 0 } };
-  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: day(-7), endDate: day(20) } }, 'wife'), 1);
-  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: day(-6), endDate: day(20) } }, 'wife'), 0);
+  const lastFreeze = dates.at(-1);
+  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: lastFreeze, endDate: day(20) } }, 'wife'), 1);
+  assert.equal(m.freezesUsed({ freezes: next.freezes, chronicle: { startDate: m.addDays(lastFreeze, 1), endDate: day(20) } }, 'wife'), 0);
   assert.ok(ended);
 });
 
@@ -299,10 +303,10 @@ check('server and hosting: hourly reminder jobs, authenticated endpoints, API ke
 // --- UI ---------------------------------------------------------------------------------
 check('tier pips explain every level; hearts sit on the partner\'s card', () => {
   const view = source('src/components/skills/SkillsView.tsx');
-  assert.match(view, /<TierPips level=\{level\} skill=\{skill\} \/>/);
-  assert.match(source('src/components/skills/SkillPickerModal.tsx'), /<TierPips level=\{owned\?\.level \?\? 0\} skill=\{skill\} \/>/);
+  assert.match(view, /<TierPips level=\{level\} skill=\{skill\} fresh=\{fresh\} onPreview=\{next\.setPips\} \/>/);
+  assert.match(source('src/components/skills/SkillPickerModal.tsx'), /<TierPips level=\{level\} skill=\{skill\} onPreview=\{next\.setPips\} \/>/);
   assert.match(source('src/components/skills/SkillDescription.tsx'), /export function skillLevelTable/);
-  assert.match(source('src/components/dashboard/CharacterCard.tsx'), /<HeartButton to=\{id\} \/>/);
+  assert.match(source('src/components/dashboard/CharacterCard.tsx'), /<HeartButton to=\{id\} onFlying=\{setHeartFlying\} \/>/);
   const i18n = source('src/utils/i18n.ts');
   assert.match(i18n, /'skill\.shopSavvy\.name': 'Errand Runner'/);
   assert.match(i18n, /'skill\.shopSavvy\.name': 'Việc vặt'/);
@@ -318,7 +322,8 @@ check('every skill description names exactly what the skill boosts, in both lang
       const text = m.translations[language][descriptionKey];
       const where = `${id} (${language})`;
       assert.equal(text.includes('{{xp}}'), !!effect.xp, `${where}: XP`);
-      if (effect.xp && effect.gold && same(effect.xp, effect.gold)) {
+      // Seesaw pays one or the other (gold while behind, XP while leading), so it names both even when they're equal.
+      if (effect.xp && effect.gold && same(effect.xp, effect.gold) && effect.kind !== 'gold_position') {
         // Equal XP and gold bonuses are written once: "Gain 8% more XP and gold…".
         assert.ok(!text.includes('{{gold}}'), `${where}: one value for both`);
         assert.match(text, language === 'en' ? /\{\{xp\}\} more XP and gold/ : /\{\{xp\}\} kinh nghiệm và vàng/, where);

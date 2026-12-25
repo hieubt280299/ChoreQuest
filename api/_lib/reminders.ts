@@ -16,8 +16,12 @@ export interface HouseholdData {
     characters: Record<CharacterId, { customName?: string }>;
     logs?: { date: string; completedBy: CharacterId | 'both' }[];
     hearts?: { id: string; from: CharacterId; to: CharacterId; date: string; timestamp: number }[];
+    /** Boss weeks (v1.11), newest first. */
+    raids?: { week: string; boss?: BossId; result?: { outcome: string; at?: number } }[];
   };
 }
+
+export type BossId = 'golem' | 'dragon' | 'twins' | 'ogre' | 'goblin';
 
 /** One subscribed device, as saved by the app under `users/{uid}.push.devices.{deviceId}` (src/utils/push.ts). */
 export interface PushDevice {
@@ -71,6 +75,11 @@ export const MORNING_HOUR = 8;
 export const EVENING_HOUR = 21;
 /** A heart is only announced while it's fresh (the app asks right after sending it). */
 export const HEART_FRESH_MS = 10 * 60 * 1000;
+/**
+ * A boss win is announced only this long after the winning quest: a phone that records it later (a quest a v1.10 phone
+ * saved) still tells the partner the same day.
+ */
+export const BOSS_FRESH_MS = 24 * 60 * 60 * 1000;
 
 const FALLBACK_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
@@ -181,6 +190,16 @@ export function freshHeart(household: HouseholdData, from: CharacterId, now: num
 }
 
 /**
+ * The household's newest boss, if it was beaten recently enough to announce. The win carries the phone's own time: a clock
+ * that runs fast (a win "in the future") still counts, as each boss week is announced only once anyway.
+ */
+export function freshBossWin(household: HouseholdData, now: number) {
+  const latest = (household.game.raids ?? []).find((raid) => !!raid.boss);
+  const at = latest?.result?.outcome === 'won' ? latest.result.at : undefined;
+  return latest?.boss && typeof at === 'number' && now - at <= BOSS_FRESH_MS ? { week: latest.week, boss: latest.boss } : null;
+}
+
+/**
  * Notification text: short, warm and written like a friend would say it, so a glance at the lock screen makes the
  * player want to jump in. No rules or numbers here (tickets, gold amounts): the app shows those.
  */
@@ -194,6 +213,9 @@ const TEXT = {
     eveningBody: 'Still time to earn gold and keep your streaks alive!',
     newChronicleTitle: 'A new Chronicle begins! 🏆',
     newChronicleBody: 'Fresh start for you both. Who’ll win this time?',
+    bossTitle: '{boss} is down! ⚔️',
+    bossBody: 'Flip your reward cards.',
+    bosses: { golem: 'Snow Golem', dragon: 'Dust Dragon', twins: 'Mold Slime Twins', ogre: 'Hungry Ogre', goblin: 'Clutter Goblin' },
   },
   vi: {
     husband: 'Chồng',
@@ -201,9 +223,12 @@ const TEXT = {
     heartTitle: '{name} vừa gửi tim cho bạn 💖',
     heartBody: 'Gửi lại một tim cho người ấy vui nhé!',
     eveningTitle: 'Nhiệm vụ đang chờ bạn ⚔️',
-    eveningBody: 'Vẫn còn kịp kiếm vàng và giữ chuỗi đó!',
+    eveningBody: 'Bạn vẫn còn kịp kiếm vàng và giữ chuỗi đó!',
     newChronicleTitle: 'Mùa mới bắt đầu rồi! 🏆',
-    newChronicleBody: 'Cả hai lại về vạch xuất phát. Mùa này ai thắng đây?',
+    newChronicleBody: 'Hai bạn lại cùng về vạch xuất phát. Mùa này ai thắng đây?',
+    bossTitle: '{boss} đã gục! ⚔️',
+    bossBody: 'Bạn vào lật thẻ thưởng nhé.',
+    bosses: { golem: 'Người tuyết', dragon: 'Rồng bụi', twins: 'Song sinh nấm mốc', ogre: 'Yêu tinh đói bụng', goblin: 'Yêu tinh bừa bộn' },
   },
 } as const;
 
@@ -221,6 +246,12 @@ export function heartMessage(language: string, household: HouseholdData, from: C
   const text = TEXT[lang(language)];
   const name = household.game.characters[from]?.customName || text[from];
   return { title: text.heartTitle.replace('{name}', name), body: text.heartBody, tag: 'heart', url: '/' };
+}
+
+/** "{boss} is down! Flip your reward cards." (v1.11). */
+export function bossMessage(language: string, boss: BossId): PushMessage {
+  const text = TEXT[lang(language)];
+  return { title: text.bossTitle.replace('{boss}', text.bosses[boss] ?? boss), body: text.bossBody, tag: 'boss', url: '/' };
 }
 
 export function reminderMessage(language: string, kind: ReminderKind): PushMessage {

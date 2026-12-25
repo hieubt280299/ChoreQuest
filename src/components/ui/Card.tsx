@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode, Ref } from 'react';
 
 const tones = {
   parchment: 'px-panel',
@@ -15,10 +15,13 @@ export function Card({
   children,
   className = '',
   tone = 'parchment',
-}: {
+  panelRef,
+  ...rest
+}: HTMLAttributes<HTMLDivElement> & {
   children: ReactNode;
   className?: string;
   tone?: keyof typeof tones;
+  panelRef?: Ref<HTMLDivElement>;
 }) {
-  return <div className={`${tones[tone]} p-5 ${className}`}>{children}</div>;
+  return <div ref={panelRef} className={`${tones[tone]} p-5 ${className}`} {...rest}>{children}</div>;
 }

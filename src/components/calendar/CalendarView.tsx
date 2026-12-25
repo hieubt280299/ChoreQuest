@@ -1,8 +1,11 @@
 import { Crown, Flag, Gift, Trophy } from 'pixelarticons/react';
 import { useMemo, useState } from 'react';
-import { useGame } from '../../context/GameContext';
+import { useActiveAvatar, useGame } from '../../context/GameContext';
+import { cardEvents } from '../../utils/bossCards';
 import { useLanguage } from '../../context/LanguageContext';
-import type { GameEvent, TaskLog } from '../../types';
+import { useCharacterName } from '../../hooks/useCharacterName';
+import type { CharacterId, GameEvent, TaskLog } from '../../types';
+import { dayMvp } from '../../utils/mvp';
 import {
   addDays,
   calculatePayout,
@@ -15,18 +18,39 @@ import {
 } from '../../utils/calculations';
 import { CharacterName } from '../ui/CharacterName';
 import { Card } from '../ui/Card';
-import { CharacterAvatar } from '../ui/CharacterAvatar';
+import { avatarFrames, CharacterAvatar } from '../ui/CharacterAvatar';
 import { GoldCounter } from '../ui/GoldCounter';
 import { Icon } from '../ui/Icon';
 import { LevelRing } from '../ui/LevelRing';
 import { PageHeader } from '../ui/PageHeader';
+import { PixelSprite } from '../ui/pixel/PixelSprite';
 import { Vnd } from '../ui/Vnd';
 import { DayLog } from './DayLog';
 import { CHARACTER_IDS } from '../../constants/characters';
 
+/**
+ * A day's MVP: their portrait on a plate edged in their colour, bigger on wide screens (`small`: always the phone size, for
+ * the legend). One still frame, so a month of them costs nothing.
+ */
+function MvpPortrait({ id, small = false }: { id: CharacterId; small?: boolean }) {
+  const frame = avatarFrames(id, useActiveAvatar(id)).slice(0, 1);
+  return (
+    <span
+      aria-hidden
+      className={`inline-grid shrink-0 place-items-center self-center p-px ${
+        id === 'husband' ? 'bg-brick-500/30 shadow-[0_0_0_2px_rgb(var(--c-brick-500)),0_0_0_3px_#2b1a12]' : 'bg-plum-500/40 shadow-[0_0_0_2px_rgb(var(--c-plum-500)),0_0_0_3px_#2b1a12]'
+      }`}
+    >
+      <PixelSprite frames={frame} scale={1} className={small ? '' : 'sm:hidden'} />
+      {!small && <PixelSprite frames={frame} scale={2} className="hidden sm:block" />}
+    </span>
+  );
+}
+
 export function CalendarView() {
   const { t, locale, language } = useLanguage();
   const { state } = useGame();
+  const { name } = useCharacterName();
   const { chronicle } = state;
   const today = localDateKey();
   const payout = calculatePayout(state.prizePool, state.characters.husband.gold, state.characters.wife.gold);
@@ -51,9 +75,10 @@ export function CalendarView() {
   }, [state.logs]);
   const eventsByDay = useMemo(() => {
     const map = new Map<string, GameEvent[]>();
-    for (const event of state.events) map.set(event.date, [...(map.get(event.date) ?? []), event]);
+    // Reward card gold (v1.11) is rebuilt from the boss weeks: it's never stored as an event.
+    for (const event of [...state.events, ...cardEvents(state.raids)]) map.set(event.date, [...(map.get(event.date) ?? []), event]);
     return map;
-  }, [state.events]);
+  }, [state.events, state.raids]);
   // Best day: the most quest gold earned in one day (like the day's MVP, wheel and interest gold don't
   // count), once there are at least two active days to compare.
   const bestDay = useMemo(() => {
@@ -96,6 +121,7 @@ export function CalendarView() {
             const pips = CHARACTER_IDS.filter((id) =>
               dayLogs.some((log) => log.completedBy === id || log.completedBy === 'both'),
             );
+            const mvp = dayMvp(dayLogs, date);
             // Label the month on the first cell and wherever a new month starts.
             const showMonth = index === 0 || day === 1;
             return (
@@ -103,14 +129,14 @@ export function CalendarView() {
                 type="button"
                 key={date}
                 onClick={() => setSelected(date)}
-                className={`px-focus relative flex min-h-14 flex-col justify-between p-1 text-left sm:min-h-16 sm:p-1.5 ${
-                  isToday ? 'bg-ember-400 shadow-[inset_-3px_-3px_0_0_#c85f1f,inset_3px_3px_0_0_#f7b76a,0_0_0_3px_#2b1a12]' : 'px-slot'
+                className={`px-focus relative flex min-h-16 flex-col justify-between gap-1 p-1 text-left sm:min-h-[5.5rem] sm:p-1.5 ${
+                  isToday ? 'bg-ember-400 shadow-[inset_-3px_-3px_0_0_rgb(var(--c-ember-600)),inset_3px_3px_0_0_rgb(var(--c-ember-300)),0_0_0_3px_#2b1a12]' : 'px-slot'
                 } ${date > today && !isSelected ? 'opacity-70' : ''} ${
                   isSelected ? 'z-10 outline outline-[3px] outline-offset-2 outline-flame-300' : 'hover:brightness-105'
                 }`}
                 aria-current={isToday ? 'date' : undefined}
                 aria-pressed={isSelected}
-                aria-label={t('calendar.tileLabel', { date: formatDay(date, locale), count })}
+                aria-label={`${t('calendar.tileLabel', { date: formatDay(date, locale), count })}${mvp ? ` · MVP: ${name(mvp)}` : ''}`}
               >
                 {date === bestDay && (
                   <Icon as={Crown} size={12} className="absolute -right-1 -top-1.5 text-flame-300 drop-shadow-[1px_1px_0_#2b1a12]" />
@@ -120,14 +146,16 @@ export function CalendarView() {
                 )}
                 <p className="font-arcade text-[10px] text-ink">{day}</p>
                 {showMonth && <p className={`text-xs font-extrabold leading-none ${isToday ? 'text-ink' : 'text-brick-600'}`}>{monthShort(date)}</p>}
+                {mvp && <MvpPortrait id={mvp} />}
                 {count > 0 && (
                   <span className="flex items-end justify-between gap-0.5">
-                    <span className="flex gap-0.5">
+                    {/* Stacked on phones, so a two-digit count fits beside them. */}
+                    <span className="flex flex-col gap-0.5 sm:flex-row">
                       {pips.map((id) => (
-                        <span key={id} className={`h-2 w-2 ${id === 'husband' ? 'bg-brick-500' : 'bg-plum-500'} shadow-[0_0_0_1px_#2b1a12]`} />
+                        <span key={id} className={`h-1.5 w-1.5 sm:h-2 sm:w-2 ${id === 'husband' ? 'bg-brick-500' : 'bg-plum-500'} shadow-[0_0_0_1px_#2b1a12]`} />
                       ))}
                     </span>
-                    <span className="bg-moss-700 px-1 font-arcade text-[8px] leading-[14px] text-parchment-50 shadow-[0_0_0_2px_#2b1a12]">
+                    <span className="bg-moss-700 px-px font-arcade min-[380px]:px-0.5 sm:px-1 text-[8px] leading-[14px] text-parchment-50 shadow-[0_0_0_2px_#2b1a12]">
                       {count}
                     </span>
                   </span>
@@ -144,12 +172,18 @@ export function CalendarView() {
               <CharacterName id={id} />
             </li>
           ))}
+          <li className="flex items-center gap-2.5">
+            {CHARACTER_IDS.map((id) => (
+              <MvpPortrait key={id} id={id} small />
+            ))}
+            {t('calendar.legendMvp')}
+          </li>
           <li className="flex items-center gap-1.5">
             <span className="bg-moss-700 px-1 font-arcade text-[8px] leading-[14px] text-parchment-50 shadow-[0_0_0_2px_#2b1a12]">3</span>
             {t('calendar.legendQuests')}
           </li>
           <li className="flex items-center gap-1">
-            <Icon as={Crown} size={12} className="text-ember-600" />
+            <Icon as={Crown} size={12} className="gold-ink" />
             {t('calendar.legendBest')}
           </li>
           <li className="flex items-center gap-1">

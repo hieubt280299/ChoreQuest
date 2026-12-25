@@ -27,7 +27,7 @@ check('saved quests on v1.0 values move to the current defaults; edited ones are
   assert.deepEqual(m.rebalanceTask({ id: 'vacuum', xp: 42, gold: 50, group: 'heavy' }), current('vacuum'));
   const edited = { id: 'cooking', xp: 50, gold: 45, group: 'main' };
   assert.equal(m.rebalanceTask(edited), edited);
-  const parsed = m.parseGameState({ ...m.createInitialState(today), tasks: [{ ...m.DEFAULT_TASKS.find((t) => t.id === 'cooking'), gold: 45 }] }, today);
+  const parsed = m.parseGameState({ ...m.createInitialState(today), tasks: [{ ...m.DEFAULT_TASKS.find((t) => t.id === 'cooking'), xp: 40, gold: 45 }] }, today);
   assert.equal(parsed.tasks[0].gold, current('cooking').gold, 'migrated on load');
 });
 

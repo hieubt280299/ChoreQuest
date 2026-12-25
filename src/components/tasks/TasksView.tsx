@@ -1,15 +1,20 @@
 import { Check, ChevronDown, Filter, Pencil, Plus, Search, Undo } from 'pixelarticons/react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { intensityApplies, TASK_GROUPS } from '../../constants/gameRules';
 import { TASK_CATEGORIES, useGame, type ActionResult } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
-import type { Completer, Task, TaskIntensity, TaskLog } from '../../types';
+import { getQuality, prefersReducedMotion } from '../../hooks/useQuality';
+import type { CharacterId, Completer, Streak, Task, TaskIntensity, TaskLog } from '../../types';
+import { CHARACTER_IDS } from '../../constants/characters';
 import type { TranslationKey } from '../../utils/i18n';
 import { fuzzyScoreAny } from '../../utils/fuzzy';
 import { addDays, localDateKey } from '../../utils/calculations';
 import { taskName } from '../../utils/taskNames';
+import { isWeakTo } from '../../utils/bossRaid';
+import { STREAK_MIN_DAYS } from '../../utils/streaks';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { FirstGlint, RiseGlint } from '../ui/Glint';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
@@ -17,9 +22,10 @@ import { PageHeader } from '../ui/PageHeader';
 import { TEXT_ACTION } from '../ui/textAction';
 import { DEFAULT_PREFS, QuestViewControls, useQuestViewPrefs, type QuestViewPrefs } from './QuestViewControls';
 import { QuestToast } from './QuestToast';
-import { TaskCard } from './TaskCard';
+import { QUEST_LEAVE_MS, TaskCard } from './TaskCard';
 import { TaskEditorModal } from './TaskEditorModal';
 import { CompleterPicker, WhoDidItModal } from './WhoDidItModal';
+import { StreakShieldAction } from './StreakShieldAction';
 import { useMinuteNow, YesterdaysQuestsBanner } from './YesterdaysQuestsBanner';
 
 function sortTasks(
@@ -55,6 +61,7 @@ export function TasksView() {
   const [query, setQuery] = useState('');
   const {
     state,
+    today,
     activeCharacter,
     canPlay,
     canEditSettings,
@@ -71,7 +78,10 @@ export function TasksView() {
     upsertTask,
     removeTask,
     clearReward,
+    bossNow,
   } = useGame();
+  // This week's boss, while it can still be hit: quests it's weak to get a sword "x2" chip.
+  const weakBoss = bossNow && !bossNow.fight.over ? (bossNow.raid.boss ?? null) : null;
   const [pending, setPending] = useState<Task | null>(null);
   // "Yesterday's quests" view: every quest with yesterday's state; unfinished ones can be completed late (no XP,
   // half gold), late ones can be fixed, and ones finished on time yesterday are locked.
@@ -94,6 +104,26 @@ export function TasksView() {
   // Edit mode swaps each row's action for its editor and brings out "New quest".
   const [editMode, setEditMode] = useState(false);
 
+  // Quests this player just finished: each stays in place for a moment, stamped, before it leaves the list. Skipped with
+  // reduced motion or low graphics (the row leaves at once).
+  const [stamped, setStamped] = useState<ReadonlySet<string>>(() => new Set());
+  const stampTimers = useRef(new Map<string, number>());
+  useEffect(() => {
+    const timers = stampTimers.current;
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, []);
+  const stamp = useCallback((taskId: string) => {
+    if (prefersReducedMotion() || getQuality() === 'low') return;
+    setStamped((current) => new Set(current).add(taskId));
+    // Undone and finished again while its row was still there: it starts over.
+    window.clearTimeout(stampTimers.current.get(taskId));
+    const id = window.setTimeout(() => {
+      stampTimers.current.delete(taskId);
+      setStamped((current) => new Set([...current].filter((item) => item !== taskId)));
+    }, QUEST_LEAVE_MS);
+    stampTimers.current.set(taskId, id);
+  }, []);
+
   // The quest toast belongs to this page: leaving it ends the notice (level-up cards don't depend on it).
   useEffect(() => clearReward, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -110,6 +140,7 @@ export function TasksView() {
     [showingYesterday, yesterdayLogs, getTodayLog],
   );
   const searching = query.trim().length > 0;
+  const allDone = !searching && !showingYesterday && prefs.show !== 'completed' && enabled.length > 0 && doneToday.length === enabled.length;
   // By default finished quests leave the list for the collapsed "Done today" section. Searching, filtering by
   // "Show", editing and yesterday's view all keep them in place.
   const splitDone = prefs.show === 'all' && !searching && !editMode && !showingYesterday;
@@ -121,7 +152,7 @@ export function TasksView() {
     const shown = enabled.filter((task) => {
       if (searching && score(task) <= 0) return false;
       const done = !!logFor(task.id);
-      if (splitDone) return !done;
+      if (splitDone) return !done || stamped.has(task.id);
       if (prefs.show === 'all') return true;
       return prefs.show === 'completed' ? done : !done;
     });
@@ -129,7 +160,11 @@ export function TasksView() {
       shown,
       prefs,
       (task) => taskName(task, language),
-      (task) => getStreak(task.id, activeCharacter).days,
+      (task) => {
+        // A row on its way out keeps its place, though finishing it just made its streak a day longer.
+        const streak = getStreak(task.id, activeCharacter);
+        return streak.days - (stamped.has(task.id) && streak.doneToday ? 1 : 0);
+      },
       locale,
     );
     const sorted = searching ? [...sortedByPrefs].sort((a, b) => score(b) - score(a)) : sortedByPrefs;
@@ -142,7 +177,7 @@ export function TasksView() {
         tasks: sorted.filter((task) => (prefs.groupBy === 'group' ? task.group : task.category) === key),
       }))
       .filter((section) => section.tasks.length > 0);
-  }, [enabled, prefs, query, searching, splitDone, language, locale, getStreak, logFor, activeCharacter, t]);
+  }, [enabled, prefs, query, searching, splitDone, stamped, language, locale, getStreak, logFor, activeCharacter, t]);
 
   // A failed one-tap completion has no dialog to show its error in, so it shows like a toast and clears itself.
   useEffect(() => {
@@ -167,13 +202,13 @@ export function TasksView() {
       const who = completerOptions.includes(activeCharacter) ? activeCharacter : completerOptions[0];
       // One tap credits this player; the toast offers Undo and Change. Only effort and late quests need a dialog.
       if (!showingYesterday && !intensityApplies(task)) {
-        handle(completeTask(task.id, who), () => undefined);
+        handle(completeTask(task.id, who), () => stamp(task.id));
         return;
       }
       setCompleter(who);
       setPending(task);
     },
-    [completerOptions, activeCharacter, showingYesterday, completeTask, handle],
+    [completerOptions, activeCharacter, showingYesterday, completeTask, handle, stamp],
   );
   const startFixing = useCallback((log: TaskLog) => {
     setError(null);
@@ -182,16 +217,33 @@ export function TasksView() {
   }, []);
 
   const filtered = prefs.sort !== DEFAULT_PREFS.sort || prefs.groupBy !== DEFAULT_PREFS.groupBy || prefs.show !== DEFAULT_PREFS.show;
+  // Quests each player's Streak Shield keeps today (today's view only).
+  const shieldedToday = useMemo(() => {
+    const kept = new Map<CharacterId, Set<string>>();
+    for (const use of state.shieldsUsed) if (use.date === today) kept.set(use.characterId, new Set(use.taskIds));
+    return kept;
+  }, [state.shieldsUsed, today]);
   const questRow = (task: Task) => {
     const log = logFor(task.id);
+    // Undone from the toast while its row was leaving: it stays, at once.
+    const justDone = !!log && stamped.has(task.id);
+    const streaks: [Streak, Streak] = [getStreak(task.id, 'husband'), getStreak(task.id, 'wife')];
+    // A shielded streak shows as safe until its player does the quest today (then it simply grows).
+    const shieldedBy = showingYesterday
+      ? []
+      : CHARACTER_IDS.filter((id, index) => shieldedToday.get(id)?.has(task.id) && streaks[index].days >= STREAK_MIN_DAYS && !streaks[index].doneToday);
     return (
       <TaskCard
         key={task.id}
         task={task}
         log={log}
         yesterday={showingYesterday}
-        streaks={[getStreak(task.id, 'husband'), getStreak(task.id, 'wife')]}
+        streaks={streaks}
+        shieldedBy={shieldedBy}
         lucky={!showingYesterday && task.id === luckyTaskId}
+        weakBoss={!showingYesterday && weakBoss && isWeakTo(weakBoss, task) ? weakBoss : null}
+        stamped={justDone}
+        leaving={splitDone && justDone}
         editing={editMode && canEditSettings && !showingYesterday}
         canPlay={canPlay}
         canFix={!!log && canManageLog(log)}
@@ -239,6 +291,8 @@ export function TasksView() {
           {t('tasks.create')}
         </Button>
       )}
+      {/* The Streak Shield: today only, so not in yesterday's view. */}
+      {!showingYesterday && <StreakShieldAction />}
       <div className="flex items-center gap-3">
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">{t('tasks.search')}</span>
@@ -260,7 +314,9 @@ export function TasksView() {
       </div>
       {enabled.length === 0 && <Card>{t('tasks.empty')}</Card>}
       {enabled.length > 0 && sections.length === 0 && (
-        <Card>
+        // Every quest done today: a green card with its own glint.
+        <Card tone={allDone ? 'moss' : 'parchment'} className={allDone ? 'isolate' : ''}>
+          {allDone && <FirstGlint id={`all-done:${today}`} tone="moss" />}
           {searching
             ? t('tasks.noMatches', { query: query.trim() })
             : t(prefs.show === 'completed' ? 'tasks.noneCompleted' : 'tasks.allCompleted')}
@@ -279,11 +335,13 @@ export function TasksView() {
       ))}
       {splitDone && doneToday.length > 0 && (
         <>
-          <Button variant="secondary" className="w-full" aria-expanded={showDone} onClick={() => setShowDone((value) => !value)}>
+          <Button variant="secondary" className="relative isolate w-full" aria-expanded={showDone} onClick={() => setShowDone((value) => !value)}>
             <Icon as={ChevronDown} size={24} className={showDone ? 'rotate-180' : ''} />
             {t('tasks.doneSection', { count: doneToday.length })}
+            {/* It glints as the finished row lands here, after that row's own glint. */}
+            <RiseGlint value={doneToday.filter((task) => !stamped.has(task.id)).length} tone="moss" />
           </Button>
-          {showDone && <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{doneToday.map(questRow)}</div>}
+          {showDone && <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{doneToday.filter((task) => !stamped.has(task.id)).map(questRow)}</div>}
         </>
       )}
 
@@ -308,7 +366,10 @@ export function TasksView() {
         onClose={() => setPending(null)}
         onConfirm={(who: Completer, intensity: TaskIntensity) => {
           if (!pending) return;
-          handle(completeTask(pending.id, who, { late: showingYesterday, intensity }), () => setPending(null));
+          handle(completeTask(pending.id, who, { late: showingYesterday, intensity }), () => {
+            setPending(null);
+            stamp(pending.id);
+          });
         }}
       />
 

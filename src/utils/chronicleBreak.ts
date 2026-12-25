@@ -50,7 +50,7 @@ export function breakRanges(state: Pick<GameState, 'chronicle' | 'prizeHistory'>
 
 /**
  * Break days as Streak Freezes for both players, for building streaks only (they bridge every streak without
- * spending any of the 3 per chronicle). Never stored with the real freezes.
+ * spending any of the player's own). Never stored with the real freezes.
  */
 export function breakFreezes(state: Pick<GameState, 'chronicle' | 'prizeHistory'>): StreakFreeze[] {
   const freezes: StreakFreeze[] = [];

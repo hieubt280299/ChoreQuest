@@ -1,5 +1,6 @@
 import type {
   BonusXpEvent,
+  CardEvent,
   Character,
   CharacterId,
   ChronicleAward,
@@ -8,6 +9,7 @@ import type {
   GameEvent,
   Heart,
   StreakFreeze,
+  StreakShieldUse,
   TaskLog,
   XpRescale,
 } from '../types';
@@ -24,7 +26,7 @@ export interface PlayerChronicleStats {
   payout: number;
   avgQuests: number;
   avgGold: number;
-  /** Longest run of consecutive days on one quest (Streak Freezes and Tag Team covers bridge a day). */
+  /** Longest run of consecutive days on one quest (Streak Freezes, Streak Shields and Tag Team covers bridge a day). */
   bestStreak: number;
   mvpDays: number;
   /** Hearts received from the partner. */
@@ -58,8 +60,8 @@ function leader(values: Record<CharacterId, number>): CharacterId | null {
  * gold, and level-up bonus gold, rebuilt from the quest log and events. `xpNow` is each character's XP today (owed XP
  * taken off), so the XP at the chronicle's start is worked back from every log since then. Rounded to whole gold.
  * With the v1.9 XP move (`rescale`) after the chronicle began, levels follow the old curve until then, and the XP it
- * added is neither quest XP nor a level-up. XP for daily actions (`xp` events: daily ticket, heart sent) counts like
- * quest XP.
+ * added is neither quest XP nor a level-up. XP for daily actions (`xp` events: daily ticket, heart sent) and reward cards
+ * (`card` events, rebuilt from the boss weeks by `cardEvents`) counts like quest XP.
  */
 export function goldRace(
   result: Pick<ChronicleResult, 'startDate' | 'endDate'>,
@@ -75,7 +77,7 @@ export function goldRace(
     const gains = [
       ...allLogs.map((log) => ({ date: log.date, timestamp: log.timestamp, xp: log.xpAwarded[id] ?? 0, gold: log.goldAwarded[id] ?? 0 })),
       ...allEvents
-        .filter((event): event is BonusXpEvent => event.type === 'xp' && event.characterId === id)
+        .filter((event): event is BonusXpEvent | CardEvent => (event.type === 'xp' || event.type === 'card') && event.characterId === id)
         .map((event) => ({ date: event.date, timestamp: event.timestamp, xp: event.xp, gold: 0 })),
     ]
       .filter((gain) => gain.date >= result.startDate)
@@ -132,6 +134,7 @@ export function snapshotChronicle(
   allEvents: GameEvent[] = [],
   xpNow?: Record<CharacterId, number>,
   rescale?: XpRescale,
+  allShields: StreakShieldUse[] = [],
 ): ChronicleStatsSnapshot | null {
   const inPeriod = (item: { date: string }) => item.date >= result.startDate && item.date <= result.endDate;
   const logs = allLogs.filter(inPeriod);
@@ -142,7 +145,7 @@ export function snapshotChronicle(
     const winner = dayMvp(logs, day);
     if (winner) mvp[winner] += 1;
   }
-  const index = buildStreakIndex(logs, undefined, allFreezes.filter(inPeriod));
+  const index = buildStreakIndex(logs, undefined, allFreezes.filter(inPeriod), allShields.filter(inPeriod));
   const players = Object.fromEntries(
     CHARACTER_IDS.map((id) => [
       id,

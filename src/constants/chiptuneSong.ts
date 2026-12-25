@@ -24,18 +24,29 @@ export const CHORDS: Record<string, ChordShape> = {
   Em: { bass: ['E2', 'B2'] },
   // V of V (the D7 in "Jingle Bells" in C).
   D: { bass: ['D3', 'A3'] },
+  // The boss theme's dark chords in A minor: the flat second, and the major fifth (its G# pulls back home).
+  Bb: { bass: ['Bb2', 'F3'] },
+  E: { bass: ['E2', 'B2'] },
 };
 
 /** A loop the engine can play (see the format above). */
 export interface SongData {
-  /** Quarter notes per minute (a step is an eighth). */
+  /** Quarter notes per minute. */
   bpm: number;
+  /** Steps in a quarter note: 2 (eighths, the default) or 4 (sixteenths). */
+  stepsPerBeat?: 2 | 4;
   stepsPerBar: number;
   /** Key, as pitch classes, used to build the harmony voice. */
   scale: readonly number[];
   /** Fraction of a single step a lone note sounds for. */
   articulation: number;
-  harmony: 'thirdBelow';
+  /**
+   * The second square voice, under the lead: a diatonic third below it, or (for keys that borrow notes) the nearest note of
+   * the bar's chord at least a minor third below, on notes held for 2 steps or more.
+   */
+  harmony: 'thirdBelow' | 'chordBelow';
+  /** A quiet arpeggio of the bar's chord, one symbol a step: 0 = root, 1 = third, 2 = fifth, 3 = root an octave up, "." = rest. */
+  arpPattern?: string;
   /** Triangle bass per bar: R = root, F = fifth, O = root an octave up, "." = rest. */
   bassPattern: string;
   chords: readonly string[];
@@ -43,7 +54,7 @@ export interface SongData {
   drums: { kick: readonly number[]; snare: readonly number[]; hat: readonly number[]; fillBars: readonly number[]; fill: readonly number[] };
 }
 
-export type SongId = 'brickroad' | 'jingleBells' | 'merryChristmas';
+export type SongId = 'brickroad' | 'jingleBells' | 'merryChristmas' | 'bossFight';
 
 export const SONG: SongData = {
   bpm: 190,
@@ -220,7 +231,86 @@ export const MERRY_CHRISTMAS: SongData = {
   },
 };
 
-export const SONGS: Record<SongId, SongData> = { brickroad: SONG, jingleBells: JINGLE_BELLS, merryChristmas: MERRY_CHRISTMAS };
+/**
+ * "Monday Menace" (v1.11): an original battle theme for the Boss tab while the boss stands. It has what boss fights usually
+ * sound like (fast, minor key, a galloping bass, rolling sixteenths, a dark flat-second chord, a leading note that never
+ * rests), but the melody is our own: no existing game music is reproduced. In A minor, so the victory fanfare
+ * (`playBossVictory`, A minor rising to C major) resolves it when the boss falls.
+ *
+ * 32 bars of sixteenths (about 47 s): a stalking riff, the theme, the theme climbing higher, a soaring middle part, and
+ * the riff again, building back to the start.
+ */
+export const BOSS_FIGHT: SongData = {
+  bpm: 165,
+  stepsPerBeat: 4,
+  stepsPerBar: 16,
+  // A harmonic minor.
+  scale: [9, 11, 0, 2, 4, 5, 8],
+  articulation: 0.8,
+  harmony: 'chordBelow',
+  arpPattern: '0120120120120123',
+  bassPattern: 'R.RRR.RRR.RRF.O.',
+  chords: [
+    'Am', 'Am', 'Bb', 'E',
+    'Am', 'F', 'G', 'Am', 'Dm', 'Am', 'Bb', 'E',
+    'Am', 'F', 'G', 'Em', 'Dm', 'F', 'E', 'E',
+    'F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'E',
+    'Dm', 'Bb', 'E', 'E',
+  ],
+  melody: [
+    // The boss stalks in.
+    'A4 . A4 . A4 C5 - . B4 - . G#4 - . A4 -',
+    'A4 . A4 . A4 E5 - . D5 - . C5 - . B4 -',
+    'Bb4 . Bb4 . Bb4 F5 - . D5 - . Bb4 - . D5 -',
+    'E5 . E5 . E5 G#5 - . E5 - . G#5 - . B5 -',
+    // The theme.
+    'A5 - - - - - E5 - A5 - B5 - C6 - B5 -',
+    'A5 - - - F5 - - - C5 - F5 - A5 - C6 -',
+    'B5 - - - - - G5 - D5 - G5 - B5 - D6 -',
+    'C6 - B5 - A5 - - - - - . . E5 A5 B5 C6',
+    'D6 - - - - - C6 - A5 - - - F5 - A5 -',
+    'C6 - - - - - B5 - A5 - - - E5 - C5 -',
+    'D5 - - - F5 - - - Bb5 - - - D6 - Bb5 -',
+    'B5 - - - G#5 - E5 - B4 C5 D5 E5 F5 G#5 A5 B5',
+    // The theme again, climbing higher.
+    'C6 - - - - - A5 - C6 - D6 - E6 - D6 -',
+    'C6 - - - A5 - - - F5 - A5 - C6 - F6 -',
+    'D6 - - - - - B5 - G5 - B5 - D6 - G6 -',
+    'E6 - - - - - - - . . B5 - G5 - E5 -',
+    'F5 - A5 - D6 - - - C6 - A5 - F5 - D5 -',
+    'C6 - - - A5 - F5 - . . A5 . C6 . A5 .',
+    'B5 - - - - - - - G#5 - - - B5 - - -',
+    'E6 - . E6 . E6 D6 - C6 - B5 - G#5 - B5 -',
+    // The heroes push back.
+    'A5 - - - - - - - - - C6 - A5 - F5 -',
+    'B5 - - - - - - - - - D6 - B5 - G5 -',
+    'G5 - - - - - B5 - - - - - E6 - - -',
+    'C6 - - - - - - - A5 - B5 - C6 - E6 -',
+    'F6 - - - - - E6 - D6 - - - A5 - D6 -',
+    'D6 - - - B5 - - - G5 - - - B5 - D6 -',
+    'E6 - - - - - D6 - C6 - - - G5 - C6 -',
+    'B5 - - - - - - - G#5 - E5 - G#5 - B5 -',
+    // The riff returns and builds back to the start.
+    'D5 . D5 . D5 F5 - . E5 - . C#5 - . D5 -',
+    'Bb4 . Bb4 . Bb4 D5 - . F5 - . Bb5 - . D6 -',
+    'E6 - - - D6 - - - B5 - - - G#5 - - -',
+    'E5 . G#5 . B5 . G#5 . B5 . D6 . E6 - - -',
+  ],
+  drums: {
+    kick: [0, 6, 8, 11],
+    snare: [4, 12],
+    hat: [0, 2, 4, 6, 8, 10, 12, 14],
+    fillBars: [3, 11, 19, 27, 31],
+    fill: [4, 8, 10, 12, 13, 14, 15],
+  },
+};
+
+export const SONGS: Record<SongId, SongData> = {
+  brickroad: SONG,
+  jingleBells: JINGLE_BELLS,
+  merryChristmas: MERRY_CHRISTMAS,
+  bossFight: BOSS_FIGHT,
+};
 
 /**
  * The song to play after one ends, from a playlist (a cosmetic trial's songs): picked at random each time, so every day

@@ -31,7 +31,7 @@ export function SkillChip({ skill, level }: { skill: SkillDefinition; level: num
           <span className="mb-1 block text-base font-extrabold leading-tight">
             {name} · {t('skills.levelShort', { level })}
           </span>
-          <SkillDescription skill={skill} level={level} exact interactive={false} className="text-sm leading-snug text-wood-700" />
+          <SkillDescription skill={skill} level={level} interactive={false} className="text-sm leading-snug text-wood-700" />
         </>
       }
     />

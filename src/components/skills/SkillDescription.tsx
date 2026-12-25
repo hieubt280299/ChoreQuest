@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { skillCoversQuest } from '../../constants/gameRules';
+import { MAX_SKILL_LEVEL, skillCoversQuest } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
 import { useLanguage } from '../../context/LanguageContext';
 import type { SkillDefinition } from '../../types';
@@ -21,8 +21,7 @@ export function formatPercent(fraction: number): string {
  */
 export function skillLevelValues(skill: SkillDefinition, field: ValueField = 'values'): string[] {
   const list = skill.effect[field] ?? [];
-  const asCount =
-    field === 'caps' || (field === 'values' && (skill.effect.kind === 'chronicle_tickets' || skill.effect.kind === 'mvp_tickets'));
+  const asCount = field === 'caps' || (field === 'values' && skill.effect.kind === 'mvp_tickets');
   return list.map((value) => (asCount ? String(value) : formatPercent(value)));
 }
 
@@ -37,14 +36,51 @@ export function skillLevelTable(skill: SkillDefinition): { label: TranslationKey
       { label: 'skills.table.xpLeading', field: 'xp' },
     ];
   }
-  if (kind === 'chronicle_tickets') rows.push({ label: 'skills.table.tickets', field: 'values' });
   if (kind === 'daily_interest') rows.push({ label: 'skills.table.interest', field: 'values' }, { label: 'skills.table.cap', field: 'caps' });
   if (kind === 'mvp_tickets') rows.push({ label: 'skills.table.goldenTickets', field: 'values' });
   if (skill.effect.xp) rows.push({ label: 'skills.table.xp', field: 'xp' });
   if (skill.effect.xpPerCharacterLevel) rows.push({ label: 'skills.table.perLevel', field: 'xpPerCharacterLevel' });
-  if (skill.effect.gold) rows.push({ label: kind === 'chronicle_tickets' ? 'skills.table.spinGold' : 'skills.table.gold', field: 'gold' });
+  if (skill.effect.gold) rows.push({ label: kind === 'spin_gold' ? 'skills.table.spinGold' : 'skills.table.gold', field: 'gold' });
   return rows;
 }
+
+/** A skill's values at all 4 levels, the current one highlighted (0 = not learned): "XP gain: 10% / 20% / 30% / 40%". */
+export function SkillLevels({ skill, level }: { skill: SkillDefinition; level: number }) {
+  const { t } = useLanguage();
+  return (
+    <span className="block space-y-0.5">
+      <span className="block font-extrabold">{t('skills.table.title')}</span>
+      {skillLevelTable(skill).map((row) => {
+        const values = skillLevelValues(skill, row.field);
+        // The same at every level (Fortune's Favor's 2 tickets): shown once, not "2 / 2 / 2 / 2".
+        const same = values.every((value) => value === values[0]);
+        return (
+          <span key={row.label} className="block">
+            <span className="text-wood-700">{t(row.label)}: </span>
+            {same
+              ? level > 0
+                ? <strong className="font-extrabold text-brick-600">{values[0]}</strong>
+                : values[0]
+              : values.map((value, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && ' / '}
+                    {index + 1 === level ? <strong className="font-extrabold text-brick-600">{value}</strong> : value}
+                  </Fragment>
+                ))}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** The description placeholders that show a skill's value at its level (and the next). */
+const PLACEHOLDER_FIELDS: Record<string, ValueField | undefined> = {
+  '{{xp}}': 'xp',
+  '{{gold}}': 'gold',
+  '{{values}}': 'values',
+  '{{cap}}': 'caps',
+};
 
 /** Highlighted category/group name with a tooltip listing the active quests it covers. */
 function SkillTarget({ skill, interactive }: { skill: SkillDefinition; interactive: boolean }) {
@@ -81,9 +117,9 @@ function SkillTarget({ skill, interactive }: { skill: SkillDefinition; interacti
 }
 
 /**
- * A skill's description with only the values that matter, and the category/group it applies to highlighted:
- * level 1's value before it's learned, then the current value and the next ("**24%** → 32%"), or the final value:
- * "Gain **24%** → 32% more XP and **12%** → 16% more gold from _Cleaning_ quests."
+ * A skill's description with only the values that matter, and the category/group it applies to highlighted: level 1's
+ * value before it's learned, then the current value: "Gain **24%** more XP and **30%** more gold from _Cleaning_ quests."
+ * With `showNext`, the next level's too: "Gain **24%** → 32% more XP…".
  */
 export function SkillDescription({
   skill,
@@ -91,7 +127,7 @@ export function SkillDescription({
   className = '',
   interactive = true,
   characterLevel,
-  exact = false,
+  showNext,
 }: {
   skill: SkillDefinition;
   /** Current skill level (0 = not learned). */
@@ -101,31 +137,35 @@ export function SkillDescription({
   interactive?: boolean;
   /** The character's level, for bonuses that grow with it (Fast Learner's live total). */
   characterLevel?: number;
-  /** Show only this level's values, with no next step: what a point buys, or a skill that can't be upgraded here. */
-  exact?: boolean;
+  /**
+   * Where the skill can be upgraded: whether the next level's values show now (v1.11: only while its upgrade button or
+   * tier pips are hovered or tapped). Their room is kept while hidden, so nothing moves under the pointer. Left out: this
+   * level's values only.
+   */
+  showNext?: boolean;
 }) {
   const { t } = useLanguage();
   const parts = t(skill.descriptionKey as TranslationKey).split(
     /(\{\{(?:values|xp|gold|cap|target|levelBonus|mvp|normalTickets|goldenTickets)\}\})/,
   );
 
-  return (
-    <p className={className}>
+  const canShowNext = showNext !== undefined && level > 0 && level < MAX_SKILL_LEVEL;
+  const line = (withNext: boolean, cell = '') => (
+    <p className={`${cell} ${className}`} aria-hidden={cell.includes('invisible') || undefined}>
       {parts.map((part, partIndex) => {
         if (part === '{{target}}') return <SkillTarget key={partIndex} skill={skill} interactive={interactive} />;
         if (part === '{{levelBonus}}') {
-          return <FastLearnerTooltip key={partIndex} skill={skill} level={level} characterLevel={characterLevel} interactive={interactive} />;
+          return <FastLearnerTooltip key={partIndex} skill={skill} level={level} characterLevel={characterLevel} interactive={interactive} showNext={withNext} />;
         }
         if (part === '{{mvp}}') return <MvpTooltip key={partIndex} interactive={interactive} />;
         if (part === '{{normalTickets}}') return <TicketTooltip key={partIndex} kind="normal" interactive={interactive} />;
         if (part === '{{goldenTickets}}') return <TicketTooltip key={partIndex} kind="golden" interactive={interactive} />;
-        const field =
-          part === '{{xp}}' ? 'xp' : part === '{{gold}}' ? 'gold' : part === '{{values}}' ? 'values' : part === '{{cap}}' ? 'caps' : null;
+        const field = PLACEHOLDER_FIELDS[part];
         if (!field) return <Fragment key={partIndex}>{part}</Fragment>;
         const values = skillLevelValues(skill, field);
         const current = values[level - 1];
-        // No "2 → 2" when the next level gives the same (Fortune's Favor's tickets).
-        const next = exact || values[level] === current ? undefined : values[level];
+        // No "1 → 1" when the next level gives the same.
+        const next = (level > 0 && !withNext) || values[level] === current ? undefined : values[level];
         return (
           <Fragment key={partIndex}>
             {current && <strong className="font-extrabold text-brick-600">{current}</strong>}
@@ -135,5 +175,13 @@ export function SkillDescription({
         );
       })}
     </p>
+  );
+
+  if (!canShowNext) return line(false);
+  return (
+    <div className="grid grid-cols-1">
+      {line(true, '[grid-area:1/1] invisible')}
+      {line(showNext, '[grid-area:1/1]')}
+    </div>
   );
 }

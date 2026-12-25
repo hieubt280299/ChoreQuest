@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Fire, Heart, Star, Sword, TreePine } from 'pixelarticons/react';
+import { Check, ChevronRight, Fire, Heart, Shield, Star, Sword, TreePine } from 'pixelarticons/react';
 import { useState, type ReactNode } from 'react';
 import { DAILY_TICKET_XP } from '../../constants/gameRules';
 import { useGame } from '../../context/GameContext';
@@ -49,16 +49,35 @@ const scrollToWheel = () =>
  */
 export function TodayCard({ onNavigate }: { onNavigate: (view: AppView) => void }) {
   const { t, language } = useLanguage();
-  const { state, today, activeCharacter, getTodayLog, getStreak, claimDailyTicket, freezesLeft, luckyTaskId } = useGame();
+  const {
+    state,
+    today,
+    activeCharacter,
+    getTodayLog,
+    getStreak,
+    shieldUsedToday,
+    shieldedStreaks,
+    claimDailyTicket,
+    freezesLeft,
+    luckyTaskId,
+  } = useGame();
   const [error, setError] = useState<TranslationKey | null>(null);
   const character = state.characters[activeCharacter];
-  const status = todayStatus(character, state.tasks, today, (taskId) => !!getTodayLog(taskId), (taskId) => getStreak(taskId, activeCharacter));
+  // A streak a Streak Shield keeps today isn't at risk any more.
+  const shieldedToday = state.shieldsUsed.find((use) => use.characterId === activeCharacter && use.date === today)?.taskIds ?? [];
+  const status = todayStatus(character, state.tasks, today, (taskId) => !!getTodayLog(taskId), (taskId) => {
+    const streak = getStreak(taskId, activeCharacter);
+    return shieldedToday.includes(taskId) ? { ...streak, days: 0 } : streak;
+  });
   const steps = firstSteps(character, state.logs);
   const newPlayer = !steps.skill;
   const heart = state.hearts.find((item) => item.to === activeCharacter && item.date === today);
   const frozeYesterday = state.freezes.some((freeze) => freeze.characterId === activeCharacter && freeze.date === addDays(today, -1));
   const freezes = freezesLeft(activeCharacter);
   const lucky = state.tasks.find((task) => task.id === luckyTaskId);
+  // Streak Shield (v1.11): used from the Quests tab; once it's up, today's summary says so.
+  const shieldUp = shieldUsedToday(activeCharacter);
+  const safe = shieldedStreaks(activeCharacter).length;
 
   const claim = () => {
     const result = claimDailyTicket(activeCharacter);
@@ -117,8 +136,13 @@ export function TodayCard({ onNavigate }: { onNavigate: (view: AppView) => void 
           {spliceName(t('today.heart', { who: NAME_SLOT }), <CharacterName id={heart.from} />)}
         </Note>
       )}
+      {shieldUp && (
+        <Note icon={<Icon as={Shield} size={24} className="shield-ink" />}>
+          {safe === 0 ? t('shield.doneAll') : safe === 1 ? t('shield.doneOne') : t('shield.done', { count: safe })}
+        </Note>
+      )}
       {frozeYesterday && (
-        <Note icon={<Icon as={Snowflake} size={24} />}>
+        <Note icon={<Icon as={Snowflake} size={24} className="ice-ink" />}>
           {freezes === 1 ? t('today.frozeOne') : t('today.froze', { count: freezes })}
         </Note>
       )}

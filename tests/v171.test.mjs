@@ -88,8 +88,8 @@ check('with one filter left besides All, or none, there are no chips', () => {
 
 // --- Skill descriptions -----------------------------------------------------
 check('view-only descriptions show only the current level', () => {
-  assert.match(source('src/components/dashboard/SkillChip.tsx'), /<SkillDescription skill=\{skill\} level=\{level\} exact /);
-  assert.match(source('src/components/skills/SkillsView.tsx'), /level=\{owned\.level\}\s+exact/);
+  assert.match(source('src/components/dashboard/SkillChip.tsx'), /<SkillDescription skill=\{skill\} level=\{level\} interactive=\{false\} /);
+  assert.doesNotMatch(source('src/components/skills/SkillsView.tsx'), /level=\{owned\.level\}\s+showNext/);
 });
 
 // --- Settings -----------------------------------------------------------------

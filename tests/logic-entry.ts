@@ -35,7 +35,15 @@ export * from '../src/utils/chronicleBreak';
 export * from '../src/utils/heroPairs';
 export { HUSBAND_AVATAR_ROWS, WIFE_AVATAR_ROWS } from '../src/assets/avatarSprites';
 export { PIXEL_PALETTE } from '../src/assets/sprites';
-export { SONG, SONGS, JINGLE_BELLS, MERRY_CHRISTMAS, pickSong } from '../src/constants/chiptuneSong';
+export { SONG, SONGS, JINGLE_BELLS, MERRY_CHRISTMAS, BOSS_FIGHT, pickSong } from '../src/constants/chiptuneSong';
 export * from '../src/utils/wheelFace';
 export * from '../src/utils/storage';
 export * from '../src/utils/skills';
+// v1.11.0 "Boss Raid".
+export * from '../src/constants/bosses';
+export * from '../src/utils/seed';
+export * from '../src/utils/bossRaid';
+export * from '../src/utils/bossNight';
+export * from '../src/utils/bossCards';
+export * from '../src/utils/streakShield';
+export { phaseFor } from '../src/themes/scene';

@@ -1,11 +1,22 @@
 import { Crown, Shirt } from 'pixelarticons/react';
 import { useGame } from '../../context/GameContext';
+import { useHeldPortrait } from '../../hooks/useHeldPortrait';
 import { useWheelBusy } from '../../hooks/useWheelBusy';
 import { useHousehold } from '../../context/HouseholdContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { Icon } from '../ui/Icon';
 import { CHARACTER_IDS } from '../../constants/characters';
+import type { CharacterId } from '../../types';
+
+/** A character's face in the header, where a newly unlocked avatar flies to (it changes as the avatar lands). */
+function Portrait({ id }: { id: CharacterId }) {
+  return (
+    <span data-header-portrait={id} className="inline-flex shrink-0">
+      <CharacterAvatar id={id} avatar={useHeldPortrait(id)} scale={2} framed={false} />
+    </span>
+  );
+}
 
 /**
  * Your character in the header; tapping it opens the wardrobe (themes and avatars). In the demo both characters share
@@ -25,7 +36,7 @@ export function ProfileSwitcher({ onOpenWardrobe }: { onOpenWardrobe: () => void
         className="px-btn px-btn-primary shrink-0 gap-1 py-1 pl-1 pr-2.5 text-lg"
         aria-label={`${t('household.youAre')} ${t(`character.${activeCharacter}`)} · ${t('cosmetics.title')}`}
       >
-        <CharacterAvatar id={activeCharacter} scale={2} framed={false} />
+        <Portrait id={activeCharacter} />
         <span className="hidden min-[360px]:inline">{t(`character.${activeCharacter}`)}</span>
         {status === 'ready' && isModerator && (
           <span title={t('household.moderator')}>
@@ -51,7 +62,7 @@ export function ProfileSwitcher({ onOpenWardrobe }: { onOpenWardrobe: () => void
             aria-label={active ? `${t(`character.${id}`)} · ${t('cosmetics.title')}` : t(`character.${id}`)}
             className={`px-btn h-9 min-w-9 gap-1 px-1 py-0.5 text-lg ${active ? 'px-btn-primary' : 'opacity-60 hover:opacity-100'}`}
           >
-            <CharacterAvatar id={id} scale={2} framed={false} />
+            <Portrait id={id} />
             <span className="hidden sm:inline">{t(`character.${id}`)}</span>
             {active && <Icon as={Shirt} size={12} className="hidden text-ink/70 sm:inline" />}
           </button>

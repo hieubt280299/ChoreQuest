@@ -15,10 +15,10 @@ const withSkills = (state, id, skills, extra = {}) => ({
   characters: { ...state.characters, [id]: { ...state.characters[id], skills, ...extra } },
 });
 
-check('caps: 8 skill slots, 24 points, 15 skills', () => {
+check('caps: 8 skill slots, 24 points, 17 skills (v1.11)', () => {
   assert.equal(m.MAX_SKILLS_PER_CHARACTER, 8);
   assert.equal(m.MAX_SKILL_POINTS, 24);
-  assert.equal(m.SKILL_POOL.length, 15);
+  assert.equal(m.SKILL_POOL.length, 17);
 });
 
 check('Speed Cleaner lv3 + Fast Learner lv2 at character level 1 add up (values: v190)', () => {
@@ -37,10 +37,10 @@ check('Tag Team only when the spouse has a 3+ day streak on that quest', () => {
   const off = m.computeRewardBreakdown(base, 'wife', s.characters, m.SKILL_POOL, {}, { wife: 2 });
   close(off.wife.gold, 100);
   const on = m.computeRewardBreakdown(base, 'wife', s.characters, m.SKILL_POOL, {}, { wife: 3 });
-  // The level-2 gold bonus, plus the 3-day streak's bonus since it was done alone; no XP bonus.
-  const bonus = m.SKILL_POOL.find((d) => d.id === 'synergistic-streak').effect.gold[1];
-  close(on.wife.gold, 100 * (1 + bonus) + m.streakBonusGold(3));
-  close(on.wife.xp, 100);
+  // The level-2 XP and gold bonuses (XP since v1.11), plus the 3-day streak's bonus gold since it was done alone.
+  const { xp, gold } = m.SKILL_POOL.find((d) => d.id === 'synergistic-streak').effect;
+  close(on.wife.gold, 100 * (1 + gold[1]) + m.streakBonusGold(3));
+  close(on.wife.xp, 100 * (1 + xp[1]));
 });
 
 check('quest rebalance: v0.2 built-ins migrate, edited quests are kept', () => {
@@ -54,8 +54,8 @@ check('quest rebalance: v0.2 built-ins migrate, edited quests are kept', () => {
   assert.equal(m.rebalanceTask(edited), edited);
   assert.equal(m.groupForXp(10), 'quick');
   assert.equal(m.groupForXp(25), 'main');
-  assert.equal(m.groupForXp(40), 'main');
-  assert.equal(m.groupForXp(41), 'heavy');
+  assert.equal(m.groupForXp(35), 'main');
+  assert.equal(m.groupForXp(36), 'heavy', 'v1.11: Heavy from 36 XP (was 41)');
 });
 
 const log = (date, by, gold) => ({

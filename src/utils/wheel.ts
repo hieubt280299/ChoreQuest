@@ -1,4 +1,13 @@
-import { GOLDEN_TICKET_MULTIPLIER, JACKPOT_BASE_GOLD, JACKPOT_MISS_BONUS, SKILL_POOL, skillLevel, WHEEL_PRIZES } from '../constants/gameRules';
+import {
+  GOLDEN_TICKET_MULTIPLIER,
+  JACKPOT_BASE_GOLD,
+  JACKPOT_MISS_BONUS,
+  SKILL_POOL,
+  skillLevel,
+  WHEEL_JACKPOT_MAX,
+  WHEEL_LUCK_STEP,
+  WHEEL_PRIZES,
+} from '../constants/gameRules';
 import type { Character, CharacterId, GameEvent, GameState, WheelPrize, WheelSpinEvent, WheelState, WheelTicket } from '../types';
 
 /** Uniform number in [0, 1) from the browser's crypto source (falls back to Math.random). */
@@ -12,15 +21,50 @@ export function secureRandom(): number {
   }
 }
 
-/** Picks a prize by the WHEEL_PRIZES weights (35 / 30 / 15 / 1 / 19). */
-export function rollWheelPrize(random: () => number = secureRandom): WheelPrize {
-  const total = WHEEL_PRIZES.reduce((sum, entry) => sum + entry.weight, 0);
-  let roll = random() * total;
-  for (const entry of WHEEL_PRIZES) {
-    if (roll < entry.weight) return entry.prize;
-    roll -= entry.weight;
+/** A player's misses since the last jackpot (anyone's), for their bad-luck protection. */
+export function wheelMissesOf(state: Pick<GameState, 'wheelMisses'>, characterId: CharacterId): number {
+  return state.wheelMisses?.[characterId] ?? 0;
+}
+
+/**
+ * A player's chances, in %: the WHEEL_PRIZES weights (small 35, normal 30, big 15, jackpot 0.5, miss 19.5), with each of
+ * their own misses since the last jackpot moving 0.1% from a miss to the jackpot: the jackpot at most 20%, a miss at
+ * least 0% (both reached after 195 misses). Counted in tenths of a percent, so the steps add up exactly.
+ */
+export function wheelOdds(misses = 0): { prize: WheelPrize; weight: number }[] {
+  const tenths = (percent: number) => Math.round(percent * 10);
+  const base = (prize: WheelPrize) => tenths(WHEEL_PRIZES.find((entry) => entry.prize === prize)?.weight ?? 0);
+  const step = tenths(WHEEL_LUCK_STEP);
+  const shift = Math.max(0, Math.min(misses * step, tenths(WHEEL_JACKPOT_MAX) - base('jackpot'), base('none')));
+  return WHEEL_PRIZES.map((entry) => {
+    const weight = entry.prize === 'jackpot' ? base('jackpot') + shift : entry.prize === 'none' ? base('none') - shift : base(entry.prize);
+    return { prize: entry.prize, weight: weight / 10 };
+  });
+}
+
+/** The prize a roll in [0, 1) lands on, with this player's chances. */
+export function pickWheelPrize(roll: number, misses = 0): WheelPrize {
+  const odds = wheelOdds(misses);
+  const total = odds.reduce((sum, entry) => sum + entry.weight, 0);
+  let left = roll * total;
+  for (const entry of odds) {
+    if (left < entry.weight) return entry.prize;
+    left -= entry.weight;
   }
-  return WHEEL_PRIZES[WHEEL_PRIZES.length - 1].prize;
+  return odds[odds.length - 1].prize;
+}
+
+/** Picks a prize with a player's chances (`misses`: their own misses since the last jackpot). */
+export function rollWheelPrize(random: () => number = secureRandom, misses = 0): WheelPrize {
+  return pickWheelPrize(random(), misses);
+}
+
+/** Each player's misses after a spin: their own miss adds one; anyone's jackpot resets both. */
+export function nextWheelMisses(prize: WheelPrize, characterId: CharacterId, misses: Record<CharacterId, number> | undefined): Record<CharacterId, number> {
+  const current = misses ?? { husband: 0, wife: 0 };
+  if (prize === 'jackpot') return { husband: 0, wife: 0 };
+  if (prize === 'none') return { ...current, [characterId]: (current[characterId] ?? 0) + 1 };
+  return current;
 }
 
 /** Gold a prize pays right now (the jackpot includes everything misses have added). */
@@ -56,8 +100,9 @@ export function nextWheelState(prize: WheelPrize, wheel: WheelState): WheelState
 }
 
 /**
- * A spin applied to the game: spends the ticket (Golden first), pays the gold, grows or empties the jackpot and
- * logs the spin. A Golden Ticket miss refunds a Normal Ticket. `null` when the player has no ticket.
+ * A spin applied to the game: spends the ticket (Golden first), pays the gold, grows or empties the jackpot, counts the
+ * player's miss for their bad-luck protection (or resets both players on a jackpot) and logs the spin. A Golden Ticket
+ * miss refunds a Normal Ticket. `null` when the player has no ticket.
  */
 export function spinOnState(
   state: GameState,
@@ -85,6 +130,7 @@ export function spinOnState(
     state: {
       ...state,
       wheel: nextWheelState(prize, state.wheel),
+      wheelMisses: nextWheelMisses(prize, characterId, state.wheelMisses),
       events: [spin, ...state.events],
       characters: {
         ...state.characters,
@@ -130,9 +176,13 @@ const isSpin = (event: GameEvent): event is WheelSpinEvent => event.type === 'sp
  * The state as it looked before these spins: what the spouse's screen shows while the spinner's wheel is still
  * turning, so the jackpot, the spinner's gold and tickets, the payout split and the day log don't give the result away.
  * Spins are undone newest first; the jackpot goes back to what it was before the oldest one.
+ *
+ * `keepSpentTicket`: the spinner's own screen while their wheel turns. The ticket stays spent (it went the moment they
+ * tapped), and only the outcome is undone: the gold, a Golden Ticket miss's Normal Ticket back, the jackpot and the log.
  */
-export function withoutSpins(state: GameState, spinIds: Iterable<string>): GameState {
+export function withoutSpins(state: GameState, spinIds: Iterable<string>, { keepSpentTicket = false } = {}): GameState {
   const hidden = new Set(spinIds);
+  const spent = keepSpentTicket ? 0 : 1;
   const spins = state.events.filter((event): event is WheelSpinEvent => isSpin(event) && hidden.has(event.id));
   if (spins.length === 0) return state;
   const characters = { ...state.characters };
@@ -142,8 +192,8 @@ export function withoutSpins(state: GameState, spinIds: Iterable<string>): GameS
     characters[spin.characterId] = {
       ...character,
       gold: character.gold - spin.gold,
-      goldenTickets: character.goldenTickets + (spin.ticket === 'golden' ? 1 : 0),
-      tickets: character.tickets + (spin.ticket === 'golden' ? 0 : 1) - (spin.refunded ? 1 : 0),
+      goldenTickets: character.goldenTickets + (spin.ticket === 'golden' ? spent : 0),
+      tickets: character.tickets + (spin.ticket === 'golden' ? 0 : spent) - (spin.refunded ? 1 : 0),
     };
     // Spins saved before `jackpotBefore` existed: a miss can still be undone; a jackpot's old pot is unknown.
     jackpotBonus = spin.jackpotBefore ?? (spin.prize === 'none' ? Math.max(0, jackpotBonus - JACKPOT_MISS_BONUS) : jackpotBonus);

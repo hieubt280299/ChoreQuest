@@ -8,9 +8,13 @@ import {
 } from '../constants/gameRules';
 import type {
   AvatarId,
+  BossId,
+  BossLevel,
   CharacterId,
   Completer,
   GameState,
+  DemoStrength,
+  RaidWeek,
   RewardBreakdown,
   RewardToast,
   Streak,
@@ -45,20 +49,23 @@ import {
 } from '../utils/gameState';
 import { claimDailyTicketOnState } from '../utils/bonusXp';
 import { heartSentOn, sendHeartOnState } from '../utils/hearts';
-import { notifyPartnerOfHeart } from '../utils/push';
+import { notifyPartnerOfBoss, notifyPartnerOfHeart } from '../utils/push';
+import { bossHitFor, currentBossFight, type BossFight } from '../utils/bossRaid';
+import { flipCardOnState, openGrid } from '../utils/bossCards';
+import { shieldableStreaks, shieldedStreaks, shieldStreaksOnState, shieldsOwned, shieldUsedOn, streakIndexOf } from '../utils/streakShield';
 import { normalizeCharacterName } from '../utils/characterName';
 import type { TranslationKey } from '../utils/i18n';
 import { DEFAULT_AVATAR } from '../constants/cosmetics';
-import { breakDemoChronicle, endDemoBreak, finishDemoChronicle } from '../utils/demoChronicle';
-import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState, streakFreezes } from '../utils/chronicleBreak';
+import { beatDemoBoss, breakDemoChronicle, endDemoBreak, escapeDemoBoss, finishDemoChronicle, giveDemoShield, setDemoStrength, setDemoUnlock, skipDemoNight, tryDemoBoss } from '../utils/demoChronicle';
+import { moveBreakStartOnState, onBreak, setEndDateOnState, setNextStartOnState } from '../utils/chronicleBreak';
 import { saveHeroPairsOnState } from '../utils/heroPairs';
 import { avatarAvailable } from '../utils/trials';
 import { luckyBase, luckyQuestId } from '../utils/lucky';
-import { buildStreakIndex, currentStreak, streakIfCompletedOn, type StreakIndex } from '../utils/streaks';
+import { currentStreak, streakIfCompletedOn, type StreakIndex } from '../utils/streaks';
 import { claimRewardOnState, rewardOffer, type RewardOffer } from '../utils/chronicleRewards';
 import { trackSave } from '../utils/savesInFlight';
 import { applyOp, replayOps, type GameOp, type OpResult } from '../utils/transactionUtils';
-import { isFreshSpin, rollWheelPrize, spinOnState, spinRevealDelay, withoutSpins } from '../utils/wheel';
+import { isFreshSpin, pickWheelPrize, secureRandom, spinOnState, spinRevealDelay, wheelMissesOf, withoutSpins } from '../utils/wheel';
 import { useAuth } from './AuthContext';
 import { useHousehold } from './HouseholdContext';
 import { CHARACTER_IDS, recipientsOf, spouseOf } from '../constants/characters';
@@ -70,7 +77,7 @@ const LEGACY_DEMO_STORAGE_KEY = 'chorequest.game.v1';
 function readDemoState(): GameState | null {
   for (const key of [DEMO_STORAGE_KEY, LEGACY_DEMO_STORAGE_KEY]) {
     try {
-      const parsed = parseGameState(JSON.parse(localStorage.getItem(key) ?? 'null'));
+      const parsed = parseGameState(JSON.parse(localStorage.getItem(key) ?? 'null'), undefined, true, true);
       if (parsed) return parsed;
     } catch {
       // Unreadable storage: fall through to a fresh game.
@@ -146,6 +153,11 @@ interface GameContextValue {
    * latest household data, so the prize and jackpot are the server's), so the wheel can stay locked till then.
    */
   spinWheel: (characterId: CharacterId, spinMs?: number) => Promise<SpinResult>;
+  /**
+   * The player's own wheel has stopped: show what the spin won. Until then its gold, a Golden Ticket miss's Normal
+   * Ticket back, the jackpot and its log entry stay hidden (the ticket it used is gone at once).
+   */
+  revealSpin: (spinId: string) => void;
   /** Send the partner a heart from this character (once per local day); it gives them a Normal Ticket. */
   sendHeart: (from: CharacterId) => ActionResult;
   /** Whether this character has sent their heart today. */
@@ -183,6 +195,34 @@ interface GameContextValue {
   moveBreakStart: (date: string) => ActionResult;
   /** Saves a finished Hero Pairs as this player's best, if it beats it. */
   saveHeroPairs: (ms: number, moves: number) => ActionResult;
+  /** This week's boss and its fight so far (null in a quiet week or a week with no boss). */
+  bossNow: { raid: RaidWeek; fight: BossFight } | null;
+  /** The reward card grid that's open (a beaten boss, until the next one arrives). */
+  rewardGrid: RaidWeek | null;
+  /** Flip card `index` of the open grid for this player (a level-up it pays shows like any other). */
+  flipCard: (index: number) => ActionResult;
+  /** Streak Shields this character owns, whether one was used today, and the streaks one would keep now. */
+  shieldsOwned: (characterId: CharacterId) => number;
+  shieldUsedToday: (characterId: CharacterId) => boolean;
+  shieldableStreaks: (characterId: CharacterId) => { taskId: string; days: number }[];
+  /** The streaks today's shield is keeping: this character's 3+ day streaks not done yet today, once it's up. */
+  shieldedStreaks: (characterId: CharacterId) => { taskId: string; days: number }[];
+  /** Use one of this character's Streak Shields today (after the player confirmed). */
+  activateStreakShield: (characterId: CharacterId) => ActionResult;
+  /** Demo only: fill this week with sample quests until the boss falls, to try the reward cards. */
+  beatDemoBoss: () => ActionResult;
+  /** Demo only: this week's boss escapes (shown as last week's), so this week is the quiet week after an escape. */
+  escapeDemoBoss: () => ActionResult;
+  /** Demo only: this week gets this boss at this level, at full HP ("Try a boss"). */
+  tryDemoBoss: (boss: BossId, level: BossLevel) => ActionResult;
+  /** Demo only: a Streak Shield for the player you're playing as, and a 3-day streak if none needs a shield yet. */
+  getDemoShield: () => ActionResult;
+  /** Demo only: every theme and avatar can be worn, or back to what was unlocked. `theme`: the one worn now. */
+  setDemoUnlock: (on: boolean, theme: ThemeId) => ActionResult;
+  /** Demo only: set this week's boss's strength by hand, from now on (frost, shield side, twins, totems, guards). */
+  setDemoStrength: (strength: Omit<DemoStrength, 'at' | 'date'>) => ActionResult;
+  /** Demo only: this week's boss goes through a night now (heals, frost, shield, totems, guards); the date stays. */
+  skipDemoNight: () => ActionResult;
   unlockSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   upgradeSkill: (characterId: CharacterId, skillId: string) => ActionResult;
   isTaskDoneToday: (taskId: string) => boolean;
@@ -263,7 +303,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setState(next);
   }, []);
 
-  /** Saves an op to the household document (see `commitOp`); on failure the screen goes back to the server state. */
+  /**
+   * Saves an op to the household document (see `commitOp`); on failure the screen goes back to the server state. The save
+   * that records a win over the boss (whatever the action: a quest, a changed or undone one, the days settled) tells the
+   * partner. It's the saved state that counts: with both players finishing quests at once, neither screen may show the win.
+   */
   const save = useCallback(
     (op: GameOp, date: string): Promise<OpResult> => {
       if (!householdRef) return Promise.resolve({ ok: false, error: 'sync.error.saveFailed' });
@@ -278,7 +322,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             // Only player actions (ops with an id) explain themselves; background upkeep fails quietly.
             if (op.id) setSyncError(result.error);
             if (serverRef.current) replaceState(replayOps(serverRef.current, pendingRef.current, localDateKey()));
-          }
+          } else if (result.bossWon) void notifyPartnerOfBoss();
           return result;
         }));
       queueRef.current = saved;
@@ -306,7 +350,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setLoading(false);
     // Store days settled while nobody had the app open (interest, chronicle rollover); server data only, never
     // stale cache. It's a transaction like any action, so when both devices try, the second finds nothing to do.
-    if (!household.fromCache && stored && advanceDays(stored, date) !== stored) void save(SETTLE_DAYS, date);
+    if (!household.fromCache && stored && advanceDays(stored, date) !== stored) {
+      // It also records a boss beaten by a quest a phone still on v1.10 saved.
+      void save(SETTLE_DAYS, date);
+    }
   }, [status, household, replaceState, save]);
 
   /**
@@ -459,7 +506,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           // The day's Lucky Quest doubles the (effort-scaled) base gold; late quests are never lucky.
           const lucky = !late && luckyQuestId(current.tasks, date, current.logs) === task.id;
           const base = luckyBase(intensityBase(task, intensity), lucky);
-          const index = buildStreakIndex(current.logs, undefined, streakFreezes(current));
+          const index = streakIndexOf(current);
           const full = computeRewardBreakdown(
             base,
             completer,
@@ -467,6 +514,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             SKILL_POOL,
             recipientStreaks(index, taskId, completer, date),
             partnerStreaks(index, taskId, completer, date),
+            date,
           );
           const breakdown = late ? lateRewardBreakdown(full) : full;
           const split = splitFromBreakdown(breakdown);
@@ -497,6 +545,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!result.ok) return fail(result.error);
       const { task, log, levelUps } = outcome;
       if (task && log) {
+        const hit = late ? null : bossHitFor(result.state, log, localDateKey());
         setReward({
           id: log.id,
           title: task.nameKey,
@@ -506,6 +555,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           streakDays: log.streakDays,
           streakGold: log.streakGold,
           levelUps: levelUps ?? [],
+          ...(hit ? { bossHit: hit } : {}),
         });
       }
       return OK;
@@ -523,36 +573,58 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [canActAs, commit],
   );
 
+  // The player's own spins whose wheel is still turning (spin id -> when to show it anyway, should the wheel never say it
+  // stopped): their outcome stays hidden so the gold and ticket counts can't give the result away (`withoutSpins`).
+  const [turningSpins, setTurningSpins] = useState<Record<string, number>>({});
+  const revealSpin = useCallback((spinId: string) => {
+    setTurningSpins((current) => {
+      if (!(spinId in current)) return current;
+      const { [spinId]: _shown, ...rest } = current;
+      return rest;
+    });
+  }, []);
+
   const spinWheel = useCallback(
     async (characterId: CharacterId, spinMs?: number): Promise<SpinResult> => {
       if (!canActAs(characterId)) return { ok: false, error: 'household.error.ownCharacter' };
-      // The prize is rolled once; the gold it pays (jackpot, Fortune's Favor) comes from the state it lands on.
-      const prize = rollWheelPrize();
+      // The roll is drawn once; the prize it lands on (the player's own chances, from their misses since the last jackpot)
+      // and the gold it pays (jackpot, Fortune's Favor) come from the state it's saved on.
+      const roll = secureRandom();
       const now = Date.now();
       const date = localDateKey();
       const spinId = `spin-${characterId}-${now}`;
       const seen: { jackpotBefore?: number } = {};
+      // Hidden from the start, in the same render as the save: the wheel turns only once it's stored.
+      setTurningSpins((current) => ({ ...current, [spinId]: Number.POSITIVE_INFINITY }));
       const { result, saved } = commit({
         id: newOpId(),
         update: (current) => {
           if (onBreak(current, date)) return 'break.error.closed';
           // Golden Tickets go first (2x gold; a miss refunds a Normal Ticket), see `spinOnState`.
           // `spinMs` (how long this wheel turns) tells the spouse's screen when to show the result.
+          const prize = pickWheelPrize(roll, wheelMissesOf(current, characterId));
           const outcome = spinOnState(current, characterId, prize, { id: spinId, date, timestamp: now, ...(spinMs ? { spinMs } : {}) });
           if (!outcome) return 'wheel.error.noTickets';
           seen.jackpotBefore = current.wheel.jackpotBonus;
           return outcome.state;
         },
       });
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        revealSpin(spinId);
+        return { ok: false, error: result.error };
+      }
       // The wheel turns only once the spin is stored, and shows what the server recorded.
       const final = await saved;
-      if (!final.ok) return { ok: false, error: final.error };
-      const spin = final.state.events.find((event): event is WheelSpinEvent => event.type === 'spin' && event.id === spinId);
-      if (!spin) return { ok: false, error: 'sync.error.saveFailed' };
+      const spin = final.ok ? final.state.events.find((event): event is WheelSpinEvent => event.type === 'spin' && event.id === spinId) : undefined;
+      if (!final.ok || !spin) {
+        revealSpin(spinId);
+        return { ok: false, error: final.ok ? 'sync.error.saveFailed' : final.error };
+      }
+      // The wheel shows it when it stops (`revealSpin`); in case it never does, it shows once it would have stopped.
+      setTurningSpins((current) => (spinId in current ? { ...current, [spinId]: Date.now() + spinRevealDelay({ spinMs }) } : current));
       return { ok: true, spin, jackpotBefore: seen.jackpotBefore ?? 0 };
     },
-    [canActAs, commit],
+    [canActAs, commit, revealSpin],
   );
 
   const sendHeart = useCallback(
@@ -630,7 +702,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
           const revoked = revokeRewards(current.characters, entry.xpAwarded, entry.goldAwarded);
           // Streaks as of that entry's day, not counting the entry itself. Later entries keep the bonus they earned.
-          const index = buildStreakIndex(current.logs, entry.id, streakFreezes(current));
+          const index = streakIndexOf(current, entry.id);
           const full = computeRewardBreakdown(
             { xp, gold, category, group },
             completer,
@@ -638,6 +710,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             SKILL_POOL,
             recipientStreaks(index, entry.taskId, completer, entry.date),
             partnerStreaks(index, entry.taskId, completer, entry.date),
+            entry.date,
           );
           // A late entry keeps the late rules when re-assigned.
           const breakdown = entry.late ? lateRewardBreakdown(full) : full;
@@ -712,6 +785,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     seenSpins.current = null;
     setHeldSpins({});
+    setTurningSpins({});
   }, [householdId, demo]);
   useEffect(() => {
     if (demo || loading) return;
@@ -748,13 +822,30 @@ export function GameProvider({ children }: { children: ReactNode }) {
     );
     return () => window.clearTimeout(id);
   }, [heldSpins]);
-  const shownState = useMemo(() => withoutSpins(state, Object.keys(heldSpins)), [state, heldSpins]);
+  useEffect(() => {
+    const times = Object.values(turningSpins).filter(Number.isFinite);
+    if (times.length === 0) return;
+    const id = window.setTimeout(
+      () => {
+        const now = Date.now();
+        setTurningSpins((current) => Object.fromEntries(Object.entries(current).filter(([, revealAt]) => revealAt > now)));
+      },
+      Math.max(0, Math.min(...times) - Date.now()) + 20,
+    );
+    return () => window.clearTimeout(id);
+  }, [turningSpins]);
+  const shownState = useMemo(
+    () => withoutSpins(withoutSpins(state, Object.keys(heldSpins)), Object.keys(turningSpins), { keepSpentTicket: true }),
+    [state, heldSpins, turningSpins],
+  );
 
   const streakIndex = useMemo(
-    () => buildStreakIndex(state.logs, undefined, streakFreezes(state)),
+    () => streakIndexOf(state),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.logs, state.freezes, state.chronicle, state.prizeHistory],
+    [state.logs, state.freezes, state.chronicle, state.prizeHistory, state.shieldsUsed],
   );
+  const bossNow = useMemo(() => currentBossFight(state, today), [state, today]);
+  const rewardGrid = useMemo(() => openGrid(state), [state]);
   const breakToday = onBreak(state, today);
   const levelResetUnlocked = CHARACTER_IDS.some(
     (id) => getLevelFromXp(state.characters[id].xp) >= MAX_LEVEL,
@@ -786,6 +877,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       completeTask,
       claimDailyTicket,
       spinWheel,
+      revealSpin,
       sendHeart,
       heartSentToday: (from) => heartSentOn(state, from, today),
       freezesLeft: (characterId) => Math.max(0, STREAK_FREEZES_PER_CHRONICLE - freezesUsed(state, characterId)),
@@ -834,6 +926,57 @@ export function GameProvider({ children }: { children: ReactNode }) {
           const next = moveBreakStartOnState(current, date, localDateKey());
           return typeof next === 'string' ? fail(next) : next;
         }),
+      bossNow,
+      rewardGrid,
+      flipCard: (index) => {
+        if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');
+        const date = localDateKey();
+        const now = Date.now();
+        // A level-up it pays shows like any other (`useOwnLevelUp`).
+        return done(commit({ id: newOpId(), update: (current) => flipCardOnState(current, myCharacter, index, date, now) }).result);
+      },
+      shieldsOwned: (characterId) => shieldsOwned(state, characterId),
+      shieldUsedToday: (characterId) => shieldUsedOn(state, characterId, today),
+      shieldableStreaks: (characterId) => shieldableStreaks(state, characterId, today),
+      shieldedStreaks: (characterId) => shieldedStreaks(state, characterId, today),
+      activateStreakShield: (characterId) => {
+        if (!canActAs(characterId)) return fail('household.error.ownCharacter');
+        const date = localDateKey();
+        // Midnight passed while the dialog was open: its list was for yesterday, so ask again before spending a shield.
+        if (date !== today) {
+          setToday(date);
+          return fail('shield.error.newDay');
+        }
+        return done(commit({ id: newOpId(), update: (current) => shieldStreaksOnState(current, characterId, date) }).result);
+      },
+      tryDemoBoss: (boss, level) =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => tryDemoBoss(current, localDateKey(), boss, level) }).result)
+          : fail('household.error.notAllowed'),
+      setDemoStrength: (strength) =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => setDemoStrength(current, localDateKey(), Date.now(), strength) }).result)
+          : fail('household.error.notAllowed'),
+      skipDemoNight: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => skipDemoNight(current, localDateKey(), Date.now()) }).result)
+          : fail('household.error.notAllowed'),
+      beatDemoBoss: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => beatDemoBoss(current, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
+      escapeDemoBoss: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => escapeDemoBoss(current, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
+      getDemoShield: () =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => giveDemoShield(current, localDateKey(), myCharacter) }).result)
+          : fail('household.error.notAllowed'),
+      setDemoUnlock: (on, theme) =>
+        demo
+          ? done(commit({ id: newOpId(), update: (current) => setDemoUnlock(current, on, theme, localDateKey()) }).result)
+          : fail('household.error.notAllowed'),
       saveHeroPairs: (ms, moves) => {
         if (!canActAs(myCharacter)) return fail('household.error.ownCharacter');
         const now = Date.now();
@@ -873,6 +1016,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           SKILL_POOL,
           recipientStreaks(streakIndex, taskId, completer, date),
           partnerStreaks(streakIndex, taskId, completer, date),
+          date,
         );
         return options?.late ? lateRewardBreakdown(full) : full;
       },
@@ -887,6 +1031,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       loading,
       today,
       reward,
+      bossNow,
+      rewardGrid,
       myCharacter,
       demo,
       canActAs,
@@ -901,6 +1047,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       completeTask,
       claimDailyTicket,
       spinWheel,
+      revealSpin,
       sendHeart,
       dismissRefundNotice,
       undoLog,

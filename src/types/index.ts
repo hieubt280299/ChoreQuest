@@ -1,7 +1,7 @@
 export type CharacterId = 'husband' | 'wife';
 export type Completer = CharacterId | 'both';
 export type LanguageCode = 'en' | 'vi';
-export type AppView = 'dashboard' | 'tasks' | 'skills' | 'history' | 'calendar' | 'settings';
+export type AppView = 'dashboard' | 'tasks' | 'boss' | 'skills' | 'history' | 'calendar' | 'settings' | 'demo';
 export type HouseholdRole = 'moderator' | 'member';
 
 export interface CharacterSkill {
@@ -65,7 +65,9 @@ export interface SkillDefinition {
     | 'trending'
     | 'link'
     | 'trophy'
-    | 'seesaw';
+    | 'seesaw'
+    | 'weekday'
+    | 'weekend';
   maxLevel: 4;
   effect: SkillEffect;
 }
@@ -82,8 +84,10 @@ export type SkillEffectKind =
   | 'together'
   /** Quests the spouse currently has an active streak (3+ days) on (Tag Team). */
   | 'spouse_streak'
-  /** Extra Normal Tickets at each level-up (`values`) and more gold on Normal Ticket spins (`gold`) (Fortune's Favor). */
-  | 'chronicle_tickets'
+  /** More gold on Normal Ticket spins (`gold`) (Fortune's Favor; its level-up tickets went in v1.11). */
+  | 'spin_gold'
+  /** Quests done on one of `days` (`getDay()` of the quest's local date: 0 = Sunday) (Weekday Warrior, Weekend Hero). */
+  | 'day_of_week'
   /** Behind or tied in chronicle gold before the quest: `gold` bonus; leading: `xp` bonus instead (Seesaw). */
   | 'gold_position'
   /** Daily interest on current gold (`values`, fractions), up to `caps` gold a day. */
@@ -106,6 +110,8 @@ export interface SkillEffect {
   /** Quest categories a `category` skill covers (Errand Runner covers two). */
   categories?: TaskCategory[];
   group?: TaskGroup;
+  /** Days of the week a `day_of_week` skill covers (`getDay()`: 0 = Sunday … 6 = Saturday). */
+  days?: number[];
 }
 
 export type TaskCategory = 'cleaning' | 'cooking' | 'shopping' | 'laundry' | 'general';
@@ -254,6 +260,8 @@ export interface RewardToast {
   streakDays?: Partial<Record<CharacterId, number>>;
   streakGold?: Partial<Record<CharacterId, number>>;
   levelUps: LevelUpReward[];
+  /** What the quest did to this week's boss, and which one: its damage, or a miss (the Hungry Ogre's Wind totem). */
+  bossHit?: { boss: BossId; damage: number; missed?: boolean };
 }
 
 /** What one character got for levelling up. */
@@ -264,8 +272,6 @@ export interface LevelUpReward {
   bonusGold: number;
   /** Golden Tickets granted (one per level not rewarded before). */
   goldenTickets: number;
-  /** Normal Tickets from Fortune's Favor (its level's count per level not rewarded before). */
-  tickets: number;
   /** Skill points gained (stop growing once every slot can be maxed). */
   skillPoints: number;
 }
@@ -326,7 +332,21 @@ export interface BonusXpEvent {
   gold: number;
 }
 
-export type GameEvent = WheelSpinEvent | InterestEvent | BonusXpEvent;
+/**
+ * A reward card's gold and XP, rebuilt from `raids` (`cardEvents`) for the gold race and the day log. Never stored in
+ * `events`: v1.10 drops event types it doesn't know and would erase it with its next save.
+ */
+export interface CardEvent {
+  id: string;
+  type: 'card';
+  characterId: CharacterId;
+  date: string;
+  timestamp: number;
+  gold: number;
+  xp: number;
+}
+
+export type GameEvent = WheelSpinEvent | InterestEvent | BonusXpEvent | CardEvent;
 
 /** A heart one player sent the other (one a day each); the recipient got a Normal Ticket. */
 export interface Heart {
@@ -341,6 +361,81 @@ export interface Heart {
 export interface StreakFreeze {
   characterId: CharacterId;
   date: string;
+}
+
+/** A Streak Shield used on `date` (v1.11): it keeps the player's streaks on `taskIds` (3+ days as of the day before). */
+export interface StreakShieldUse {
+  characterId: CharacterId;
+  date: string;
+  taskIds: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Weekly Boss Raid (v1.11)
+// ---------------------------------------------------------------------------
+
+export type BossId = 'golem' | 'dragon' | 'twins' | 'ogre' | 'goblin';
+export type BossLevel = 1 | 2 | 3 | 4 | 5;
+
+/**
+ * How a boss week ended: beaten (`at` the winning hit, `lastHit` who finished that quest, `mostDamage` who had dealt the
+ * most damage by then), escaped (not beaten by Sunday), or left (a break began before it was beaten: no win, no escape).
+ */
+export interface RaidResult {
+  outcome: 'won' | 'escaped' | 'left';
+  at?: number;
+  lastHit?: CharacterId[];
+  /** Who dealt the most damage to the boss, as shown (whole numbers); both players on a tie. They get an extra flip. */
+  mostDamage?: CharacterId[];
+}
+
+/** One reward card turned over: `index` is its place in the grid; it keeps what it paid for the gold race. */
+export interface CardFlip {
+  index: number;
+  by: CharacterId;
+  at: number;
+  date: string;
+  gold?: number;
+  xp?: number;
+  /** Made at random when the next boss arrived. */
+  auto?: true;
+}
+
+/**
+ * One boss week (Monday's date key). A quiet week after an escape is `{ week, rest: true }`; a week with no boss (it
+ * starts in a break) isn't stored. The fight itself (HP, strengths) is worked out from the week's quest logs.
+ */
+export interface RaidWeek {
+  week: string;
+  rest?: true;
+  boss?: BossId;
+  level?: BossLevel;
+  maxHp?: number;
+  result?: RaidResult;
+  flips?: CardFlip[];
+  /** Demo only: strengths set by hand, oldest first. Dropped from any household save (`parseGameState`). */
+  demo?: DemoStrength[];
+}
+
+/**
+ * Demo only (v1.11): this week's boss with its strength set by hand at `at` on `date`. Hits that already landed stay as they
+ * were; quests done later, and the next midnight, change the strength by the usual rules. Only the boss's own field is used.
+ */
+export interface DemoStrength {
+  at: number;
+  date: string;
+  /** "Skip to next night": the boss goes through a night (heals, then midnight's changes) instead of a picked strength. */
+  night?: true;
+  /** Snow Golem: frost layers, 0–5. */
+  frost?: number;
+  /** Dust Dragon: the player its shield faces. */
+  faces?: CharacterId;
+  /** Mold Slime Twins: Sulan heals Bulan tonight, Bulan shields Sulan, or only Sulan / only Bulan is left, enraged. */
+  twins?: 'heal' | 'shield' | 'sulan' | 'bulan';
+  /** Hungry Ogre: the totems standing, oldest first. */
+  totems?: ('healing' | 'wind' | 'shield')[];
+  /** Clutter Goblin: guards standing, 0–4, at full HP. */
+  guards?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -405,6 +500,11 @@ export interface Cosmetics {
   rewards: CosmeticReward[];
   /** Trials (`COSMETIC_TRIALS` ids) whose avatars were already put on once, so a trial does it only once (v1.10). */
   trialsEquipped?: string[];
+  /**
+   * Demo only (v1.11): every theme and avatar can be worn. Nothing is added to what's unlocked, and this keeps what was worn
+   * before, for the way back. Dropped from any household save (`parseGameState`).
+   */
+  demoUnlock?: { theme: ThemeId; activeAvatar: Record<CharacterId, AvatarId> };
 }
 
 /** The playable game state as the UI sees it (assembled from the household document or local demo storage). */
@@ -444,6 +544,14 @@ export interface GameState {
   nextChronicleStart?: NextChronicleStart;
   /** Each player's best Hero Pairs game (the minigame played during a break). */
   heroPairs?: Partial<Record<CharacterId, HeroPairsBest>>;
+  /** Boss weeks, newest first (v1.11). */
+  raids: RaidWeek[];
+  /** Streak Shields each player owns, from reward cards; kept until used, across chronicles (v1.11). */
+  streakShields: Record<CharacterId, number>;
+  /** Streak Shields used, kept as long as quest logs (v1.11). */
+  shieldsUsed: StreakShieldUse[];
+  /** Each player's own Wheel misses since the last jackpot (anyone's): their bad-luck protection (v1.11). */
+  wheelMisses: Record<CharacterId, number>;
 }
 
 /**
@@ -533,5 +641,9 @@ export interface HouseholdDoc {
     skillsRefundedIn?: string;
     xpRescale?: XpRescale;
     heroPairs?: Partial<Record<CharacterId, HeroPairsBest>>;
+    raids?: RaidWeek[];
+    streakShields?: Record<CharacterId, number>;
+    shieldsUsed?: StreakShieldUse[];
+    wheelMisses?: Record<CharacterId, number>;
   };
 }

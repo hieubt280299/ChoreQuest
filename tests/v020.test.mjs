@@ -22,8 +22,8 @@ check('level 1 -> 3 grants 2 Golden Tickets and 2 skill points; marker moves to 
   assert.equal(characters.husband.tickets, 0, 'no Normal Tickets without Fortune\'s Favor');
   assert.equal(characters.husband.ticketLevel, 3);
   assert.deepEqual(
-    { goldenTickets: levelUps[0].goldenTickets, tickets: levelUps[0].tickets, skillPoints: levelUps[0].skillPoints, from: levelUps[0].from, to: levelUps[0].to },
-    { goldenTickets: 2, tickets: 0, skillPoints: 2, from: 1, to: 3 },
+    { goldenTickets: levelUps[0].goldenTickets, skillPoints: levelUps[0].skillPoints, from: levelUps[0].from, to: levelUps[0].to },
+    { goldenTickets: 2, skillPoints: 2, from: 1, to: 3 },
   );
 });
 
@@ -40,7 +40,7 @@ check('undo then redo a level-up does not pay tickets twice', () => {
 });
 
 // --- Wheel odds -----------------------------------------------------------
-check('prize table maps the roll to 35 / 30 / 15 / 2 / 18', () => {
+check('prize table maps the roll to 35 / 30 / 15 / 0.5 / 19.5 (v1.11 base odds)', () => {
   const at = (r) => m.rollWheelPrize(() => r);
   assert.equal(at(0), 'small');
   assert.equal(at(0.3499), 'small');
@@ -49,8 +49,8 @@ check('prize table maps the roll to 35 / 30 / 15 / 2 / 18', () => {
   assert.equal(at(0.65), 'big');
   assert.equal(at(0.7999), 'big');
   assert.equal(at(0.8), 'jackpot');
-  assert.equal(at(0.8199), 'jackpot');
-  assert.equal(at(0.82), 'none');
+  assert.equal(at(0.8049), 'jackpot');
+  assert.equal(at(0.805), 'none');
   assert.equal(at(0.99999), 'none');
 });
 
@@ -58,7 +58,7 @@ check('random rolls land near the published odds', () => {
   const counts = { small: 0, normal: 0, big: 0, jackpot: 0, none: 0 };
   const n = 200000;
   for (let i = 0; i < n; i += 1) counts[m.rollWheelPrize()] += 1;
-  const expect = { small: 0.35, normal: 0.3, big: 0.15, jackpot: 0.02, none: 0.18 };
+  const expect = { small: 0.35, normal: 0.3, big: 0.15, jackpot: 0.005, none: 0.195 };
   for (const [prize, p] of Object.entries(expect)) assert.ok(Math.abs(counts[prize] / n - p) < 0.01, `${prize} ${counts[prize] / n}`);
 });
 
@@ -95,13 +95,13 @@ const withSkill = (state, id, skillId, level, extra = {}) => ({
 });
 
 check('interest adds rate x current gold each new day (compounding) and logs it for the day log', () => {
-  let s = withSkill({ ...base(), chronicle: { ...base().chronicle, endDate: day(20) } }, 'wife', 'gold-interest', 2, {
+  let s = withSkill({ ...base(), chronicle: { ...base().chronicle, endDate: day(20) } }, 'wife', 'gold-interest', 4, {
     gold: 100,
     interestOn: day(-3),
   });
   s = active(s, 'wife', -3, -2, -1); // interest pays the day after a day with a quest (v1.9)
   const next = m.applyDailyInterest(s, today);
-  // Level 2 = 2% a day on current gold (v1.9): 100 -> 102 -> 104 (2.04) -> 106 (2.08)
+  // Level 4 = 2% a day on current gold (v1.11): 100 -> 102 -> 104 (2.04) -> 106 (2.08)
   assert.equal(next.characters.wife.gold, 106, 'interest is ordinary gold (counts for the payout)');
   assert.equal(next.characters.wife.interestOn, today);
   assert.equal('interestGold' in next.characters.wife, false);
@@ -128,10 +128,10 @@ check("a chronicle's first day never pays interest", () => {
   assert.equal(next.events.length, 0);
 });
 
-check('rounding: 1% of 60 gold is 1 a day; 1% of 40 is 0 (no event)', () => {
-  const a = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 1, { gold: 60, interestOn: day(-1) }), 'husband', -1), today);
+check('rounding: 1% (level 2) of 60 gold is 1 a day; 1% of 40 is 0 (no event)', () => {
+  const a = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 2, { gold: 60, interestOn: day(-1) }), 'husband', -1), today);
   assert.equal(a.characters.husband.gold, 61);
-  const b = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 1, { gold: 40, interestOn: day(-1) }), 'husband', -1), today);
+  const b = m.applyDailyInterest(active(withSkill(base(), 'husband', 'gold-interest', 2, { gold: 40, interestOn: day(-1) }), 'husband', -1), today);
   assert.equal(b.characters.husband.gold, 40);
   assert.equal(b.events.length, 0);
 });

@@ -1,4 +1,4 @@
-import { SCENE_H as H, SCENE_W as W, skyFor, type SceneProps, type Sky } from '../scene';
+import { SCENE_FULL_W as FULL_W, SCENE_H as H, SCENE_LEFT as LEFT, skyFor, type SceneProps, type Sky } from '../scene';
 import './theme.css';
 
 // Christmas Eve: a snowed-in log cabin with glowing windows and a wreath, string lights along the roof, a snowman and a
@@ -17,10 +17,12 @@ const LIGHTS = ['#e84a4a', '#ffd166', '#4fb3e8', '#7ad06a'];
 function SkyAndHills({ sky }: { sky: Sky }) {
   return (
     <g>
-      <R x={0} y={0} w={W} h={GROUND_Y} f={sky.sky} />
-      <R x={0} y={0} w={W} h={8} f={sky.glow} opacity={0.35} />
+      <R x={LEFT} y={0} w={FULL_W} h={GROUND_Y} f={sky.sky} />
+      <R x={LEFT} y={0} w={FULL_W} h={8} f={sky.glow} opacity={0.35} />
       {sky.night &&
         [
+          [-15, 7],
+          [-5, 3],
           [6, 4],
           [20, 9],
           [33, 3],
@@ -28,6 +30,8 @@ function SkyAndHills({ sky }: { sky: Sky }) {
           [86, 4],
           [99, 10],
           [112, 5],
+          [125, 8],
+          [134, 3],
         ].map(([x, y]) => <R key={`${x}-${y}`} className="twinkle" x={x} y={y} w={1} h={1} f="#fff4d6" />)}
       {/* A round moon at night */}
       {sky.night && (
@@ -39,9 +43,9 @@ function SkyAndHills({ sky }: { sky: Sky }) {
         </g>
       )}
       {/* Snowy hills */}
-      <R x={0} y={30} w={30} h={GROUND_Y - 30} f={SNOW_SHADE} />
+      <R x={LEFT} y={30} w={50} h={GROUND_Y - 30} f={SNOW_SHADE} />
       <R x={4} y={28} w={20} h={2} f={SNOW_SHADE} />
-      <R x={84} y={31} w={36} h={GROUND_Y - 31} f={SNOW_SHADE} />
+      <R x={84} y={31} w={56} h={GROUND_Y - 31} f={SNOW_SHADE} />
       <R x={90} y={29} w={24} h={2} f={SNOW_SHADE} />
     </g>
   );
@@ -180,9 +184,9 @@ function Snowman() {
 function Ground() {
   return (
     <g>
-      <R x={0} y={GROUND_Y} w={W} h={H - GROUND_Y} f={SNOW} />
-      <R x={0} y={GROUND_Y} w={W} h={1} f={SNOW_SHADE} />
-      {[8, 26, 44, 72, 94, 112].map((x) => (
+      <R x={LEFT} y={GROUND_Y} w={FULL_W} h={H - GROUND_Y} f={SNOW} />
+      <R x={LEFT} y={GROUND_Y} w={FULL_W} h={1} f={SNOW_SHADE} />
+      {[-12, 8, 26, 44, 72, 94, 112, 128].map((x) => (
         <R key={x} x={x} y={GROUND_Y + 4} w={5} h={1} f={SNOW_SHADE} />
       ))}
       {/* Trodden path from the door */}
@@ -193,24 +197,51 @@ function Ground() {
   );
 }
 
+/** Wide screens: more pines, a stack of firewood under snow, and a lamp post that glows after dark. */
+function SideScenery({ night }: { night: boolean }) {
+  return (
+    <g>
+      {/* Firewood */}
+      <R x={-8} y={37} w={7} h={5} f="#5a3621" />
+      {[[-8, 38], [-5, 38], [-2, 38], [-7, 40], [-4, 40]].map(([x, y]) => (
+        <R key={`${x}-${y}`} x={x} y={y} w={1} h={1} f="#c08a5a" />
+      ))}
+      <R x={-9} y={35} w={9} h={2} f={SNOW} />
+      {/* Lamp post */}
+      {night &&
+        [[119, 22, 11, 5], [120, 20, 9, 9], [122, 19, 5, 11]].map(([x, y, w, h]) => (
+          <R key={x} x={x} y={y} w={w} h={h} f="#ffd166" opacity={0.09} />
+        ))}
+      <R x={124} y={28} w={1} h={GROUND_Y - 28} f="#2b2430" />
+      <R x={123} y={GROUND_Y - 1} w={3} h={1} f="#2b2430" />
+      <R x={122} y={22} w={5} h={6} f="#2b2430" />
+      <R x={123} y={23} w={3} h={4} f={night ? '#ffd166' : '#ffe9b0'} />
+      <R x={122} y={21} w={5} h={1} f={SNOW} />
+    </g>
+  );
+}
+
 export function SceneBack({ hour }: SceneProps) {
   const sky = skyFor(hour);
   return (
     <>
       <SkyAndHills sky={sky} />
+      <Pine x={-19} />
+      <Pine x={128} />
       <Pine x={0} />
       <Cabin night={sky.night} />
       <Pine x={93} big />
       <Ground />
       <Snowman />
       <Presents />
+      <SideScenery night={sky.night} />
     </>
   );
 }
 
 /** Snow falling in front of everything. */
 export function SceneFront() {
-  const flakes: [number, number][] = [[6, 10], [18, 30], [27, 6], [40, 44], [49, 20], [63, 36], [76, 8], [83, 28], [97, 46], [104, 16], [116, 34], [58, 50]];
+  const flakes: [number, number][] = [[6, 10], [18, 30], [27, 6], [40, 44], [49, 20], [63, 36], [76, 8], [83, 28], [97, 46], [104, 16], [116, 34], [58, 50], [-14, 24], [-4, 12], [124, 34], [133, 14]];
   return (
     <g>
       {flakes.map(([x, y], index) => (

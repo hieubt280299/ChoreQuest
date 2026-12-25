@@ -18,32 +18,33 @@ const log = (date, by, extra = {}) => ({
 const quest = { xp: 100, gold: 100, category: 'general', group: 'quick' };
 
 // --- Skill values ------------------------------------------------------------------
-check('skill values (v1.9.0)', () => {
+check('skill values (v1.9.0, with the v1.11 changes)', () => {
   const both = (id) => [skill(id).effect.xp, skill(id).effect.gold];
-  assert.deepEqual(skill('gold-interest').effect.values, [0.01, 0.02, 0.03, 0.04]);
-  assert.deepEqual(skill('gold-interest').effect.caps, [12, 20, 28, 36]);
-  assert.deepEqual(skill('fortunes-favor').effect.values, [2, 2, 2, 2]);
+  assert.deepEqual(skill('gold-interest').effect.values, [0.005, 0.01, 0.015, 0.02], 'v1.11: 0.5/1/1.5/2%');
+  assert.deepEqual(skill('gold-interest').effect.caps, [8, 16, 24, 32], 'v1.11');
+  assert.equal(skill('fortunes-favor').effect.values, undefined, 'v1.11: no level-up tickets');
   assert.deepEqual(skill('fortunes-favor').effect.gold, [0.2, 0.4, 0.6, 0.8], 'spin bonus unchanged');
-  assert.deepEqual(skill('zen-housekeeper').effect.xp, [0.16, 0.24, 0.32, 0.4]);
+  assert.deepEqual(skill('zen-housekeeper').effect.xp, [0.07, 0.12, 0.17, 0.22], 'v1.11');
   assert.deepEqual(skill('zen-housekeeper').effect.xpPerCharacterLevel, [0.005, 0.01, 0.015, 0.02]);
-  assert.deepEqual(both('quick-hands'), [[0.15, 0.25, 0.35, 0.45], [0.15, 0.25, 0.35, 0.45]]);
-  assert.deepEqual(both('shop-savvy'), [[0.25, 0.4, 0.55, 0.7], [0.25, 0.4, 0.55, 0.7]]);
-  assert.deepEqual(both('iron-will'), [[0.25, 0.45, 0.65, 0.85], [0.25, 0.45, 0.65, 0.85]]);
-  assert.deepEqual(both('raid-master'), [[0.15, 0.3, 0.45, 0.6], [0.2, 0.4, 0.6, 0.8]]);
-  assert.deepEqual(both('master-chef'), [[0.14, 0.28, 0.42, 0.56], [0.14, 0.28, 0.42, 0.56]]);
-  assert.deepEqual(both('team-player'), [[0.2, 0.4, 0.6, 0.8], [0.2, 0.4, 0.6, 0.8]]);
-  assert.deepEqual(both('steady-worker'), [[0.09, 0.18, 0.27, 0.36], [0.09, 0.18, 0.27, 0.36]]);
-  assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', gold: [0.25, 0.5, 0.75, 1] });
+  assert.deepEqual(both('quick-hands'), [[0.12, 0.24, 0.36, 0.48], [0.12, 0.24, 0.36, 0.48]], 'v1.11');
+  assert.deepEqual(both('shop-savvy'), [[0.2, 0.4, 0.6, 0.8], [0.2, 0.4, 0.6, 0.8]], 'v1.11');
+  assert.deepEqual(both('iron-will'), [[0.3, 0.55, 0.8, 1.05], [0.3, 0.55, 0.8, 1.05]], 'v1.11');
+  assert.deepEqual(both('raid-master'), [[0.25, 0.45, 0.65, 0.85], [0.25, 0.45, 0.65, 0.85]], 'v1.11');
+  assert.deepEqual(both('master-chef'), [[0.15, 0.3, 0.45, 0.6], [0.15, 0.3, 0.45, 0.6]], 'v1.11');
+  assert.deepEqual(both('team-player'), [[0.3, 0.6, 0.9, 1.2], [0.4, 0.8, 1.2, 1.6]], 'v1.11');
+  assert.deepEqual(both('steady-worker'), [[0.08, 0.16, 0.24, 0.32], [0.08, 0.16, 0.24, 0.32]], 'v1.11');
+  assert.deepEqual(skill('synergistic-streak').effect, { kind: 'spouse_streak', xp: [0.4, 0.7, 1, 1.3], gold: [0.4, 0.7, 1, 1.3] }, 'v1.11');
+  assert.deepEqual(both('speed-cleaner'), [[0.08, 0.16, 0.24, 0.32], [0.1, 0.2, 0.3, 0.4]], 'v1.11: XP as before, gold up');
+  assert.deepEqual(skill('gold-doubler').effect.gold, [0.06, 0.12, 0.18, 0.24], 'v1.11');
   // Unchanged.
-  assert.deepEqual(both('speed-cleaner'), [[0.08, 0.16, 0.24, 0.32], [0.08, 0.16, 0.24, 0.32]]);
-  assert.deepEqual(skill('gold-doubler').effect.gold, [0.07, 0.14, 0.21, 0.28]);
   assert.deepEqual(skill('hall-of-fame').effect.values, [1, 2, 3, 4]);
   assert.equal(m.SKILL_REFUND_VERSION, '1.8.0', 'no new refund');
 });
 
 check('Fast Learner: +0.5 / 1 / 1.5 / 2% per character level, by skill level', () => {
   const xpForLevel = (level) => m.XP_CURVE.slice(0, level - 1).reduce((sum, value) => sum + value, 0);
-  for (const [skillLevel, expected] of [[1, 118.5], [2, 129], [3, 139.5], [4, 150]]) {
+  // At character level 5: 7/12/17/22% (v1.11) plus 5 × 0.5/1/1.5/2%.
+  for (const [skillLevel, expected] of [[1, 109.5], [2, 117], [3, 124.5], [4, 132]]) {
     const s = withChar(m.createInitialState(today), 'wife', { skills: [{ skillId: 'zen-housekeeper', level: skillLevel }], xp: xpForLevel(5) });
     const r = m.computeRewardBreakdown(quest, 'wife', s.characters, m.SKILL_POOL).wife;
     close(r.xp, expected);
@@ -56,31 +57,31 @@ const seesaw = (level, husbandGold, wifeGold) =>
   withChar(withChar(m.createInitialState(today), 'husband', { skills: [{ skillId: 'seesaw', level }], gold: husbandGold }), 'wife', { gold: wifeGold });
 
 check('Seesaw: behind or tied pays gold, leading pays XP instead', () => {
-  assert.deepEqual(skill('seesaw').effect, { kind: 'gold_position', gold: [0.06, 0.12, 0.18, 0.24], xp: [0.1, 0.2, 0.3, 0.4] });
+  assert.deepEqual(skill('seesaw').effect, { kind: 'gold_position', gold: [0.1, 0.2, 0.3, 0.4], xp: [0.08, 0.16, 0.24, 0.32] }, 'v1.11: gold 10/20/30/40%, XP 8/16/24/32%');
   const behind = m.computeRewardBreakdown(quest, 'husband', seesaw(4, 50, 80).characters, m.SKILL_POOL).husband;
-  close(behind.gold, 124);
+  close(behind.gold, 140);
   close(behind.xp, 100);
   const tied = m.computeRewardBreakdown(quest, 'husband', seesaw(1, 0, 0).characters, m.SKILL_POOL).husband;
-  close(tied.gold, 106);
+  close(tied.gold, 110);
   close(tied.xp, 100);
   const leading = m.computeRewardBreakdown(quest, 'husband', seesaw(4, 81, 80).characters, m.SKILL_POOL).husband;
   close(leading.gold, 100);
-  close(leading.xp, 140);
+  close(leading.xp, 132);
 });
 
 check('Seesaw on a Both quest: each owner checks their own position', () => {
   let s = seesaw(2, 50, 80);
   s = withChar(s, 'wife', { skills: [{ skillId: 'seesaw', level: 2 }] });
   const r = m.computeRewardBreakdown(quest, 'both', s.characters, m.SKILL_POOL);
-  close(r.husband.gold, 50 * 1.12);
+  close(r.husband.gold, 50 * 1.2); // level 2: +20% gold while behind (v1.11)
   close(r.husband.xp, 50);
   close(r.wife.gold, 50);
-  close(r.wife.xp, 50 * 1.2);
+  close(r.wife.xp, 50 * 1.16); // level 2: +16% XP while leading (v1.11)
 });
 
 check('Seesaw late: half gold when behind, nothing while leading; undo takes back exactly what was paid', () => {
   const lateBehind = m.lateRewardBreakdown(m.computeRewardBreakdown(quest, 'husband', seesaw(4, 0, 10).characters, m.SKILL_POOL)).husband;
-  assert.equal(lateBehind.gold, Math.floor(124 / 2));
+  assert.equal(lateBehind.gold, Math.floor(140 / 2));
   assert.equal(lateBehind.xp, 0);
   const lateLeading = m.lateRewardBreakdown(m.computeRewardBreakdown(quest, 'husband', seesaw(4, 10, 0).characters, m.SKILL_POOL)).husband;
   assert.equal(lateLeading.gold, 50);
@@ -117,32 +118,32 @@ check('Gold Interest pays only the day after an on-time quest', () => {
   assert.equal(interest([log(day(-2), 'wife')]), 500, 'a quest the day before yesterday');
   assert.equal(interest([log(day(-1), 'wife', { late: true })]), 500, 'only a late quest');
   assert.equal(interest([log(day(-1), 'husband')]), 500, "the spouse's quest");
-  assert.equal(interest([log(day(-1), 'wife')]), 520, '4% of 500');
-  assert.equal(interest([log(day(-1), 'both')]), 520, 'a Both quest counts');
+  assert.equal(interest([log(day(-1), 'wife')]), 510, '2% of 500 (level 4, v1.11)');
+  assert.equal(interest([log(day(-1), 'both')]), 510, 'a Both quest counts');
 });
 
 // --- Fortune's Favor -------------------------------------------------------------------
-check("Fortune's Favor: 2 Normal Tickets per level-up at every level, none per Chronicle", () => {
+check("Fortune's Favor: no Normal Tickets per Chronicle (v1.9), nor per level-up (v1.11)", () => {
   for (const level of [1, 2, 3, 4]) {
     const s = withChar(m.createInitialState(today), 'husband', { skills: [{ skillId: 'fortunes-favor', level }] });
     const { characters } = m.grantRewards(s.characters, { husband: { xp: m.XP_CURVE[0], gold: 0 }, wife: { xp: 0, gold: 0 } });
-    assert.equal(characters.husband.tickets, 2, `level ${level}`);
+    assert.equal(characters.husband.tickets, 0, `level ${level}`);
   }
   assert.doesNotMatch(source('src/utils/gameState.ts'), /bonusTickets/);
   assert.doesNotMatch(m.translations.en['skill.fortunesFavor.desc'], /Chronicle/);
 });
 
 check('a value that is the same at every level is shown once (no "2 / 2 / 2 / 2", no "2 → 2")', () => {
-  assert.match(source('src/components/skills/SkillsView.tsx'), /const same = values\.every\(\(value\) => value === values\[0\]\);/);
-  assert.match(source('src/components/skills/SkillDescription.tsx'), /const next = exact \|\| values\[level\] === current \? undefined : values\[level\];/);
+  assert.match(source('src/components/skills/SkillDescription.tsx'), /const same = values\.every\(\(value\) => value === values\[0\]\);/);
+  assert.match(source('src/components/skills/SkillDescription.tsx'), /const next = \(level > 0 && !withNext\) \|\| values\[level\] === current \? undefined : values\[level\];/);
 });
 
 // --- Quests and streaks ------------------------------------------------------------------
-check('quest values (v1.9.0): laundry +2 gold; 30+ gold -5 but never below XP', () => {
+check('quest values (v1.9.0, with v1.11 Cooking and Heavy -5): laundry +2 gold; 30+ gold -5 but never below XP', () => {
   const expected = {
     laundry: [8, 10], collectClothes: [8, 10], dryClothes: [10, 12], changeSheets: [13, 17],
-    dishesLunch: [28, 28], dishesDinner: [28, 28], cookLunch: [40, 40], cooking: [40, 40], cookPetFood: [40, 40],
-    grocery: [45, 45], mop: [42, 42], bathroom: [55, 60], vacuum: [42, 42],
+    dishesLunch: [28, 28], dishesDinner: [28, 28], cookLunch: [35, 35], cooking: [35, 35], cookPetFood: [35, 35],
+    grocery: [40, 40], mop: [37, 37], bathroom: [50, 55], vacuum: [37, 37],
   };
   for (const [id, values] of Object.entries(expected)) {
     const task = m.DEFAULT_TASKS.find((t) => t.id === id);
@@ -163,7 +164,7 @@ check('saved quests on v1.8 values move to v1.9; edited ones stay', () => {
     assert.deepEqual([moved.xp, moved.gold, moved.group], [task.xp, task.gold, task.group], id);
   }
   const mop = m.rebalanceTask({ id: 'mop', xp: 45, gold: 50, group: 'heavy' });
-  assert.deepEqual([mop.xp, mop.gold], [42, 42], 'v1.5 Mop goes through v1.8, then v1.9');
+  assert.deepEqual([mop.xp, mop.gold], [37, 37], 'v1.5 Mop goes through v1.8, v1.9, then v1.11');
   const edited = { id: 'cooking', xp: 40, gold: 50, group: 'main' };
   assert.equal(m.rebalanceTask(edited), edited);
 });
@@ -518,8 +519,9 @@ check('demo: "Finish this Chronicle" plays a sample month and ends it, so its re
   assert.deepEqual(m.reigningChampions(next), [winner]);
   assert.equal(m.rewardOffer(next, winner).tickets, true);
   assert.deepEqual(m.finishDemoChronicle(s, today).prizeHistory[0].goldSnapshot, result.goldSnapshot, 'the same day gives the same month');
-  const settings = source('src/components/settings/SettingsView.tsx');
-  assert.match(settings, /\{demoMode && <FinishDemoChronicle \/>\}/, 'demo only');
+  // Demo only: on the Demo mode tab (v1.11), which only demo mode shows.
+  assert.match(source('src/components/demo/DemoView.tsx'), /<FinishDemoChronicle \/>/);
+  assert.match(source('src/App.tsx'), /\{view === 'demo' && demoMode && <DemoView onWatchBoss=\{\(\) => setView\('boss'\)\} \/>\}/, 'demo only');
   assert.match(source('src/context/GameContext.tsx'), /demo\s*\? done\(commit\(\{ id: newOpId\(\), update: \(current\) => finishDemoChronicle\(current, localDateKey\(\)\) \}\)\.result\)\s*: fail\('household\.error\.notAllowed'\)/);
 });
 

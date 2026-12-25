@@ -41,8 +41,8 @@ function ShareBar({ label, mine, theirs, me, partner }: { label: string; mine: n
         </span>
       </div>
       <div className="flex h-4 bg-parchment-300 shadow-[0_0_0_3px_#2b1a12]" role="img" aria-label={`${label}: ${share}% / ${total > 0 ? 100 - share : 0}%`}>
-        <div className="h-full bg-ember-500 shadow-[inset_0_-3px_0_0_#a44a14]" style={{ width: `${share}%` }} />
-        <div className="h-full flex-1 bg-moss-500 shadow-[inset_0_-3px_0_0_#3f5a24]" style={{ display: total > 0 ? undefined : 'none' }} />
+        <div className="h-full bg-ember-500 shadow-[inset_0_-3px_0_0_rgb(var(--c-ember-700))]" style={{ width: `${share}%` }} />
+        <div className="h-full flex-1 bg-moss-500 shadow-[inset_0_-3px_0_0_rgb(var(--c-moss-700))]" style={{ display: total > 0 ? undefined : 'none' }} />
       </div>
     </div>
   );
@@ -151,7 +151,7 @@ export function HistoryView() {
                           <span>{t('history.lastDone', { date: formatDay(entry.mine.lastDate, locale, false) })}</span>
                         )}
                         {streak.days >= STREAK_MIN_DAYS && (
-                          <span className="inline-flex items-center gap-1 bg-ember-400 px-1 text-ink shadow-[0_0_0_2px_#2b1a12]">
+                          <span className="inline-flex items-center gap-1 streak-fill px-1 text-ink shadow-[0_0_0_2px_#2b1a12]">
                             <Icon as={Fire} size={12} className="text-brick-700" />
                             {t('streak.days', { days: streak.days })}
                           </span>

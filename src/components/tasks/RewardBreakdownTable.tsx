@@ -54,7 +54,7 @@ export function RewardBreakdownTable({ breakdown }: { breakdown: Record<Characte
           {hasStreak && <tr>
             <th scope="row" className="py-1 pr-2 text-left text-sm font-extrabold uppercase text-wood-700">
               <span className="inline-flex items-center gap-1">
-                <Icon as={Fire} size={12} className="text-ember-600" />
+                <Icon as={Fire} size={12} className="streak-ink" />
                 {t('reward.streak')}
               </span>
             </th>

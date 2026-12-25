@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { PIXEL_PALETTE, type Sprite } from '../../../assets/sprites';
 import { useSpriteFrame } from './useSpriteClock';
 
-/** Renders one sprite frame as SVG rects, merging horizontal runs of the same colour. */
+/** Renders one sprite frame as SVG: one path per colour, made of its horizontal runs (a boss's thousands of pixels stay light). */
 export const PixelRects = memo(function PixelRects({
   sprite,
   x = 0,
@@ -15,7 +15,7 @@ export const PixelRects = memo(function PixelRects({
   flip?: boolean;
 }) {
   const width = sprite[0]?.length ?? 0;
-  const rects: JSX.Element[] = [];
+  const paths = new Map<string, string>();
   sprite.forEach((row, rowIndex) => {
     let col = 0;
     while (col < row.length) {
@@ -25,12 +25,18 @@ export const PixelRects = memo(function PixelRects({
       const fill = PIXEL_PALETTE[char];
       if (char !== '.' && fill) {
         const left = flip ? width - end : col;
-        rects.push(<rect key={`${rowIndex}-${col}`} x={x + left} y={y + rowIndex} width={end - col} height={1} fill={fill} />);
+        paths.set(fill, `${paths.get(fill) ?? ''}M${x + left} ${y + rowIndex}h${end - col}v1h-${end - col}z`);
       }
       col = end;
     }
   });
-  return <g>{rects}</g>;
+  return (
+    <g>
+      {[...paths].map(([fill, d]) => (
+        <path key={fill} d={d} fill={fill} />
+      ))}
+    </g>
+  );
 });
 
 /** Animated sprite for use inside a larger pixel SVG scene. */

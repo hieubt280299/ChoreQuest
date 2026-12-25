@@ -8,9 +8,9 @@ const day = (n) => m.addDays(today, n);
 const withChar = (state, id, extra) => ({ ...state, characters: { ...state.characters, [id]: { ...state.characters[id], ...extra } } });
 const meta = (n = 1) => ({ id: `spin-${n}`, date: today, timestamp: n });
 
-check('wheel table: 5 / 10 / 15 gold, jackpot 500 + pot at 2%, miss 18%', () => {
+check('wheel table: 5 / 10 / 15 gold, jackpot 500 + pot at 0.5%, miss 19.5% (v1.11 base odds)', () => {
   const table = Object.fromEntries(m.WHEEL_PRIZES.map((e) => [e.prize, [e.gold, e.weight]]));
-  assert.deepEqual(table, { small: [5, 35], normal: [10, 30], big: [15, 15], jackpot: [500, 2], none: [0, 18] });
+  assert.deepEqual(table, { small: [5, 35], normal: [10, 30], big: [15, 15], jackpot: [500, 0.5], none: [0, 19.5] });
   assert.equal(m.JACKPOT_BASE_GOLD, 500);
   assert.equal(m.JACKPOT_MISS_BONUS, 10);
 });
@@ -74,17 +74,15 @@ check('Golden jackpot pays (500 + pot) x 2 and empties the pot', () => {
   assert.equal(r.state.wheel.jackpotBonus, 0);
 });
 
-check('level-up: 1 Golden Ticket per new level, plus Fortune\'s Favor Normal Tickets per level', () => {
+check('level-up: 1 Golden Ticket per new level (v1.11: Fortune\'s Favor no longer adds Normal Tickets)', () => {
   let s = m.createInitialState(today);
   s = withChar(s, 'husband', { skills: [{ skillId: 'fortunes-favor', level: 3 }] });
   const xp = m.XP_CURVE[0] + m.XP_CURVE[1]; // level 1 -> 3
   const { characters, levelUps } = m.grantRewards(s.characters, { husband: { xp, gold: 0 }, wife: { xp: 0, gold: 0 } });
-  const perLevel = m.fortunesFavorTickets(s.characters.husband);
-  assert.ok(perLevel > 0);
   assert.equal(characters.husband.goldenTickets, 2);
-  assert.equal(characters.husband.tickets, 2 * perLevel, "Fortune's Favor's tickets for each of the 2 levels");
+  assert.equal(characters.husband.tickets, s.characters.husband.tickets, "no Normal Tickets from Fortune's Favor");
   assert.equal(levelUps[0].goldenTickets, 2);
-  assert.equal(levelUps[0].tickets, 2 * perLevel);
+  assert.equal('tickets' in levelUps[0], false);
 });
 
 check("Fortune's Favor: no tickets at a new Chronicle (v1.9: level-ups only)", () => {
@@ -112,12 +110,12 @@ check('Hall of Fame: 1 / 2 / 3 / 4 Golden Tickets at every 3rd MVP day', () => {
   }
 });
 
-check('Team Player: XP and gold on quests done together (values: v190)', () => {
-  const bonus = m.SKILL_POOL.find((d) => d.id === 'team-player').effect.gold[3];
+check('Team Player: XP and gold on quests done together (values: v1_11_0)', () => {
+  const { xp: xpBonus, gold: goldBonus } = m.SKILL_POOL.find((d) => d.id === 'team-player').effect;
   const s = withChar(m.createInitialState(today), 'husband', { skills: [{ skillId: 'team-player', level: 4 }] });
   const both = m.computeRewardBreakdown({ xp: 100, gold: 100, category: 'general', group: 'quick' }, 'both', s.characters, m.SKILL_POOL);
-  assert.ok(Math.abs(both.husband.xp - 50 * (1 + bonus)) < 1e-9);
-  assert.ok(Math.abs(both.husband.gold - 50 * (1 + bonus)) < 1e-9);
+  assert.ok(Math.abs(both.husband.xp - 50 * (1 + xpBonus[3])) < 1e-9);
+  assert.ok(Math.abs(both.husband.gold - 50 * (1 + goldBonus[3])) < 1e-9);
   const solo = m.computeRewardBreakdown({ xp: 100, gold: 100, category: 'general', group: 'quick' }, 'husband', s.characters, m.SKILL_POOL);
   assert.equal(solo.husband.xp, 100, 'not alone');
 });

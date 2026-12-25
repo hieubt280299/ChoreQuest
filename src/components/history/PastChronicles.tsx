@@ -64,7 +64,7 @@ export function PastChronicles() {
                 </span>
                 <span className="block text-sm font-bold text-wood-600">{formatDateRange(result.startDate, result.endDate, locale)}</span>
                 {winner && (
-                  <span className="mt-0.5 flex items-center gap-1 text-sm font-extrabold uppercase text-ember-700">
+                  <span className="mt-0.5 flex items-center gap-1 text-sm font-extrabold uppercase gold-ink">
                     <Icon as={Trophy} size={12} />
                     {spliceName(t('archive.winner', { name: NAME_SLOT }), <CharacterName id={winner} />)}
                   </span>

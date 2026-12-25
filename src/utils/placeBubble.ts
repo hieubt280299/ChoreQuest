@@ -24,6 +24,7 @@ export interface BubbleAnchor {
  * it fits above the bottom bar, otherwise on whichever side has more room (still on screen, since it's drawn over the
  * bars). Horizontally it lines up with the trigger's left edge, right edge or centre (reaching a little past a small
  * trigger's edge, so its pointer can sit under the trigger's middle) and is kept inside the screen.
+ * `prefer: 'below'` tries below first, for a trigger with something to read right above it.
  * `area` is the screen (`width`, `height`) and the part of it between the bars (`top`, `bottom`).
  */
 export function placeBubble(
@@ -31,14 +32,16 @@ export function placeBubble(
   size: { width: number; height: number },
   area: { width: number; height: number; top: number; bottom: number },
   align: BubbleAlign = 'left',
+  prefer: 'above' | 'below' = 'above',
 ): { top: number; left: number; side: 'above' | 'below' } {
   const above = anchor.top - BUBBLE_GAP - size.height;
   const below = anchor.bottom + BUBBLE_GAP;
   let top: number;
   let side: 'above' | 'below';
-  if (above >= area.top + BUBBLE_MARGIN) {
+  const fitsBelow = below + size.height <= area.bottom - BUBBLE_MARGIN;
+  if (above >= area.top + BUBBLE_MARGIN && !(prefer === 'below' && fitsBelow)) {
     [top, side] = [above, 'above'];
-  } else if (below + size.height <= area.bottom - BUBBLE_MARGIN) {
+  } else if (fitsBelow) {
     [top, side] = [below, 'below'];
   } else if (anchor.top - area.top >= area.bottom - anchor.bottom) {
     [top, side] = [Math.max(BUBBLE_MARGIN, above), 'above'];

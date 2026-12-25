@@ -20,7 +20,10 @@ export function Tooltip({
   content,
   triggerClassName = '',
   align = 'left',
+  prefer,
   ariaLabel,
+  wrapperClassName,
+  onOpenChange,
 }: {
   /** The inline trigger content. */
   label: ReactNode;
@@ -28,8 +31,14 @@ export function Tooltip({
   triggerClassName?: string;
   /** Line the bubble up with the trigger's left (default) or right edge, e.g. for triggers near the right of the screen. */
   align?: 'left' | 'right';
+  /** Opens below when there's room, for a trigger with something to read right above it. */
+  prefer?: 'above' | 'below';
   /** The trigger's name for screen readers, when it's only an icon. */
   ariaLabel?: string;
+  /** Replaces the wrapper's display, e.g. to make an invisible trigger fill a box laid over a picture. */
+  wrapperClassName?: string;
+  /** Told when the bubble opens or closes (pass a stable function). */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -41,6 +50,8 @@ export function Tooltip({
   const tooltipId = useId();
   // A flex trigger (badge) sits in an inline-flex wrapper so it lines up with neighbouring badges.
   const flexTrigger = /(^|\s)(inline-)?flex(\s|$)/.test(triggerClassName);
+
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,7 +74,7 @@ export function Tooltip({
   return (
     <span
       ref={ref}
-      className={`relative ${flexTrigger ? 'inline-flex' : 'inline'}`}
+      className={`relative ${wrapperClassName ?? (flexTrigger ? 'inline-flex' : 'inline')}`}
       onPointerEnter={(event) => event.pointerType === 'mouse' && setOpen(true)}
       onPointerLeave={(event) => event.pointerType === 'mouse' && setOpen(false)}
     >
@@ -94,6 +105,7 @@ export function Tooltip({
           anchor={trigger}
           bubbleRef={bubble}
           align={align}
+          prefer={prefer}
           className="max-w-[min(15rem,calc(100vw-1rem))] px-2.5 py-1.5 text-left text-sm font-normal normal-case leading-snug text-ink"
         >
           {content}

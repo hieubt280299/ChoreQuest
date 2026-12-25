@@ -57,15 +57,16 @@ test('"both" keeps both streaks alive; excluded log is ignored (re-assign)', () 
 
 test('breakdown: streak gold is not split for "both"; skills apply to the share', () => {
   const s = m.createInitialState('2026-10-01');
-  s.characters.husband.skills = [{ skillId: 'raid-master', level: 1 }]; // +20% gold, +10% XP on heavy
+  s.characters.husband.skills = [{ skillId: 'raid-master', level: 1 }]; // Heavy Lifter: its level-1 gold on heavy quests
+  const lifter = SKILL_POOL.find((d) => d.id === 'raid-master').effect.gold[0];
   const task = s.tasks.find((t) => t.id === 'mop'); // heavy
   const b = m.computeRewardBreakdown(task, 'both', s.characters, SKILL_POOL, { husband: 5, wife: 3 });
   const share = task.gold / 2;
   assert.equal(b.husband.baseGold, share);
-  assert.ok(Math.abs(b.husband.skillGold - share * 0.2) < 1e-9);
+  assert.ok(Math.abs(b.husband.skillGold - share * lifter) < 1e-9);
   assert.equal(b.husband.streakGold, m.streakBonusGold(5), 'day 5, full amount');
   assert.equal(b.wife.streakGold, m.streakBonusGold(3));
-  assert.ok(Math.abs(b.husband.gold - (share * 1.2 + m.streakBonusGold(5))) < 1e-9);
+  assert.ok(Math.abs(b.husband.gold - (share * (1 + lifter) + m.streakBonusGold(5))) < 1e-9);
   assert.equal(b.wife.xp, task.xp / 2);
   const solo = m.computeRewardBreakdown(task, 'wife', s.characters, SKILL_POOL, { wife: 10 });
   assert.equal(solo.husband, null);
@@ -105,12 +106,12 @@ test('old data: retired skills migrate, groups are inferred', () => {
   }
 });
 
-test('default quests: 21 across 3 groups, unique ids, 15 skills', () => {
+test('default quests: 21 across 3 groups, unique ids, 17 skills (v1.11: Weekday Warrior, Weekend Hero)', () => {
   const tasks = m.createInitialState('2026-10-01').tasks;
   assert.equal(tasks.length, 21);
   assert.equal(new Set(tasks.map((t) => t.id)).size, 21);
   assert.deepEqual(['quick', 'main', 'heavy'].map((g) => tasks.filter((t) => t.group === g).length), [8, 9, 4]);
-  assert.equal(SKILL_POOL.length, 15);
+  assert.equal(SKILL_POOL.length, 17);
   assert.equal(SKILL_POOL.some((s) => /morning|evening/.test(s.effect.kind)), false);
 });
 
@@ -152,7 +153,7 @@ test('level-up gold: standard, high tier, mastery at 30; grant pays it', () => {
   s.characters.wife.xp = xpFor(30) - 10;
   assert.equal(m.getLevelFromXp(s.characters.wife.xp), 29);
   const { characters, levelUps } = m.grantRewards(s.characters, { husband: { xp: 0, gold: 0 }, wife: { xp: 20, gold: 5 } });
-  assert.deepEqual(levelUps, [{ characterId: 'wife', from: 29, to: 30, bonusGold: 2000, goldenTickets: 1, tickets: 0, skillPoints: 0 }]);
+  assert.deepEqual(levelUps, [{ characterId: 'wife', from: 29, to: 30, bonusGold: 2000, goldenTickets: 1, skillPoints: 0 }]);
   assert.equal(characters.wife.gold, 2005);
 });
 

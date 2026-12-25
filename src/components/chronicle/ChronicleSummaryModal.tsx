@@ -73,7 +73,7 @@ export function ChronicleSummaryModal({
                     <CharacterAvatar id={id} scale={2} framed={false} />
                   </span>
                   <p className="flex max-w-full items-center gap-1 text-lg font-extrabold">
-                    {won && <Icon as={Trophy} size={24} className="shrink-0 text-ember-600" />}
+                    {won && <Icon as={Trophy} size={24} className="shrink-0 gold-ink" />}
                     <span className="truncate">
                       <CharacterName id={id} />
                     </span>
@@ -109,7 +109,7 @@ export function ChronicleSummaryModal({
                     <div className="flex items-center justify-between gap-2">
                       <dt className="font-bold uppercase text-wood-600">{t('summary.lucky')}</dt>
                       <dd className="inline-flex items-center gap-1 font-arcade text-[10px]">
-                        <Icon as={Star} size={12} className="text-ember-600" />
+                        <Icon as={Star} size={12} className="gold-ink" />
                         {player.lucky}
                       </dd>
                     </div>

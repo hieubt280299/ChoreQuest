@@ -8,11 +8,22 @@ export const PATCH_HEADINGS: PatchSection[] = ['features', 'balance', 'fixes', '
 /** Sub-sections of "Balance adjustments", after its general notes (if any). */
 export const BALANCE_PARTS: PatchSection[] = ['levels', 'skills', 'quests'];
 
+/** A headline feature, shown as a card at the top of "Major features": an icon, a "New" tag, its name and one or two short sentences. */
+export interface PatchHighlight {
+  icon: 'boss' | 'shield' | 'skills' | 'themes';
+  title: Record<LanguageCode, string>;
+  text?: Record<LanguageCode, string>;
+  /** New skills instead of a text: just their names, each with its full description in a tooltip. */
+  skills?: string[];
+}
+
 /** One release's "What's New" notes, in plain language for players (empty sections aren't shown). */
 export interface VersionConfig {
   version: string;
   /** Release date, `YYYY-MM-DD`. */
   date: string;
+  /** The new features players should see first (v1.11). Smaller ones go in `notes.features`, as a list under them. */
+  highlights?: PatchHighlight[];
   notes: Partial<Record<PatchSection, Record<LanguageCode, string[]>>>;
 }
 
@@ -21,6 +32,89 @@ export interface VersionConfig {
  * `version`, which the tests check): players see it once after updating, and any time from Settings.
  */
 export const PATCH_NOTES: VersionConfig[] = [
+  {
+    version: '1.11.0',
+    date: '2026-12-26',
+    highlights: [
+      {
+        icon: 'boss',
+        title: { en: 'Weekly Boss Raid', vi: 'Đánh trùm hằng tuần' },
+        text: {
+          en: 'A new boss arrives every Monday. Finish quests to beat it by Sunday night and win reward cards.',
+          vi: 'Mỗi thứ Hai có một con trùm mới xuất hiện. Hai bạn làm nhiệm vụ để hạ nó trước khi hết Chủ nhật và nhận thẻ thưởng.',
+        },
+      },
+      {
+        icon: 'shield',
+        title: { en: 'Streak Shield', vi: 'Khiên chuỗi' },
+        text: { en: 'Use one on a busy day to keep all your streaks.', vi: 'Bạn dùng khiên vào ngày bận rộn để giữ mọi chuỗi của mình.' },
+      },
+      {
+        icon: 'skills',
+        title: { en: 'New skills', vi: 'Kỹ năng mới' },
+        skills: ['weekday-warrior', 'weekend-hero'],
+      },
+      {
+        icon: 'themes',
+        title: { en: 'Livelier themes', vi: 'Giao diện sống động hơn' },
+        text: { en: 'Every theme has its own Wheel, and its scene changes from day to night.', vi: 'Mỗi giao diện có Vòng quay riêng, và khung cảnh thay đổi theo ngày đêm.' },
+      },
+    ],
+    notes: {
+      skills: {
+        en: [
+          "Nerf: Fortune's Favor no longer gives 2 Normal Tickets per level-up. Spin gold bonus unchanged.",
+          'Nerf: Gold Interest now pays 0.5/1/1.5/2% a day, up to 8/16/24/32 gold, instead of 1/2/3/4% up to 12/20/28/36.',
+          'Nerf: Golden Touch now gives 6/12/18/24% gold instead of 7/14/21/28%.',
+          'Nerf: Fast Learner now gives 7/12/17/22% XP instead of 16/24/32/40%. Bonus per character level unchanged.',
+          'Nerf: Steady Worker now gives 8/16/24/32% instead of 9/18/27/36%.',
+          'Buff: Laundry Pro now gives 30/55/80/105% instead of 25/45/65/85%.',
+          'Buff: Heavy Lifter now gives 25/45/65/85% XP and gold instead of 15/30/45/60% XP and 20/40/60/80% gold.',
+          'Buff: Team Player now gives 30/60/90/120% XP and 40/80/120/160% gold instead of 20/40/60/80%.',
+          'Buff: Tag Team now gives 40/70/100/130% XP and gold instead of 25/50/75/100% gold.',
+          'Buff: Master Chef now gives 15/30/45/60% instead of 14/28/42/56%.',
+          'Buff: Speed Cleaner now gives 10/20/30/40% gold instead of 8/16/24/32%. XP unchanged.',
+          'Adjusted: Errand Runner now gives 20/40/60/80% instead of 25/40/55/70%.',
+          'Adjusted: Quick Hands now gives 12/24/36/48% instead of 15/25/35/45%.',
+          'Adjusted: Seesaw now gives 10/20/30/40% gold while behind or tied (was 6/12/18/24%) and 8/16/24/32% XP while leading (was 10/20/30/40%).',
+        ],
+        vi: [
+          'Giảm sức mạnh: Vòng quay hào phóng (tên cũ: Kiếm vé may mắn) không còn tặng 2 vé thường mỗi lần lên cấp. Thưởng vàng khi quay giữ nguyên.',
+          'Giảm sức mạnh: Tích tiểu thành đại giờ trả lãi 0,5/1/1,5/2% số vàng bạn có mỗi ngày, tối đa 8/16/24/32 vàng, thay vì 1/2/3/4% và tối đa 12/20/28/36.',
+          'Giảm sức mạnh: Bàn tay vàng giờ cho thêm 6/12/18/24% vàng thay vì 7/14/21/28%.',
+          'Giảm sức mạnh: Học nhanh giờ cho thêm 7/12/17/22% EXP thay vì 16/24/32/40%. Thưởng theo cấp nhân vật giữ nguyên.',
+          'Giảm sức mạnh: Chăm chỉ giờ cho thêm 8/16/24/32% EXP và vàng thay vì 9/18/27/36%.',
+          'Tăng sức mạnh: Chuyên gia giặt giũ giờ cho thêm 30/55/80/105% EXP và vàng thay vì 25/45/65/85%.',
+          'Tăng sức mạnh: Lực sĩ việc nặng giờ cho thêm 25/45/65/85% EXP và vàng thay vì 15/30/45/60% EXP và 20/40/60/80% vàng.',
+          'Tăng sức mạnh: Đồng đội giờ cho thêm 30/60/90/120% EXP và 40/80/120/160% vàng thay vì 20/40/60/80%.',
+          'Tăng sức mạnh: Tiếp sức giờ cho thêm 40/70/100/130% EXP và vàng thay vì 25/50/75/100% vàng.',
+          'Tăng sức mạnh: Đầu bếp chính giờ cho thêm 15/30/45/60% EXP và vàng thay vì 14/28/42/56%.',
+          'Tăng sức mạnh: Dọn siêu tốc giờ cho thêm 10/20/30/40% vàng thay vì 8/16/24/32%. EXP giữ nguyên.',
+          'Điều chỉnh: Việc vặt giờ cho thêm 20/40/60/80% EXP và vàng thay vì 25/40/55/70%.',
+          'Điều chỉnh: Nhanh tay giờ cho thêm 12/24/36/48% EXP và vàng thay vì 15/25/35/45%.',
+          'Điều chỉnh: Bập bênh giờ cho thêm 10/20/30/40% vàng khi bạn có ít vàng hơn hoặc bằng người ấy (trước là 6/12/18/24%), và 8/16/24/32% EXP khi bạn có nhiều vàng hơn (trước là 10/20/30/40%).',
+        ],
+      },
+      quests: {
+        en: [
+          'Cooking quests: 35 XP and 35 gold instead of 40 / 40.',
+          'Heavy quests: Vacuum House and Mop House 37 / 37 instead of 42 / 42, Supermarket Shopping 40 / 40 instead of 45 / 45, Clean Bathroom 50 XP / 55 gold instead of 55 / 60.',
+          'Heavy quests now start at 36 XP instead of 41.',
+          'Streak Freezes: 2 per Chronicle instead of 3.',
+        ],
+        vi: [
+          'Nhiệm vụ nấu ăn: 35 EXP và 35 vàng thay vì 40 / 40.',
+          'Việc nặng: Hút bụi nhà và Lau nhà 37 / 37 thay vì 42 / 42, Đi siêu thị 40 / 40 thay vì 45 / 45, Cọ rửa nhà vệ sinh 50 EXP / 55 vàng thay vì 55 / 60.',
+          'Việc nặng giờ bắt đầu từ 36 EXP thay vì 41.',
+          'Đóng băng chuỗi: 2 lần mỗi Mùa thay vì 3.',
+        ],
+      },
+      fixes: {
+        en: ['Fixed the Wheel of Fortune showing your new gold, or the Normal Ticket back from a Golden Ticket, before it stopped.'],
+        vi: ['Đã sửa lỗi Vòng quay may mắn hiện vàng mới, hoặc vé thường được trả lại từ Vé vàng, trước khi vòng quay dừng.'],
+      },
+    },
+  },
   {
     version: '1.10.1',
     date: '2026-12-12',
@@ -83,12 +177,12 @@ export const PATCH_NOTES: VersionConfig[] = [
         ],
         vi: [
           'Nút "Tải ứng dụng" mới: cài ChoreQuest chỉ với một chạm.',
-          'Kỹ năng mới Bập bênh: bị dẫn thì thêm vàng, dẫn trước thì thêm EXP.',
+          'Kỹ năng mới Bập bênh: khi có ít vàng hơn người ấy, bạn nhận thêm vàng; khi có nhiều vàng hơn, bạn nhận thêm EXP.',
           'Nhiệm vụ may mắn: mỗi ngày một nhiệm vụ x2 vàng. Tìm ngôi sao nhé!',
           'Kết quả Mùa: danh hiệu, biểu đồ đua vàng và cách thắng. Xem lại trong Lịch sử.',
           'Người thắng được vương miện Vô địch, đếm cúp, và chọn chủ đề hoặc 2 Vé vàng.',
-          'Cả hai đều sửa được mọi nhiệm vụ. Nhiệm vụ trễ: sửa được đến 12h trưa.',
-          'Sửa nhiệm vụ không bao giờ bị chặn. Vẫn giữ cấp, kể cả khi EXP bị âm.',
+          'Cả hai bạn đều sửa được mọi nhiệm vụ. Nhiệm vụ trễ sửa được đến 12 giờ trưa.',
+          'Bạn luôn sửa được nhiệm vụ, và nhân vật vẫn giữ cấp kể cả khi EXP bị âm.',
         ],
       },
       levels: {
@@ -151,7 +245,7 @@ export const PATCH_NOTES: VersionConfig[] = [
           'Tap the level bars on a skill to see every level.',
         ],
         vi: [
-          'Gửi tim cho người ấy mỗi ngày một lần. Người ấy được tặng một vé, và thẻ nhân vật có tim.',
+          'Bạn gửi tim cho người ấy được mỗi ngày một lần. Người ấy được tặng một vé, và trái tim hiện trên thẻ nhân vật.',
           'Đóng băng chuỗi: hôm nào bận không làm nhiệm vụ nào, chuỗi của bạn vẫn được giữ. Mỗi Mùa được 3 lần.',
           'Bật thông báo trong Cài đặt để biết khi có tim, được nhắc lúc 9 giờ tối và khi Mùa mới bắt đầu.',
           'Chạm vào thanh cấp của kỹ năng để xem chỉ số mọi cấp.',
@@ -167,7 +261,7 @@ export const PATCH_NOTES: VersionConfig[] = [
         vi: [
           'Kỹ năng có chỉ số mới, và bạn được trả lại hết điểm để chọn lại.',
           'Đi chợ sành sỏi giờ là Việc vặt, giúp cả việc chung hằng ngày.',
-          'Cộng hưởng giờ là Tiếp sức: làm nhiệm vụ người ấy đang có chuỗi để nhận thêm vàng. Làm một mình còn được cả vàng chuỗi của người ấy.',
+          'Cộng hưởng giờ là Tiếp sức: làm nhiệm vụ người ấy đang có chuỗi để nhận thêm vàng. Nếu bạn làm một mình, bạn nhận cả vàng chuỗi của người ấy.',
           'Lau nhà giờ cho 42 kinh nghiệm và 45 vàng.',
         ],
       },

@@ -24,6 +24,9 @@ import { LoadingScreen } from './components/ui/LoadingScreen';
 import { OfflineBadge } from './components/ui/OfflineBadge';
 import { SyncErrorToast } from './components/ui/SyncErrorToast';
 import { StartupNotices } from './components/chronicle/StartupNotices';
+import { BossVictoryWatcher } from './components/raid/BossVictoryWatcher';
+import { BossView } from './components/raid/BossView';
+import { DemoView } from './components/demo/DemoView';
 import { useAudio } from './context/AudioContext';
 import { useAuth } from './context/AuthContext';
 import { useGame } from './context/GameContext';
@@ -50,6 +53,10 @@ export default function App() {
   }, [status]);
   const { state, loading: gameLoading, activeCharacter, canActAs, onBreak } = useGame();
   const [view, setViewState] = useState<AppView>('dashboard');
+  // The Demo mode tab is only there in demo mode: leaving the demo goes back Home.
+  useEffect(() => {
+    if (!demoMode && view === 'demo') setViewState('dashboard');
+  }, [demoMode, view]);
   // No leaving the Home tab while the wheel spins: its result card would never show.
   const setView = (next: AppView) => {
     if (!isWheelBusy()) setViewState(next);
@@ -58,6 +65,8 @@ export default function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   // Chronicle rewards have their own dialog, apart from the Wardrobe.
   const [rewardsOpen, setRewardsOpen] = useState(false);
+  // The Boss screen plays the victory (fanfare, the boss collapsing) the first time it opens after a win.
+  const [bossCelebrate, setBossCelebrate] = useState(false);
   const closeRewards = useCallback(() => setRewardsOpen(false), []);
   // This player's theme (per device), applied to the whole page.
   const { theme } = useTheme();
@@ -96,12 +105,17 @@ export default function App() {
           <InviteBanner />
           <RewardBanner onOpen={() => setRewardsOpen(true)} />
           <TrialBanner onOpenWardrobe={() => setWardrobeOpen(true)} />
-          {view === 'dashboard' && <DashboardView onNavigate={setView} onOpenRewards={() => setRewardsOpen(true)} />}
-          {view === 'tasks' && (onBreak ? <QuestsClosed /> : <TasksView />)}
-          {view === 'skills' && <SkillsView />}
-          {view === 'history' && <HistoryView />}
-          {view === 'calendar' && <CalendarView />}
-          {view === 'settings' && <SettingsView />}
+          {/* Each page fades in (opacity only: a transform here would trap the pages' fixed toasts and dialogs). */}
+          <div key={view} className="view-in">
+            {view === 'dashboard' && <DashboardView onNavigate={setView} onOpenRewards={() => setRewardsOpen(true)} />}
+            {view === 'tasks' && (onBreak ? <QuestsClosed /> : <TasksView />)}
+            {view === 'boss' && <BossView celebrate={bossCelebrate} onCelebrated={() => setBossCelebrate(false)} />}
+            {view === 'skills' && <SkillsView />}
+            {view === 'history' && <HistoryView />}
+            {view === 'calendar' && <CalendarView />}
+            {view === 'settings' && <SettingsView />}
+            {view === 'demo' && demoMode && <DemoView onWatchBoss={() => setView('boss')} />}
+          </div>
         </main>
       </div>
       <BottomNav view={view} onChange={setView} onOpenWardrobe={() => setWardrobeOpen(true)} />
@@ -128,6 +142,12 @@ export default function App() {
       <SyncErrorToast />
       <HeartToast />
       <StartupNotices onOpenRewards={() => setRewardsOpen(true)} onOpenSkills={() => setView('skills')} />
+      <BossVictoryWatcher
+        onVictory={() => {
+          setBossCelebrate(true);
+          setView('boss');
+        }}
+      />
     </div>
   );
 }

@@ -161,3 +161,14 @@ export async function notifyPartnerOfHeart(): Promise<void> {
     // Offline or no server (local preview): the heart itself is already saved.
   }
 }
+
+/** Asks the server to tell the partner this player's household just beat its boss (best effort, like hearts). */
+export async function notifyPartnerOfBoss(): Promise<void> {
+  try {
+    const token = await getFirebase()?.auth.currentUser?.getIdToken();
+    if (!token) return;
+    await fetch('/api/boss', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    // Offline or no server (local preview): the win itself is already saved.
+  }
+}
